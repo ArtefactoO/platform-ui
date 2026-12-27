@@ -15,8 +15,8 @@
 
 | Module | Files | Key Exported Symbols / Notes |
 |---|---:|---|
-| `packages/core/src` | 12 | Общий пакет токенов, иконок, локализации и часовых поясов. — `AdaptivePollOptions` (iface), `AdaptivePollStage` (iface), `CustomTheme` (iface), `FormatDateTimeInTimeZoneOptions` (iface), `I18nOptions` (iface), `RelativeTimeOptions` (iface), `SmartDateTimeOptions` (iface), `TimeFormatOptions` (iface), `TimeZoneOption` (iface), `TimezoneContextValue` (iface) (+49) |
-| `packages/ui/src` | 90 | React-компоненты на токенах и контрактах @sintezza/platform-ui-core. — `AboutDialogEntry` (iface), `AboutDialogProps` (iface), `AccountMenuAction` (iface), `AccountMenuProps` (iface), `AccountMenuUser` (iface), `AccountTriggerProps` (iface), `ActionPreviewProps` (iface), `AnimatedNumberProps` (iface), `AppShellProps` (iface), `AppShellSidebarContext` (iface) (+282) |
+| `packages/core/src` | 13 | Общий пакет токенов, иконок, локализации и часовых поясов. — `AdaptivePollOptions` (iface), `AdaptivePollStage` (iface), `CustomTheme` (iface), `FormatDateTimeInTimeZoneOptions` (iface), `I18nOptions` (iface), `RelativeTimeOptions` (iface), `SmartDateTimeOptions` (iface), `TimeFormatOptions` (iface), `TimeZoneOption` (iface), `TimezoneContextValue` (iface) (+52) |
+| `packages/ui/src` | 91 | React-компоненты на токенах и контрактах @sintezza/platform-ui-core. — `AboutDialogEntry` (iface), `AboutDialogProps` (iface), `AccountMenuAction` (iface), `AccountMenuProps` (iface), `AccountMenuUser` (iface), `AccountTriggerProps` (iface), `ActionPreviewProps` (iface), `AnimatedNumberProps` (iface), `AppShellProps` (iface), `AppShellSidebarContext` (iface) (+284) |
 
 ## Frontend
 
