@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { motion, useReducedMotion } from 'motion/react'
-import { useUIStrings } from '@artefactoo/platform-ui-core/i18n'
+import { useUIStrings } from '@sintezza/platform-ui-core/i18n'
 import { cn } from './cn'
 import { motionTransition } from './motion'
 import { StatusBadge, type StatusTone } from './status-badge'

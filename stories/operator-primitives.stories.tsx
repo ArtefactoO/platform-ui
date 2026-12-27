@@ -4,8 +4,8 @@ import {
   AboutDialog, ActionPreview, Button, ConfirmDialog, DangerConfirm, DateTimeInput, OperationProgressBanner,
   PersonalApiKeysDialog, SecretRevealDialog, SelectionChipGroup, StatusBadge,
   type PersonalApiKey, type PersonalApiKeysAdapter,
-} from '@artefactoo/platform-ui-react'
-import { createI18n } from '@artefactoo/platform-ui-react/i18n'
+} from '@sintezza/platform-ui-react'
+import { createI18n } from '@sintezza/platform-ui-react/i18n'
 import './showcase.css'
 
 const { Provider } = createI18n({}, { storageKey: 'operator-primitives-demo-language' })

@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { generateTheme, parseTheme, serializeTheme, type CustomTheme, type ThemeContrast } from '@artefactoo/platform-ui-core'
-import { useUIStrings } from '@artefactoo/platform-ui-core/i18n'
+import { generateTheme, parseTheme, serializeTheme, type CustomTheme, type ThemeContrast } from '@sintezza/platform-ui-core'
+import { useUIStrings } from '@sintezza/platform-ui-core/i18n'
 import { Button } from './button'
 import { copyText } from './clipboard'
 import { Input, Field } from './input'

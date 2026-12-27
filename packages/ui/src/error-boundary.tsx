@@ -1,5 +1,5 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react'
-import { useUIStrings } from '@artefactoo/platform-ui-core/i18n'
+import { useUIStrings } from '@sintezza/platform-ui-core/i18n'
 import { Button } from './button'
 import { CopyButton } from './copy-button'
 import { CircleAlert } from './icons'

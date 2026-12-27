@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { Button, Drawer, TimeRangePicker, type TimeRangeValue } from '@artefactoo/platform-ui-react'
-import { createI18n } from '@artefactoo/platform-ui-react/i18n'
+import { Button, Drawer, TimeRangePicker, type TimeRangeValue } from '@sintezza/platform-ui-react'
+import { createI18n } from '@sintezza/platform-ui-react/i18n'
 import './showcase.css'
 
 const providers = {

@@ -5,10 +5,10 @@ import { IconButton } from './icon-button'
 import { cn } from './cn'
 import { selectionSurfaceClassName } from './selection-state'
 
-import { createI18n as createCoreI18n, languages, languageNames, uiMessages, type I18nOptions, type Messages } from '@artefactoo/platform-ui-core/i18n'
+import { createI18n as createCoreI18n, languages, languageNames, uiMessages, type I18nOptions, type Messages } from '@sintezza/platform-ui-core/i18n'
 
-export { dateFormatter, localeName, translateMessage, useUILanguage, useUILanguageControl } from '@artefactoo/platform-ui-core/i18n'
-export type { Language, Messages, MessageValues, UILanguageControl } from '@artefactoo/platform-ui-core/i18n'
+export { dateFormatter, localeName, translateMessage, useUILanguage, useUILanguageControl } from '@sintezza/platform-ui-core/i18n'
+export type { Language, Messages, MessageValues, UILanguageControl } from '@sintezza/platform-ui-core/i18n'
 
 export function createI18n<Key extends string>(catalog: Messages<Key>, options: I18nOptions) {
   const { Provider, useI18n } = createCoreI18n(catalog, options)

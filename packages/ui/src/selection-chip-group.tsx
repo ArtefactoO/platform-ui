@@ -1,6 +1,6 @@
 import { useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from 'react'
-import { useUILanguage, useUIStrings } from '@artefactoo/platform-ui-core/i18n'
-import { localeName } from '@artefactoo/platform-ui-core/messages'
+import { useUILanguage, useUIStrings } from '@sintezza/platform-ui-core/i18n'
+import { localeName } from '@sintezza/platform-ui-core/messages'
 import { Button } from './button'
 import { cn } from './cn'
 import { Check, ChevronDown, Minus } from './icons'

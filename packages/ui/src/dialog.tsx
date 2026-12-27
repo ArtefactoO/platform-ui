@@ -1,6 +1,6 @@
 // Модальный диалог на Radix: portal, focus trap, inert-фон, scroll lock,
 // Escape и возврат фокуса обеспечивает headless-примитив.
-import { useUIStrings } from '@artefactoo/platform-ui-core/i18n'
+import { useUIStrings } from '@sintezza/platform-ui-core/i18n'
 import { useState } from 'react'
 import type { ReactNode, RefObject } from 'react'
 import { Dialog as DialogPrimitive } from 'radix-ui'

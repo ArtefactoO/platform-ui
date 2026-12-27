@@ -1,6 +1,6 @@
 import { useLayoutEffect, useState } from 'react'
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { ThemedBrandMark } from '@artefactoo/platform-ui-react'
+import { ThemedBrandMark } from '@sintezza/platform-ui-react'
 
 function svg(layer: string) {
   return `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">${layer}</svg>`)}`

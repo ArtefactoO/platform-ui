@@ -1,4 +1,4 @@
-# @artefactoo/platform-ui-core
+# @sintezza/platform-ui-core
 
 ## 0.16.1
 
@@ -19,11 +19,11 @@
 
 ## 0.13.0
 
-- Выравнивает версию группы пакетов с @artefactoo/platform-ui-react 0.13.0.
+- Выравнивает версию группы пакетов с @sintezza/platform-ui-react 0.13.0.
 
 ## 0.12.1
 
-- Выравнивает версию группы пакетов с @artefactoo/platform-ui-react 0.12.1.
+- Выравнивает версию группы пакетов с @sintezza/platform-ui-react 0.12.1.
 
 ## 0.12.0
 

@@ -1,4 +1,4 @@
-import { useUIStrings } from '@artefactoo/platform-ui-core/i18n'
+import { useUIStrings } from '@sintezza/platform-ui-core/i18n'
 import { useEffect, useRef, useState } from 'react'
 import { Check, Copy } from './icons'
 import { copyText } from './clipboard'

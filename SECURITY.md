@@ -2,7 +2,7 @@
 
 ## Supported Versions
 
-Security fixes are released on the latest minor version of `@artefactoo/platform-ui-{core,react}` (fixed version group).
+Security fixes are released on the latest minor version of `@sintezza/platform-ui-{core,react}` (fixed version group).
 
 ## Reporting a Vulnerability
 

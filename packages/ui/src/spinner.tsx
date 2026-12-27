@@ -1,6 +1,6 @@
 // Индикаторы загрузки: инлайновый спиннер и полноэкранный лоадер.
 import { LoaderCircle } from './icons'
-import { useUIStrings } from '@artefactoo/platform-ui-core/i18n'
+import { useUIStrings } from '@sintezza/platform-ui-core/i18n'
 import { cn } from './cn'
 
 export interface SpinnerProps {

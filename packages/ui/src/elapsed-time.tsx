@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useUIStrings } from '@artefactoo/platform-ui-core/i18n'
+import { useUIStrings } from '@sintezza/platform-ui-core/i18n'
 
 export function ElapsedTime({ startedAt }: { startedAt?: number | string }) {
   const timestamp = typeof startedAt === 'string' ? Date.parse(startedAt) : startedAt

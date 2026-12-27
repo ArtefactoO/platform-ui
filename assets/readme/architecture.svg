@@ -2,7 +2,7 @@
      width="1200" height="310" viewBox="0 0 1200 310"
      role="img" aria-labelledby="arch-title arch-desc">
   <title id="arch-title">Архитектура пакетов Platform UI</title>
-  <desc id="arch-desc">Схема зависимостей: @artefactoo/platform-ui-core поставляет токены, шрифты, иконки, локализацию и часовые пояса в @artefactoo/platform-ui-react, который подключается в React 18 и 19 приложения и Storybook.</desc>
+  <desc id="arch-desc">Схема зависимостей: @sintezza/platform-ui-core поставляет токены, шрифты, иконки, локализацию и часовые пояса в @sintezza/platform-ui-react, который подключается в React 18 и 19 приложения и Storybook.</desc>
 
   <!-- Canvas -->
   <rect width="1200" height="310" rx="22" fill="#1c2229"/>

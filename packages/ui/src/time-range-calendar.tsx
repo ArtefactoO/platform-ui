@@ -1,6 +1,6 @@
 import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
-import { useUILanguage, useUIStrings } from '@artefactoo/platform-ui-core/i18n'
-import { dateFormatter } from '@artefactoo/platform-ui-core/messages'
+import { useUILanguage, useUIStrings } from '@sintezza/platform-ui-core/i18n'
+import { dateFormatter } from '@sintezza/platform-ui-core/messages'
 import { Button } from './button'
 import { cn } from './cn'
 import { ChevronLeft, ChevronRight } from './icons'

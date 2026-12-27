@@ -8,10 +8,10 @@ importers:
 
   .:
     devDependencies:
-      '@artefactoo/platform-ui-core':
+      '@sintezza/platform-ui-core':
         specifier: workspace:*
         version: link:packages/core
-      '@artefactoo/platform-ui-react':
+      '@sintezza/platform-ui-react':
         specifier: workspace:*
         version: link:packages/ui
       '@changesets/cli':
@@ -99,7 +99,7 @@ importers:
 
   packages/ui:
     dependencies:
-      '@artefactoo/platform-ui-core':
+      '@sintezza/platform-ui-core':
         specifier: workspace:^
         version: link:../core
       '@number-flow/react':

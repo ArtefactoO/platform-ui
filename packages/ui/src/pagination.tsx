@@ -1,4 +1,4 @@
-import { useUIStrings } from '@artefactoo/platform-ui-core/i18n'
+import { useUIStrings } from '@sintezza/platform-ui-core/i18n'
 import { Button } from './button'
 import { ChevronLeft, ChevronRight } from './icons'
 import { cn } from './cn'

@@ -1,5 +1,5 @@
 import { useId, type ReactNode } from 'react'
-import { useUIStrings } from '@artefactoo/platform-ui-core/i18n'
+import { useUIStrings } from '@sintezza/platform-ui-core/i18n'
 
 export interface SessionStatePageProps {
   kind?: 'expired' | 'logged-out' | 'forbidden' | 'checking'

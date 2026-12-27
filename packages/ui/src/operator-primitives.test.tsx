@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
-import { createI18n } from '@artefactoo/platform-ui-core/i18n'
+import { createI18n } from '@sintezza/platform-ui-core/i18n'
 import {
   AboutDialog, ActionPreview, ConfirmDialog, DangerConfirm, DateTimeInput, Dialog, Drawer,
   OperationProgressBanner, SecretRevealDialog, SelectionChipGroup,

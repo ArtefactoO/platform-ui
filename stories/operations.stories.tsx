@@ -3,8 +3,8 @@ import { useMemo, useState } from 'react'
 import {
   AnimatedNumber, Button, CommandPalette, DataTable, Drawer, FilterBar, SearchInput,
   StatusBadge, Timeline, type StatusTone, type TimelineEntry,
-} from '@artefactoo/platform-ui-react'
-import { createI18n } from '@artefactoo/platform-ui-react/i18n'
+} from '@sintezza/platform-ui-react'
+import { createI18n } from '@sintezza/platform-ui-react/i18n'
 import './showcase.css'
 
 type EventRow = { id: string; name: string; source: string; state: string; tone: StatusTone }

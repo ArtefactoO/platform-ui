@@ -1,6 +1,6 @@
 import { useEffect, useId, useState, type ReactNode } from 'react'
-import { useUILanguage, useUIStrings } from '@artefactoo/platform-ui-core/i18n'
-import { dateFormatter, type Language } from '@artefactoo/platform-ui-core/messages'
+import { useUILanguage, useUIStrings } from '@sintezza/platform-ui-core/i18n'
+import { dateFormatter, type Language } from '@sintezza/platform-ui-core/messages'
 import { Button } from './button'
 import { Dialog } from './dialog'
 import { Spinner } from './spinner'

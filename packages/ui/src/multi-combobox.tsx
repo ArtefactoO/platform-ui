@@ -1,7 +1,7 @@
 // Searchable multi-select with the same popover geometry as Combobox.
 // The popover remains open while options are toggled so several roles can be
 // selected without reopening the control for every assignment.
-import { useUIStrings } from '@artefactoo/platform-ui-core/i18n'
+import { useUIStrings } from '@sintezza/platform-ui-core/i18n'
 import { useModalPopoverPortal } from './modal-popover-portal'
 import { useMemo, useState } from 'react'
 import type { ReactNode } from 'react'

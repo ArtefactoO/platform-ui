@@ -1,1 +1,1 @@
-export * from '@artefactoo/platform-ui-core/messages'
+export * from '@sintezza/platform-ui-core/messages'

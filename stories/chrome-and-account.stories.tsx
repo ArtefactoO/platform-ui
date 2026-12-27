@@ -15,7 +15,7 @@ import {
   ToastProvider,
   useTimezone,
   useToast,
-} from '@artefactoo/platform-ui-react'
+} from '@sintezza/platform-ui-react'
 import {
   Activity,
   Boxes,
@@ -24,8 +24,8 @@ import {
   RefreshCw,
   Server,
   ShieldCheck,
-} from '@artefactoo/platform-ui-react/icons'
-import { createI18n } from '@artefactoo/platform-ui-react/i18n'
+} from '@sintezza/platform-ui-react/icons'
+import { createI18n } from '@sintezza/platform-ui-react/i18n'
 import './showcase.css'
 
 const { Provider: I18nProvider, useI18n } = createI18n(

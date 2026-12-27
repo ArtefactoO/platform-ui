@@ -1,6 +1,6 @@
 // Инлайн-уведомление об успешном действии (запущенная операция,
 // привязка и т.п.): зеленая полоса с текстом и кнопкой закрытия.
-import { useUIStrings } from '@artefactoo/platform-ui-core/i18n'
+import { useUIStrings } from '@sintezza/platform-ui-core/i18n'
 import { X } from './icons'
 import { IconButton } from './icon-button'
 

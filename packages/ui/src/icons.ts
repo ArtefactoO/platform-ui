@@ -1,1 +1,1 @@
-export * from '@artefactoo/platform-ui-core/icons'
+export * from '@sintezza/platform-ui-core/icons'

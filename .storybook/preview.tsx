@@ -1,8 +1,8 @@
 import type { Preview } from '@storybook/react-vite'
-import { MotionConfig } from '@artefactoo/platform-ui-react/motion'
+import { MotionConfig } from '@sintezza/platform-ui-react/motion'
 import { useLayoutEffect } from 'react'
-import { DEFAULT_CONTRAST, palettes, themeContrasts, type PaletteId, type ThemeContrast, type ThemeMode } from '@artefactoo/platform-ui-core'
-import '@artefactoo/platform-ui-react/styles.css'
+import { DEFAULT_CONTRAST, palettes, themeContrasts, type PaletteId, type ThemeContrast, type ThemeMode } from '@sintezza/platform-ui-core'
+import '@sintezza/platform-ui-react/styles.css'
 
 function Theme({
   palette,

@@ -1,1 +1,1 @@
-export * from '@artefactoo/platform-ui-core/timezone'
+export * from '@sintezza/platform-ui-core/timezone'

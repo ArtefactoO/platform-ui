@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
-import { palettes, themeContrasts, themeTokensByContrast, type CustomTheme, type PaletteId, type ThemeContrast, type ThemePreference } from '@artefactoo/platform-ui-core'
-import { useUIStrings } from '@artefactoo/platform-ui-core/i18n'
+import { palettes, themeContrasts, themeTokensByContrast, type CustomTheme, type PaletteId, type ThemeContrast, type ThemePreference } from '@sintezza/platform-ui-core'
+import { useUIStrings } from '@sintezza/platform-ui-core/i18n'
 import { Button } from './button'
 import { CustomThemeEditor } from './custom-theme-editor'
 import { Dialog } from './dialog'

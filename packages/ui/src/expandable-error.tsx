@@ -2,7 +2,7 @@
 // усеченная строка-кнопка, по клику — блок с полным текстом (font-mono,
 // переносы) и кнопкой копирования (паттерн копирования — как в
 // OneTimeSecretDialog, плюс fallback для окружений без Clipboard API).
-import { useUIStrings } from '@artefactoo/platform-ui-core/i18n'
+import { useUIStrings } from '@sintezza/platform-ui-core/i18n'
 import { useState } from 'react'
 import { ChevronDown, ChevronRight } from './icons'
 import { CopyButton } from './copy-button'

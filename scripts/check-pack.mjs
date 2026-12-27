@@ -23,8 +23,8 @@ for (const name of packages) {
   const manifest = JSON.parse(execFileSync('tar', ['-xOzf', archive, 'package/package.json'], { encoding: 'utf8' }))
 
   const packageName = name === 'ui' ? 'react' : name
-  assert.equal(manifest.name, `@artefactoo/platform-ui-${packageName}`)
-  assert.equal(basename(archive), `artefactoo-platform-ui-${packageName}-${manifest.version}.tgz`)
+  assert.equal(manifest.name, `@sintezza/platform-ui-${packageName}`)
+  assert.equal(basename(archive), `sintezza-platform-ui-${packageName}-${manifest.version}.tgz`)
   assert(!manifest.private)
   assert.equal(manifest.type, 'module')
   for (const [dependency, version] of Object.entries(manifest.dependencies ?? {})) {
