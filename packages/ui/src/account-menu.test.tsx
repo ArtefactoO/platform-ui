@@ -5,7 +5,7 @@ import { axe } from 'vitest-axe'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { TimezoneProvider, getBrowserTimeZone, type Language } from '@sintezza/platform-ui-core'
 import { createI18n } from './i18n'
-import { AccountMenu, getUserInitials } from './account-menu'
+import { AccountMenu, AccountTrigger, getUserInitials } from './account-menu'
 import { Dialog } from './dialog'
 
 const KEYS = {
@@ -16,6 +16,20 @@ const KEYS = {
   lang: 'acc-test-lang',
   tz: 'acc-test-tz',
 }
+
+it.each(['topbar', 'sidebar'] as const)('uses the same idle and interactive styles in the %s trigger', (placement) => {
+  const { rerender } = render(<AccountTrigger user={{ name: 'Alex Morgan' }} placement={placement} />)
+  const trigger = screen.getByRole('button')
+  expect(trigger).toHaveAttribute('data-placement', placement)
+  expect(trigger).toHaveAttribute('data-state', 'closed')
+  expect(trigger).not.toHaveClass('border-line-strong')
+  expect(trigger).toHaveClass(
+    'border-transparent', 'bg-transparent', 'hover:border-line', 'hover:bg-hover',
+    'data-[state=open]:border-line-strong', 'data-[state=open]:bg-selected',
+  )
+  rerender(<AccountTrigger user={{ name: 'Alex Morgan' }} placement={placement} open />)
+  expect(trigger).toHaveAttribute('data-state', 'open')
+})
 
 afterEach(() => {
   for (const key of Object.values(KEYS)) localStorage.removeItem(key)

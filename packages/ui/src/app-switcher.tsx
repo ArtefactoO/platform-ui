@@ -1,6 +1,7 @@
-import { useState, type ReactNode } from 'react'
+import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useUIStrings } from '@sintezza/platform-ui-core/i18n'
 import { Button } from './button'
+import { cn } from './cn'
 import { Check, ChevronsUpDown } from './icons'
 import { Popover } from './popover'
 
@@ -18,18 +19,74 @@ export interface AppSwitcherProps {
   apps: readonly AppSwitcherItem[]
   currentAppId?: string
   label?: string
+  variant?: 'outline' | 'brand'
+  brandIcon?: ReactNode
+  brandTitle?: ReactNode
+  wrapTitle?: boolean
   syncHint?: ReactNode
   onSelect?: (app: AppSwitcherItem) => void
   className?: string
 }
 
-export function AppSwitcher({ apps, currentAppId, label, syncHint, onSelect, className }: AppSwitcherProps) {
+function hasTitleText(element: Element): boolean {
+  if (element.matches('[aria-hidden="true"], [hidden], svg, style, script')) return false
+
+  const { display, visibility } = getComputedStyle(element)
+  if (display === 'none') return false
+
+  for (const child of element.childNodes) {
+    if (child.nodeType === Node.ELEMENT_NODE && hasTitleText(child as Element)) return true
+    if (
+      child.nodeType === Node.TEXT_NODE &&
+      visibility !== 'hidden' && visibility !== 'collapse' &&
+      child.textContent?.trim()
+    ) return true
+  }
+  return false
+}
+
+export function AppSwitcher({
+  apps, currentAppId, label, variant = 'outline', brandIcon, brandTitle, wrapTitle = false,
+  syncHint, onSelect, className,
+}: AppSwitcherProps) {
   const { t } = useUIStrings()
   const [open, setOpen] = useState(false)
+  const [hasAccessibleTitleText, setHasAccessibleTitleText] = useState(false)
+  const titleRef = useRef<HTMLSpanElement>(null)
+  const titleId = useId()
+  const prefixId = `${titleId}-prefix`
+  const hasApps = apps.length > 0
+  const hasRichTitle = brandTitle != null && typeof brandTitle !== 'string'
   const title = label ?? t('applications')
   const active = apps.find((app) => currentAppId === undefined ? app.current : app.id === currentAppId)
+  const triggerTitle = brandTitle ?? active?.name ?? title
+  const accessibleTitle = typeof brandTitle === 'string' ? brandTitle : active?.name
+  const labelledBy = hasRichTitle && hasAccessibleTitleText ? `${prefixId} ${titleId}` : undefined
+  const triggerIcon = brandIcon ?? active?.icon
 
-  if (!apps.length) return null
+  useLayoutEffect(() => {
+    const element = titleRef.current
+    if (!element) return
+
+    const syncTitle = () => setHasAccessibleTitleText(hasTitleText(element))
+    syncTitle()
+    const observer = new MutationObserver(syncTitle)
+    observer.observe(element, {
+      childList: true,
+      characterData: true,
+      subtree: true,
+      attributeFilter: ['aria-hidden', 'class', 'style', 'hidden'],
+    })
+    // A media query can hide all title text without changing its DOM.
+    const view = element.ownerDocument.defaultView
+    view?.addEventListener('resize', syncTitle)
+    return () => {
+      observer.disconnect()
+      view?.removeEventListener('resize', syncTitle)
+    }
+  }, [brandTitle, hasApps])
+
+  if (!hasApps) return null
 
   return (
     <Popover
@@ -42,13 +99,35 @@ export function AppSwitcher({ apps, currentAppId, label, syncHint, onSelect, cla
         <Button
           variant="outline"
           size="sm"
-          className={className}
-          aria-label={active ? `${title}, ${active.name}` : title}
+          className={cn(
+            'min-w-0 max-w-full justify-start',
+            variant === 'brand'
+              ? 'h-auto min-h-10 gap-2.5 border-transparent bg-transparent px-2 py-1.5 text-sm font-semibold text-text hover:border-line hover:bg-hover focus-visible:outline-focus data-[state=open]:border-line-strong data-[state=open]:bg-selected'
+              : (wrapTitle || brandIcon != null) && 'h-auto min-h-7 py-1',
+            className,
+          )}
+          aria-labelledby={labelledBy}
+          aria-label={labelledBy ? undefined : accessibleTitle ? `${title}, ${accessibleTitle}` : title}
           data-slot="app-switcher-trigger"
+          data-variant={variant}
         >
-          {active?.icon && <span aria-hidden="true" className="shrink-0 [&>svg]:size-4">{active.icon}</span>}
-          <span className="truncate">{active?.name ?? title}</span>
+          {triggerIcon != null && (
+            <span aria-hidden="true" className={cn('inline-flex shrink-0 items-center', brandIcon == null && '[&>svg]:size-4')}>
+              {triggerIcon}
+            </span>
+          )}
+          <span
+            ref={hasRichTitle ? titleRef : undefined}
+            id={hasRichTitle ? titleId : undefined}
+            className={cn(
+              'min-w-0 flex-1 text-left',
+              wrapTitle ? 'line-clamp-2 whitespace-normal leading-tight [overflow-wrap:anywhere]' : 'truncate',
+            )}
+          >
+            {triggerTitle}
+          </span>
           <ChevronsUpDown aria-hidden="true" className="size-4 shrink-0 text-muted" />
+          {labelledBy && <span id={prefixId} className="sr-only">{title},</span>}
         </Button>
       }
       onKeyDown={(event) => {
@@ -74,7 +153,11 @@ export function AppSwitcher({ apps, currentAppId, label, syncHint, onSelect, cla
                 className="ui-touch-target flex min-h-10 items-center gap-2 rounded-md p-2 text-sm hover:bg-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus aria-[current=page]:bg-selected"
                 onClick={() => { setOpen(false); onSelect?.(app) }}
               >
-                {app.icon && <span aria-hidden="true" className="shrink-0 text-muted [&>svg]:size-4">{app.icon}</span>}
+                {app.icon != null && (
+                  <span aria-hidden="true" className="inline-flex size-5 shrink-0 items-center justify-center text-muted [&>img]:size-5 [&>img]:rounded-xs [&>img]:object-contain [&>svg]:size-4">
+                    {app.icon}
+                  </span>
+                )}
                 <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
                   <span className="font-medium">{app.name}</span>
                   {app.description && <span className="block text-xs text-muted">{app.description}</span>}

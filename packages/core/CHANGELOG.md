@@ -1,5 +1,11 @@
 # @sintezza/platform-ui-core
 
+## 0.16.2
+
+### Patch Changes
+
+- Synchronized release with `@sintezza/platform-ui-react` 0.16.2.
+
 ## 0.16.1
 
 - Добавляет русские и английские строки для личных API-ключей и загрузки истории изменений.

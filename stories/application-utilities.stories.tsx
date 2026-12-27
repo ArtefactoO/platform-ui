@@ -1,10 +1,11 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { useState } from 'react'
 import {
-  AppShell, Button, CommandPalette, ErrorBoundary, Pagination, PersonalApiKeysDialog, SessionStatePage,
+  AppShell, Button, CommandPalette, ErrorBoundary, IconButton, Pagination,
+  PersonalApiKeysDialog, SessionStatePage, SidebarNav, ThemedBrandMark,
   type AppSwitcherItem, type PersonalApiKey, type PersonalApiKeysAdapter,
 } from '@sintezza/platform-ui-react'
-import { Activity, Boxes, KeyRound, LayoutDashboard } from '@sintezza/platform-ui-react/icons'
+import { Activity, Boxes, KeyRound, LayoutDashboard, RefreshCw } from '@sintezza/platform-ui-react/icons'
 import { createI18n } from '@sintezza/platform-ui-react/i18n'
 
 const { Provider } = createI18n({}, { storageKey: 'utilities-story-language', defaultLanguage: 'en' })
@@ -22,24 +23,65 @@ const apps: readonly AppSwitcherItem[] = [
   { id: 'inventory', name: 'Inventory', description: 'Browse managed resources', href: '#inventory', icon: <Boxes /> },
 ]
 
-function SwitcherExample() {
+const consoleMark = 'data:image/svg+xml,' + encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect x="2" y="2" width="28" height="28" rx="6" fill="slategray"/><path d="m8 10 6 6-6 6m9 0h7" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+)
+const inventoryMark = 'data:image/svg+xml,' + encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><rect x="1" y="1" width="18" height="18" rx="4" fill="dimgray"/><path d="M5 6h10v8H5zM8 9h4" fill="none" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+)
+const switcherApps: readonly AppSwitcherItem[] = [
+  { ...apps[0], icon: <ThemedBrandMark baseSrc={consoleMark} size={20} glow={{ intensity: 0 }} /> },
+  { ...apps[1], icon: <img src={inventoryMark} width={20} height={20} alt="" /> },
+  { id: 'monitoring', name: 'Monitoring', href: '#monitoring', icon: <Activity /> },
+]
+
+function SwitcherExample({
+  topbar = false, longTitle = false, wrapTitle = false,
+}: { topbar?: boolean; longTitle?: boolean; wrapTitle?: boolean }) {
   const [active, setActive] = useState('ops')
-  const app = apps.find(({ id }) => id === active) ?? apps[0]
+  const [refreshed, setRefreshed] = useState(false)
+  const app = switcherApps.find(({ id }) => id === active) ?? switcherApps[0]
+  const refresh = (
+    <IconButton
+      label="Refresh"
+      icon={<RefreshCw aria-hidden="true" className="size-4" />}
+      onClick={() => setRefreshed(true)}
+    />
+  )
   return (
     <AppShell
-      appSwitcher={{ apps, currentAppId: active, onSelect: ({ id }) => setActive(id) }}
-      sidebar={<p className="px-3 py-2 text-sm text-muted">{app.description}</p>}
+      appSwitcher={{
+        apps: switcherApps,
+        currentAppId: active,
+        variant: 'brand',
+        brandIcon: active === 'ops' ? <ThemedBrandMark baseSrc={consoleMark} size={28} glow={{ intensity: 0 }} /> : undefined,
+        brandTitle: longTitle && active === 'ops' ? 'Operations and Monitoring' : undefined,
+        wrapTitle,
+        onSelect: ({ id }) => {
+          setActive(id)
+          setRefreshed(false)
+        },
+      }}
+      sidebar={topbar ? undefined : (
+        <SidebarNav items={[{ id: 'overview', label: 'Overview', href: '#overview', icon: <LayoutDashboard /> }]} activeId="overview" />
+      )}
+      sidebarHeaderAction={refresh}
       mobileBrand={app.name}
+      topbar={topbar ? <div className="ml-auto">{refresh}</div> : undefined}
     >
-      <section id={app.id} className="space-y-2">
-        <h1 className="text-xl font-semibold">{app.name}</h1>
+      <section id="overview" className="space-y-2">
+        <h1 id={app.id} className="text-xl font-semibold">{app.name}</h1>
         <p className="text-sm text-muted">{app.description}</p>
+        <p role="status" className="text-sm text-muted">{refreshed ? 'Workspace refreshed.' : ''}</p>
       </section>
     </AppShell>
   )
 }
 
 export const AppSwitcherExample: Story = { name: 'AppSwitcher', render: () => <SwitcherExample /> }
+export const AppSwitcherWrappedTitle: Story = { render: () => <SwitcherExample longTitle wrapTitle /> }
+export const AppSwitcherTruncatedTitle: Story = { render: () => <SwitcherExample longTitle /> }
+export const AppSwitcherTopbar: Story = { render: () => <SwitcherExample topbar /> }
 
 function PaletteExample({ initialError = false }: { initialError?: boolean }) {
   const [open, setOpen] = useState(true)
