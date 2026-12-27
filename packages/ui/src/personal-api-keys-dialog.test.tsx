@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, it, vi } from 'vitest'
+import { TimezoneProvider } from '@sintezza/platform-ui-core/timezone'
 import { PersonalApiKeysDialog, type PersonalApiKey, type PersonalApiKeysAdapter } from './personal-api-keys-dialog'
 
 const key = { id: 'first', name: 'Read reports', role: 'reader', expiresAt: '2029-01-01T10:00:00Z' }
@@ -14,7 +15,7 @@ const props = {
 it('lists a key, validates expiry, creates and displays a masked one-time secret', async () => {
   const user = userEvent.setup()
   const adapter = {
-    list: vi.fn().mockResolvedValue([key]),
+    list: vi.fn().mockResolvedValue({ ownerId: 'one', keys: [key] }),
     create: vi.fn().mockResolvedValue({ secret: 'example-issued-value' }),
     rotate: vi.fn(),
     revoke: vi.fn(),
@@ -24,10 +25,11 @@ it('lists a key, validates expiry, creates and displays a masked one-time secret
   await user.type(screen.getByLabelText('Имя ключа'), 'New reports')
   const expiry = screen.getByLabelText('Действует до')
   fireEvent.change(expiry, { target: { value: '2000-01-01T12:00' } })
+  fireEvent.blur(expiry)
   await user.click(screen.getByRole('button', { name: 'Создать ключ' }))
   expect(adapter.create).not.toHaveBeenCalled()
-  expect(screen.getByRole('alert')).toHaveTextContent('Укажите будущую дату')
-  fireEvent.change(expiry, { target: { value: '2029-01-01T12:00' } })
+  expect(screen.getByRole('alert')).toHaveTextContent(/допустим|диапазон/i)
+  fireEvent.change(expiry, { target: { value: '01.01.2029 12:00' } })
   await user.click(screen.getByRole('button', { name: 'Создать ключ' }))
   const reveal = await screen.findByRole('dialog', { name: 'Секрет нового ключа' })
   expect(screen.queryByText('example-issued-value')).not.toBeInTheDocument()
@@ -36,6 +38,119 @@ it('lists a key, validates expiry, creates and displays a masked one-time secret
   rerender(<PersonalApiKeysDialog {...props} open ownerId="two" adapter={adapter} />)
   expect(screen.queryByText('example-issued-value')).not.toBeInTheDocument()
   expect(screen.queryByRole('dialog', { name: 'Секрет нового ключа' })).not.toBeInTheDocument()
+})
+
+it.each([
+  '2026-12-31T23:59:00.000Z',
+  '2027-12-31T23:59:01.500Z',
+  '2028-02-29T23:59:30.000Z',
+  '2028-12-31T23:59:59.999Z',
+])('keeps the 365-day preset and submits a valid expiration at %s', async date => {
+  vi.useFakeTimers()
+  try {
+    vi.setSystemTime(new Date(date))
+    const maximum = Date.now() + 365 * 86_400_000
+    const response = { keys: [], maxExpiresAt: new Date(maximum).toISOString() }
+    const initialList = deferred<typeof response>()
+    const list = vi.fn().mockReturnValueOnce(initialList.promise).mockResolvedValue(response)
+    const create = vi.fn().mockResolvedValue({ secret: 'example-issued-value' })
+    render(<PersonalApiKeysDialog {...props} maxExpiresAt={undefined} open ownerId="one"
+      durationDays={[7, 30, 90, 365, 366]} adapter={{ list, create, revoke: vi.fn(), rotate: vi.fn() }} />)
+    vi.setSystemTime(Date.now() + 1_500)
+    await act(async () => initialList.resolve(response))
+    const name = screen.getByLabelText('Имя ключа')
+    fireEvent.change(name, { target: { value: 'New reports' } })
+    expect(screen.queryByRole('button', { name: 'На 366 дн.' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'На 365 дн.' }))
+    await act(() => vi.advanceTimersByTimeAsync(30_000))
+
+    const expiry = screen.getByLabelText<HTMLInputElement>('Действует до')
+    expect(expiry.checkValidity()).toBe(true)
+    expect(expiry.value).toMatch(/^\d{2}\.\d{2}\.\d{4} \d{2}:\d{2}$/)
+    const expiresAt = new Date(Math.floor(maximum / 60_000) * 60_000).toISOString()
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Создать ключ' })) })
+    expect(create).toHaveBeenCalledExactlyOnceWith('one', { name: 'New reports', role: 'reader', expiresAt }, expect.any(AbortSignal))
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+it.each([
+  { opened: '05:59:30', refreshed: '06:00:29', local: '01:59', expected: '05:59:00' },
+  { opened: '06:30:01', refreshed: '06:31:00', local: '01:30', expected: '06:30:00' },
+  { opened: '06:30:01', refreshed: '06:31:00', local: '01:30', manual: '01:31', expected: '05:31:00' },
+  { opened: '06:30:01', refreshed: '06:29:00', local: '01:30', expected: null },
+])('checks the 365-day preset across DST with a refreshed UTC limit of $refreshed ($expected)', async ({ opened, refreshed, local, manual, expected }) => {
+  vi.stubEnv('TZ', 'America/New_York')
+  vi.useFakeTimers()
+  try {
+    vi.setSystemTime(new Date(`2026-11-07T${opened}Z`))
+    const list = vi.fn().mockResolvedValueOnce({ ...oneOwner, maxExpiresAt: `2027-11-07T${opened}Z` })
+      .mockResolvedValue({ ...oneOwner, maxExpiresAt: `2027-11-07T${refreshed}Z` })
+    const create = vi.fn().mockResolvedValue({ secret: 'example-issued-value' })
+    await act(async () => {
+      render(<PersonalApiKeysDialog {...props} open ownerId="one" revalidateOnFocus
+        adapter={{ list, create, revoke: vi.fn(), rotate: vi.fn() }} />)
+    })
+    const name = screen.getByLabelText('Имя ключа')
+    fireEvent.change(name, { target: { value: 'New reports' } })
+    fireEvent.click(screen.getByRole('button', { name: 'На 365 дн.' }))
+    const expiry = screen.getByLabelText<HTMLInputElement>('Действует до')
+    expect(expiry).toHaveValue(`07.11.2027 ${local}`)
+    if (manual) fireEvent.change(expiry, { target: { value: `2027-11-07T${manual}` } })
+    name.focus()
+    vi.setSystemTime(Date.now() + 59_000)
+    await act(async () => { fireEvent.focus(window) })
+    expect(name).toHaveFocus()
+    expect(expiry.checkValidity()).toBe(true)
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Создать ключ' })) })
+
+    if (expected) {
+      expect(create).toHaveBeenCalledExactlyOnceWith('one', expect.objectContaining({
+        expiresAt: `2027-11-07T${expected}.000Z`,
+      }), expect.any(AbortSignal))
+    } else {
+      expect(create).not.toHaveBeenCalled()
+      expect(screen.getByRole('alert')).toHaveTextContent('Укажите будущую дату в пределах разрешенного срока')
+    }
+  } finally {
+    vi.useRealTimers()
+    vi.unstubAllEnvs()
+  }
+})
+
+it.each([
+  ['01:59', '06:59'],
+  ['02:30', null],
+  ['03:00', '07:00'],
+])('validates manual expiration at %s across the spring DST gap', async (local, utc) => {
+  vi.stubEnv('TZ', 'America/New_York')
+  vi.useFakeTimers()
+  try {
+    vi.setSystemTime(new Date('2027-02-01T10:00:00Z'))
+    const create = vi.fn().mockResolvedValue({ secret: 'example-issued-value' })
+    await act(async () => {
+      render(<PersonalApiKeysDialog {...props} open ownerId="one"
+        adapter={{ list: vi.fn().mockResolvedValue(oneOwner), create, revoke: vi.fn(), rotate: vi.fn() }} />)
+    })
+    fireEvent.change(screen.getByLabelText('Имя ключа'), { target: { value: 'New reports' } })
+    const expiry = screen.getByLabelText('Действует до')
+    fireEvent.change(expiry, { target: { value: `14.03.2027 ${local}` } })
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Создать ключ' })) })
+
+    if (utc) {
+      expect(create).toHaveBeenCalledExactlyOnceWith('one', expect.objectContaining({
+        expiresAt: `2027-03-14T${utc}:00.000Z`,
+      }), expect.any(AbortSignal))
+    } else {
+      expect(create).not.toHaveBeenCalled()
+      expect(expiry).toBeInvalid()
+      expect(screen.getByRole('alert')).toHaveTextContent('Укажите будущую дату в пределах разрешенного срока')
+    }
+  } finally {
+    vi.useRealTimers()
+    vi.unstubAllEnvs()
+  }
 })
 
 it('refreshes list after 409 and ignores a late secret when the owner changes', async () => {
@@ -139,8 +254,9 @@ it.each([
   fireEvent.change(screen.getByLabelText('Имя ключа'), { target: { value: 'New reports' } })
   const expiry = screen.getByLabelText('Действует до')
   fireEvent.change(expiry, { target: { value: '2000-01-01T12:00' } })
+  fireEvent.blur(expiry)
   await user.click(screen.getByRole('button', { name: 'Создать ключ' }))
-  expect(screen.getByText('Укажите будущую дату в пределах разрешенного срока.')).toBeInTheDocument()
+  expect(expiry).toBeInvalid()
   expect(adapter.create).not.toHaveBeenCalled()
   expect.soft(screen.queryByRole('button', { name: 'Повторить' })).toBeEnabled()
 
@@ -165,10 +281,19 @@ it.each([
 it('passes purge preconditions for active and inactive keys and refreshes on conflicts', async () => {
   const createdAt = '2026-04-04T10:00:00Z'
   const revoked = { ...key, id: 'revoked', name: 'Old reports', createdAt, revokedAt: createdAt, prefix: 'sample_' }
+  const expired = { ...key, id: 'expired', name: 'Expired reports', expiresAt: '2020-01-01T10:00:00Z' }
   const purge = vi.fn().mockRejectedValueOnce({ status: 409 }).mockResolvedValueOnce(undefined)
-  const list = vi.fn().mockResolvedValue([key, revoked])
+  const list = vi.fn().mockResolvedValue([key, revoked, expired])
   render(<PersonalApiKeysDialog {...props} open ownerId="one" adapter={{ list, purge, create: vi.fn(), rotate: vi.fn(), revoke: vi.fn() }} />)
-  fireEvent.click(await screen.findByRole('button', { name: 'Удалить Read reports' }))
+  const activePurge = await screen.findByRole('button', { name: 'Удалить Read reports' })
+  expect(screen.getAllByRole('listitem').map(row => within(row).getAllByRole('button').map(button => button.getAttribute('aria-label')))).toEqual([
+    ['Перевыпустить Read reports', 'Отозвать Read reports', 'Удалить Read reports'],
+    ['Удалить Old reports'],
+    ['Перевыпустить Expired reports', 'Удалить Expired reports'],
+  ])
+  fireEvent.focus(activePurge)
+  expect(within(screen.getByRole('dialog')).getByRole('tooltip')).toHaveTextContent(/^Удалить$/)
+  fireEvent.click(activePurge)
   expect(screen.getByText(/Удалить активный ключ/)).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Удалить' }))
   expect(await screen.findByRole('alert')).toHaveTextContent('Ключ уже изменился')
@@ -179,6 +304,18 @@ it('passes purge preconditions for active and inactive keys and refreshes on con
   fireEvent.click(screen.getByRole('button', { name: 'Удалить' }))
   expect(purge).toHaveBeenNthCalledWith(2, 'one', revoked.id, { expectedCreatedAt: createdAt, requireInactive: true }, expect.any(AbortSignal))
   await waitFor(() => expect(list).toHaveBeenCalledTimes(3))
+})
+
+it('formats key metadata in the selected application timezone', async () => {
+  const timestamp = '2029-01-01T10:00:00Z'
+  const list = vi.fn().mockResolvedValue([{ ...key, createdAt: timestamp, lastUsedAt: timestamp }])
+  render(
+    <TimezoneProvider storageKey="api-keys-test-timezone" defaultTimeZone="Asia/Tokyo">
+      <PersonalApiKeysDialog {...props} open ownerId="one" adapter={{ list, create: vi.fn(), revoke: vi.fn(), rotate: vi.fn() }} />
+    </TimezoneProvider>,
+  )
+  const row = await screen.findByRole('listitem')
+  expect(within(row).getAllByText(/19:00$/)).toHaveLength(3)
 })
 
 it('closes stale confirmations when a key expires and rejects another list owner', async () => {
@@ -207,7 +344,7 @@ it('enforces Unicode name length, uses server limits and rejects a secret for a 
   render(<PersonalApiKeysDialog {...props} roles={[...props.roles, { value: 'writer', label: 'Writer' }]}
     open ownerId="one" durationDays={[7, 10_000]} adapter={{ list, create, rotate: vi.fn(), revoke: vi.fn() }} />)
   expect(await screen.findByText(key.name)).toBeInTheDocument()
-  expect(screen.queryByRole('option', { name: 'Writer' })).not.toBeInTheDocument()
+  expect(screen.getByRole('combobox', { name: 'Роль' })).toHaveTextContent('Reader')
   expect(screen.queryByRole('button', { name: /10000/ })).not.toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'На 7 дн.' }))
   const name = screen.getByLabelText('Имя ключа')
@@ -245,67 +382,130 @@ function expectSecretLocked() {
   expect(within(revealDialog()).getByRole('button', { name: 'Копировать значение' })).toBeDisabled()
 }
 
-it('hides an already revealed secret while a newer owner check waits for an older list', async () => {
+function expectSecretDiscarded() {
+  expect(screen.queryByRole('dialog', { name: 'Секрет нового ключа' })).not.toBeInTheDocument()
+  expect(screen.queryByText('example-issued-value')).not.toBeInTheDocument()
+}
+
+it.each([
+  ['create', 'one'], ['create', undefined], ['rotate', 'one'], ['rotate', undefined],
+] as const)('discards the %s secret when its owner check with ownerId %s becomes stale', async (action, ownerId) => {
+  const older = deferred<{ ownerId?: string; keys: PersonalApiKey[] }>()
+  const newer = deferred<typeof oneOwner>()
+  const list = vi.fn().mockResolvedValueOnce(oneOwner)
+    .mockReturnValueOnce(older.promise).mockReturnValueOnce(newer.promise)
+  const create = vi.fn().mockResolvedValue({ secret: 'example-issued-value' })
+  const rotate = vi.fn().mockResolvedValue({ secret: 'example-issued-value' })
+  render(<PersonalApiKeysDialog {...props} open ownerId="one" revalidateOnFocus
+    adapter={{ list, create, revoke: vi.fn(), rotate }} />)
+  await screen.findByText(key.name)
+  if (action === 'create') submitNewKey()
+  else {
+    fireEvent.click(screen.getByRole('button', { name: 'Перевыпустить Read reports' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Перевыпустить' }))
+  }
+  await waitFor(() => expect(list).toHaveBeenCalledTimes(2))
+  expectSecretLocked()
+
+  fireEvent.focus(window)
+  await act(async () => older.resolve({ keys: [key], ownerId }))
+  expect(list).toHaveBeenCalledTimes(3)
+  expectSecretDiscarded()
+  await act(async () => newer.resolve({ ...oneOwner, keys: [{ ...key, name: 'Updated reports' }] }))
+  expect(screen.getByText('Updated reports')).toBeInTheDocument()
+  expectSecretDiscarded()
+  expect(create).toHaveBeenCalledTimes(action === 'create' ? 1 : 0)
+  expect(rotate).toHaveBeenCalledTimes(action === 'rotate' ? 1 : 0)
+})
+
+it.each(['one', 'two'])('discards a revealed secret after a stale list, with %s in the next response', async refreshedOwner => {
+  const initialCheck = deferred<typeof oneOwner>()
   const older = deferred<typeof oneOwner>()
   const newer = deferred<typeof oneOwner>()
-  const list = vi.fn().mockResolvedValueOnce(oneOwner).mockReturnValueOnce(older.promise).mockReturnValueOnce(newer.promise)
+  const list = vi.fn().mockResolvedValueOnce(oneOwner).mockReturnValueOnce(initialCheck.promise)
+    .mockReturnValueOnce(older.promise).mockReturnValueOnce(newer.promise)
   const create = vi.fn().mockResolvedValue({ secret: 'example-issued-value', ownerId: 'one' })
   render(<PersonalApiKeysDialog {...props} open ownerId="one" revalidateOnFocus
     adapter={{ list, create, revoke: vi.fn(), rotate: vi.fn() }} />)
   await screen.findByText(key.name)
   submitNewKey()
   await waitFor(() => expect(list).toHaveBeenCalledTimes(2))
+  expectSecretLocked()
+  await act(async () => initialCheck.resolve(oneOwner))
   fireEvent.click(within(revealDialog()).getByRole('button', { name: 'Показать значение' }))
   expect(within(revealDialog()).getByText('example-issued-value')).toBeInTheDocument()
 
   fireEvent.focus(window)
   fireEvent(document, new Event('visibilitychange'))
   expectSecretLocked()
-  expect(list).toHaveBeenCalledTimes(2)
+  expect(list).toHaveBeenCalledTimes(3)
   await act(async () => older.resolve(oneOwner))
-  expect(list).toHaveBeenCalledTimes(3)
-  expectSecretLocked()
-  await act(async () => newer.resolve({ ownerId: 'two', keys: [] }))
-  expect(await screen.findByRole('alert')).toHaveTextContent('Владелец ключей изменился')
-  expect(screen.queryByRole('dialog', { name: 'Секрет нового ключа' })).not.toBeInTheDocument()
-  expect(screen.getByLabelText('Имя ключа')).toHaveValue('')
-  expect(screen.getByRole('button', { name: 'Создать ключ' })).toBeDisabled()
-  expect(list).toHaveBeenCalledTimes(3)
+  expect(list).toHaveBeenCalledTimes(4)
+  expectSecretDiscarded()
+  await act(async () => newer.resolve({ ...oneOwner, ownerId: refreshedOwner }))
+  expectSecretDiscarded()
+  if (refreshedOwner === 'two') {
+    expect(await screen.findByRole('alert')).toHaveTextContent('Владелец ключей изменился')
+    expect(screen.getByLabelText('Имя ключа')).toHaveValue('')
+    expect(screen.getByRole('button', { name: 'Создать ключ' })).toBeDisabled()
+  } else {
+    expect(screen.getByText(key.name)).toBeInTheDocument()
+  }
+  expect(list).toHaveBeenCalledTimes(4)
   expect(create).toHaveBeenCalledOnce()
 })
 
-it.each(['one', 'two'])('checks owner %s after focus returns during creation and keeps the secret locked on list failure', async owner => {
-  const issue = deferred<{ secret: string; ownerId: string }>()
+it.each([
+  ['create', 401], ['create', 503], ['rotate', 401], ['rotate', 503],
+] as const)('discards the secret from %s after GET %s, even when retry succeeds', async (action, status) => {
   const checking = deferred<typeof oneOwner>()
   const list = vi.fn().mockResolvedValueOnce(oneOwner).mockReturnValueOnce(checking.promise)
-    .mockResolvedValueOnce({ ...oneOwner, ownerId: owner })
-  const create = vi.fn().mockReturnValue(issue.promise)
-  render(<PersonalApiKeysDialog {...props} open ownerId="one" revalidateOnFocus
-    adapter={{ list, create, revoke: vi.fn(), rotate: vi.fn() }} />)
+    .mockResolvedValueOnce(oneOwner)
+  const issue = vi.fn().mockResolvedValue({ secret: 'example-issued-value' })
+  render(<PersonalApiKeysDialog {...props} open ownerId="one"
+    adapter={{ list, create: issue, revoke: vi.fn(), rotate: issue }} />)
   await screen.findByText(key.name)
-  submitNewKey()
-  expect(create).toHaveBeenCalledOnce()
-  fireEvent.focus(window)
-  await act(async () => issue.resolve({ secret: 'example-issued-value', ownerId: 'one' }))
-  expect(list).toHaveBeenCalledTimes(2)
+  if (action === 'create') submitNewKey()
+  else {
+    fireEvent.click(screen.getByRole('button', { name: 'Перевыпустить Read reports' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Перевыпустить' }))
+  }
+  await waitFor(() => expect(list).toHaveBeenCalledTimes(2))
   expectSecretLocked()
 
-  await act(async () => checking.reject(new Error('Unavailable')))
-  expectSecretLocked()
-  expect(within(revealDialog()).getByRole('alert')).toHaveTextContent('Не удалось загрузить список ключей')
-  fireEvent.click(within(revealDialog()).getByRole('button', { name: 'Повторить' }))
-  if (owner === 'one') {
-    const reveal = revealDialog()
-    await waitFor(() => expect(within(reveal).getByRole('button', { name: 'Показать значение' })).toBeEnabled())
-    expect(within(reveal).getByRole('button', { name: 'Копировать значение' })).toBeEnabled()
-    fireEvent.click(within(reveal).getByRole('button', { name: 'Показать значение' }))
-    expect(within(reveal).getByText('example-issued-value')).toBeInTheDocument()
-  } else {
-    expect(await screen.findByRole('alert')).toHaveTextContent('Владелец ключей изменился')
-    expect(screen.queryByText('example-issued-value')).not.toBeInTheDocument()
-  }
+  await act(async () => checking.reject({ status }))
+  expect(screen.queryByRole('dialog', { name: 'Секрет нового ключа' })).not.toBeInTheDocument()
+  expect(screen.getByRole('alert')).toHaveTextContent('Не удалось загрузить список ключей')
+  fireEvent.click(screen.getByRole('button', { name: 'Повторить' }))
+  await screen.findByText(key.name)
+  expect(screen.queryByRole('dialog', { name: 'Секрет нового ключа' })).not.toBeInTheDocument()
+  expect(screen.queryByText('example-issued-value')).not.toBeInTheDocument()
   expect(list).toHaveBeenCalledTimes(3)
-  expect(create).toHaveBeenCalledOnce()
+  expect(issue).toHaveBeenCalledOnce()
+})
+
+it.each(['close', 'unmount', 'unknown owner'])('does not expose a pending secret after %s', async mode => {
+  const checking = deferred<{ ownerId?: string; keys: PersonalApiKey[] }>()
+  const list = vi.fn().mockResolvedValueOnce(oneOwner).mockReturnValueOnce(checking.promise)
+  const rotate = vi.fn().mockResolvedValue({ secret: 'example-issued-value' })
+  const adapter = { list, create: vi.fn(), revoke: vi.fn(), rotate }
+  const { rerender } = render(<PersonalApiKeysDialog {...props} open ownerId="one" adapter={adapter} />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Перевыпустить Read reports' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Перевыпустить' }))
+  await waitFor(() => expect(list).toHaveBeenCalledTimes(2))
+  expectSecretLocked()
+  const signal = list.mock.calls[1][1] as AbortSignal
+  if (mode === 'close') {
+    fireEvent.click(within(revealDialog()).getAllByRole('button', { name: 'Закрыть' }).at(-1)!)
+  } else if (mode === 'unmount') {
+    rerender(<PersonalApiKeysDialog {...props} open={false} ownerId="one" adapter={adapter} />)
+    expect(signal.aborted).toBe(true)
+  }
+  await act(async () => checking.resolve(mode === 'unknown owner' ? { keys: [key] } : oneOwner))
+  if (mode === 'unknown owner') expect(screen.getByRole('alert')).toHaveTextContent('Не удалось подтвердить владельца')
+  expect(screen.queryByRole('dialog', { name: 'Секрет нового ключа' })).not.toBeInTheDocument()
+  expect(screen.queryByText('example-issued-value')).not.toBeInTheDocument()
+  expect(rotate).toHaveBeenCalledOnce()
 })
 
 it.each([true, false])('rejects a mutated row with the original array identity (list refresh: %s)', async refresh => {
@@ -337,7 +537,7 @@ it.each(['create', 'revoke'])('reads the new parent adapter after an asynchronou
   function Fixture() {
     const [keys, setKeys] = useState<readonly PersonalApiKey[]>([key])
     const adapter: PersonalApiKeysAdapter = {
-      list: async () => { list(keys); return keys },
+      list: async () => { list(keys); return { keys, ownerId: 'one' } },
       create: async (_owner, input) => {
         await awaitResponse()
         setKeys(previous => [...previous, { ...input, id: 'new' }])
@@ -385,13 +585,151 @@ it('preserves last successful form limits across failed background lists until a
     roles={[...props.roles, { value: 'writer', label: 'Writer' }]}
     adapter={{ list, create: vi.fn(), revoke: vi.fn(), rotate: vi.fn() }} />)
   await screen.findByText(key.name)
+  const name = screen.getByLabelText('Имя ключа')
+  name.focus()
+  fireEvent.change(name, { target: { value: 'Draft name' } })
   fireEvent.focus(window)
+  expect(name).toHaveFocus()
   const retry = await screen.findByRole('button', { name: 'Повторить' })
+  expect(name).toHaveFocus()
+  expect(name).toHaveValue('Draft name')
   expect(retry).toBeEnabled()
   expect(screen.queryByRole('option', { name: 'Writer' })).not.toBeInTheDocument()
-  expect(screen.getByLabelText('Действует до')).toHaveAttribute('max', '2029-03-01T12:00')
+  const expiry = screen.getByLabelText('Действует до')
+  fireEvent.change(expiry, { target: { value: '2029-04-01T12:00' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Создать ключ' }))
+  expect(expiry).toBeInvalid()
   fireEvent.click(retry)
-  expect(await screen.findByRole('option', { name: 'Writer' })).toBeInTheDocument()
-  expect(screen.queryByRole('option', { name: 'Reader' })).not.toBeInTheDocument()
-  expect(screen.getByLabelText('Действует до')).toHaveAttribute('max', '2029-06-01T12:00')
+  await waitFor(() => expect(screen.getByRole('combobox', { name: 'Роль' })).toHaveTextContent('Writer'))
+})
+
+it.each(['one', 'two'])('closes the role picker during revalidation when the list returns owner %s', async ownerId => {
+  const user = userEvent.setup()
+  const refreshing = deferred<typeof oneOwner>()
+  const list = vi.fn().mockResolvedValueOnce(oneOwner).mockReturnValueOnce(refreshing.promise)
+  render(<PersonalApiKeysDialog {...props} open ownerId="one" revalidateOnFocus
+    roles={[...props.roles, { value: 'writer', label: 'Writer' }]}
+    adapter={{ list, create: vi.fn(), revoke: vi.fn(), rotate: vi.fn() }} />)
+  await screen.findByText(key.name)
+  const role = screen.getByRole('combobox', { name: 'Роль' })
+  role.focus()
+  await user.keyboard('{Enter}')
+  const writer = await screen.findByRole('option', { name: 'Writer' })
+  writer.focus()
+  expect(writer).toHaveFocus()
+
+  fireEvent.focus(window)
+  expect(role).toBeDisabled()
+  expect(role).toHaveAttribute('aria-expanded', 'false')
+  expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
+  fireEvent.keyDown(writer, { key: 'Enter' })
+  fireEvent.click(writer)
+  expect(role).toHaveTextContent('Reader')
+
+  await act(async () => refreshing.resolve({ ...oneOwner, ownerId }))
+  expect(role).toHaveAttribute('aria-expanded', 'false')
+  expect(role).toHaveTextContent('Reader')
+  if (ownerId === 'two') {
+    expect(role).toBeDisabled()
+    expect(screen.getByRole('alert')).toHaveTextContent('Владелец ключей изменился')
+  } else {
+    role.focus()
+    await user.keyboard('{Enter}')
+    const reopenedWriter = await screen.findByRole('option', { name: 'Writer' })
+    reopenedWriter.focus()
+    await user.keyboard('{Enter}')
+    expect(role).toHaveTextContent('Writer')
+  }
+})
+
+it.each([
+  { role: 'combobox', name: 'Роль' },
+  { role: 'textbox', name: 'Действует до' },
+  { role: 'button', name: 'На 7 дн.' },
+  { role: 'button', name: 'Открыть календарь' },
+  { role: 'combobox', name: 'Роль', moveToName: true },
+  { role: 'combobox', name: 'Роль', ownerChanged: true },
+])('handles focus after owner revalidation (%j)', async ({ role, name, moveToName, ownerChanged }) => {
+  const refreshing = deferred<typeof oneOwner>()
+  const list = vi.fn().mockResolvedValueOnce(oneOwner).mockReturnValueOnce(refreshing.promise)
+  render(<PersonalApiKeysDialog {...props} open ownerId="one" revalidateOnFocus
+    adapter={{ list, create: vi.fn(), revoke: vi.fn(), rotate: vi.fn() }} />)
+  await screen.findByText(key.name)
+  const control = screen.getByRole(role, { name })
+  control.focus()
+  expect(control).toHaveFocus()
+
+  act(() => {
+    fireEvent.focus(window)
+    // Simulate Chromium's focus loss before jsdom makes the control unfocusable.
+    control.blur()
+  })
+  expect(control).toBeDisabled()
+  expect(document.body).toHaveFocus()
+  const nameInput = screen.getByRole('textbox', { name: 'Имя ключа' })
+  if (moveToName) nameInput.focus()
+  await act(async () => refreshing.resolve({ ...oneOwner, ownerId: ownerChanged ? 'two' : 'one' }))
+
+  expect(ownerChanged ? document.body : moveToName ? nameInput : control).toHaveFocus()
+})
+
+it('uses the role picker and calendar, and resets the role and date after issuing a key', async () => {
+  const user = userEvent.setup()
+  const create = vi.fn().mockResolvedValue({ secret: 'example-issued-value' })
+  render(<PersonalApiKeysDialog {...props} open ownerId="one"
+    roles={[...props.roles, { value: 'writer', label: 'Writer' }]}
+    adapter={{ list: vi.fn().mockResolvedValue(oneOwner), create, rotate: vi.fn(), revoke: vi.fn() }} />)
+  await screen.findByText(key.name)
+  const role = screen.getByRole('combobox', { name: 'Роль' })
+  role.focus()
+  await user.keyboard('{Enter}')
+  const writer = await screen.findByRole('option', { name: 'Writer' })
+  writer.focus()
+  await user.keyboard('{Enter}')
+  expect(role).toHaveTextContent('Writer')
+
+  fireEvent.change(screen.getByRole('textbox', { name: 'Имя ключа' }), { target: { value: 'Calendar key' } })
+  const expiry = screen.getByRole('textbox', { name: 'Действует до' })
+  fireEvent.change(expiry, { target: { value: '01.01.2029 12:00' } })
+  await user.click(screen.getByRole('button', { name: 'Открыть календарь' }))
+  const calendar = await screen.findByRole('dialog', { name: 'Выбрать дату и время' })
+  const grid = within(calendar).getByRole('grid')
+  await user.click(within(grid).getByRole('button', { name: /, 3 января/ }))
+  await user.click(within(calendar).getByRole('button', { name: 'Применить' }))
+  expect(expiry).toHaveValue('03.01.2029 12:00')
+  await user.click(screen.getByRole('button', { name: 'Создать ключ' }))
+  expect(create).toHaveBeenCalledExactlyOnceWith('one', {
+    name: 'Calendar key', role: 'writer', expiresAt: new Date('2029-01-03T12:00').toISOString(),
+  }, expect.any(AbortSignal))
+  await screen.findByRole('dialog', { name: 'Секрет нового ключа' })
+  await user.keyboard('{Escape}')
+  expect(screen.getByRole('combobox', { name: 'Роль' })).toHaveTextContent('Reader')
+  expect(screen.getByRole('textbox', { name: 'Действует до' })).toHaveValue('')
+})
+
+it('offers all four duration presets and clears invalid text even when the preset value is unchanged', async () => {
+  vi.useFakeTimers()
+  try {
+    vi.setSystemTime(new Date('2028-01-01T12:00:10Z'))
+    await act(async () => {
+      render(<PersonalApiKeysDialog {...props} open ownerId="one"
+        adapter={{ list: vi.fn().mockResolvedValue(oneOwner), create: vi.fn(), rotate: vi.fn(), revoke: vi.fn() }} />)
+    })
+    for (const days of [7, 30, 90, 365]) {
+      const preset = screen.getByRole('button', { name: `На ${days} дн.` })
+      fireEvent.click(preset)
+      const expiry = screen.getByRole('textbox', { name: 'Действует до' })
+      const date = new Date(Date.now() + days * 86_400_000)
+      const expected = new Intl.DateTimeFormat('ru', { dateStyle: 'short', timeStyle: 'short' }).format(date).replace(',', '')
+      expect(expiry).toHaveValue(expected)
+      fireEvent.change(expiry, { target: { value: 'invalid' } })
+      fireEvent.blur(expiry)
+      expect(expiry).toBeInvalid()
+      fireEvent.click(preset)
+      expect(screen.getByRole('textbox', { name: 'Действует до' })).toHaveValue(expected)
+      expect(screen.getByRole('textbox', { name: 'Действует до' })).toBeValid()
+    }
+  } finally {
+    vi.useRealTimers()
+  }
 })

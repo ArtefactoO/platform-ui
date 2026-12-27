@@ -23,6 +23,7 @@ export interface ThemeControllerOptions {
   contrastStorageKey?: string
   defaultPalette?: PaletteId
   customThemeStorageKey?: string
+  recentCustomThemesStorageKey?: string
   cookieDomain?: string
 }
 
@@ -62,12 +63,15 @@ function repaintCustomTheme(root: HTMLElement) {
   if (custom) paintCustomTheme(root, custom)
 }
 
+const MAX_RECENT_CUSTOM_THEMES = 3
+
 export function createThemeController({
   paletteStorageKey,
   themeStorageKey,
   contrastStorageKey = `${themeStorageKey}-contrast`,
   defaultPalette = DEFAULT_PALETTE,
   customThemeStorageKey = `${paletteStorageKey}:custom`,
+  recentCustomThemesStorageKey = `${customThemeStorageKey}:recent`,
   cookieDomain,
 }: ThemeControllerOptions) {
   const domain = cookieDomain?.replace(/^\./, '').toLowerCase()
@@ -113,6 +117,25 @@ export function createThemeController({
     }
   }
 
+  function readRecentCustomThemes(): CustomTheme[] {
+    const stored = readCookie(recentCustomThemesStorageKey) ?? readLocal(recentCustomThemesStorageKey) ?? ''
+    const themes = new Map<string, CustomTheme>()
+    for (const entry of stored.split(',')) {
+      const theme = parseTheme(entry)
+      if (theme) themes.set(serializeTheme(theme), theme)
+      if (themes.size === MAX_RECENT_CUSTOM_THEMES) break
+    }
+    return [...themes.values()]
+  }
+
+  function removeRecentMatch(serialized: string) {
+    return readRecentCustomThemes().filter(theme => serializeTheme(theme) !== serialized)
+  }
+
+  function persistRecent(themes: CustomTheme[]) {
+    persist(recentCustomThemesStorageKey, themes.map(serializeTheme).join(','))
+  }
+
   return {
     readPreferences(): { palette: PaletteId; theme: ThemePreference; contrast: ThemeContrast } {
       const palette = readStoredPalette()
@@ -139,7 +162,13 @@ export function createThemeController({
       else root.dataset.palette = palette
       persist(paletteStorageKey, palette)
     },
-    applyCustomTheme(theme: CustomTheme): void {
+    readRecentCustomThemes,
+    removeRecentCustomTheme(theme: CustomTheme): CustomTheme[] {
+      const themes = removeRecentMatch(serializeTheme(theme))
+      persistRecent(themes)
+      return themes
+    },
+    applyCustomTheme(theme: CustomTheme, { recordRecent = true } = {}): void {
       const root = document.documentElement
       const serialized = serializeTheme(theme)
       paintCustomTheme(root, theme)
@@ -147,6 +176,7 @@ export function createThemeController({
       root.dataset.palette = 'custom'
       persist(customThemeStorageKey, serialized)
       persist(paletteStorageKey, 'custom')
+      if (recordRecent) persistRecent([theme, ...removeRecentMatch(serialized)].slice(0, MAX_RECENT_CUSTOM_THEMES))
     },
     applyTheme(mode: ThemePreference): void {
       const root = document.documentElement
@@ -173,7 +203,7 @@ export function initTheme(options: ThemeControllerOptions): () => void {
   const custom = controller.readCustomTheme()
   controller.applyTheme(theme)
   controller.applyContrast(contrast)
-  if (custom) controller.applyCustomTheme(custom)
+  if (custom) controller.applyCustomTheme(custom, { recordRecent: false })
   else controller.applyPalette(palette)
 
   const media = window.matchMedia?.('(prefers-color-scheme: light)')

@@ -188,3 +188,35 @@ describe('Tooltip', () => {
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
   })
 })
+
+it.each(['anchor', 'elsewhere'] as const)('dismisses an open tooltip on pointerdown %s', (target) => {
+  render(
+    <>
+      <Tooltip content="Settings"><button type="button">Settings trigger</button></Tooltip>
+      <button type="button" onPointerDown={(event) => event.stopPropagation()}>Account trigger</button>
+    </>,
+  )
+  const anchor = screen.getByRole('button', { name: 'Settings trigger' })
+  fireEvent.focus(anchor)
+  expect(screen.getByRole('tooltip')).toBeVisible()
+
+  fireEvent.pointerDown(target === 'anchor' ? anchor : screen.getByRole('button', { name: 'Account trigger' }))
+
+  expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+})
+
+it('stays closed when a pointer press focuses the anchor, and still opens for keyboard focus', () => {
+  render(<Tooltip content="Settings" delay={0}><button type="button">Settings trigger</button></Tooltip>)
+  const anchor = screen.getByRole('button', { name: 'Settings trigger' })
+  fireEvent.pointerEnter(anchor)
+  expect(screen.getByRole('tooltip')).toBeVisible()
+
+  fireEvent.pointerDown(anchor)
+  fireEvent.focus(anchor)
+  fireEvent.pointerUp(anchor)
+  expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+
+  fireEvent.blur(anchor)
+  fireEvent.focus(anchor)
+  expect(screen.getByRole('tooltip')).toBeVisible()
+})

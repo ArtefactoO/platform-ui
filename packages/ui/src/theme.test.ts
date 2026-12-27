@@ -214,3 +214,57 @@ it('ignores a cookie domain outside the current host', () => {
     localStorage.clear()
   }
 })
+
+it('keeps three normalized, distinct recent themes across preset changes and initialization', () => {
+  localStorage.clear()
+  const options = { ...storage, customThemeStorageKey: 'fixture-custom' }
+  const recentKey = 'fixture-custom:recent'
+  const controller = createThemeController(options)
+  localStorage.setItem(recentKey, 'pui1:#112233:0,garbage,pui1:#112233:0,pui1:140:1')
+  expect(controller.readRecentCustomThemes()).toEqual([
+    { accent: '#112233', tintSurfaces: false }, { accent: 140, tintSurfaces: true },
+  ])
+  controller.applyCustomTheme({ accent: '#ABC' })
+  controller.applyCustomTheme({ accent: '#000000', tintSurfaces: true })
+  controller.applyCustomTheme({ accent: '#AABBCC' })
+  expect(localStorage.getItem(recentKey)).toBe('pui1:#aabbcc:0,pui1:#000000:1,pui1:#112233:0')
+  controller.applyPalette('cobalt')
+  expect(createThemeController(options).readRecentCustomThemes()).toHaveLength(3)
+
+  controller.applyCustomTheme({ accent: '#abc' })
+  expect(controller.removeRecentCustomTheme({ accent: '#AABBCC' })).toHaveLength(2)
+  initTheme(options)()
+  expect(controller.readCustomTheme()).toEqual({ accent: '#aabbcc', tintSurfaces: false })
+  expect(localStorage.getItem(recentKey)).toBe('pui1:#000000:1,pui1:#112233:0')
+  for (const theme of controller.readRecentCustomThemes()) controller.removeRecentCustomTheme(theme)
+  expect(localStorage.getItem(recentKey)).toBe('')
+  initTheme(options)()
+  expect(controller.readRecentCustomThemes()).toEqual([])
+})
+
+it('persists an empty recent list in the cookie and does not restore stale local recents', () => {
+  const options = { ...storage, cookieDomain: 'example.internal', recentCustomThemesStorageKey: 'fixture-recent' }
+  const controller = createThemeController(options)
+  const recent = { accent: 140, tintSurfaces: true }
+  localStorage.setItem('fixture-recent', 'pui1:#112233:0')
+  try {
+    expect(controller.readRecentCustomThemes()).toEqual([{ accent: '#112233', tintSurfaces: false }])
+    controller.removeRecentCustomTheme({ accent: '#112233' })
+    controller.applyCustomTheme(recent)
+    expect(controller.readRecentCustomThemes()).toEqual([recent])
+    expect(controller.removeRecentCustomTheme(recent)).toEqual([])
+    expect(localStorage.getItem('fixture-recent')).toBe('')
+    expect(document.cookie).toContain('fixture-recent=')
+    localStorage.setItem('fixture-recent', 'pui1:140:1')
+    initTheme(options)()
+    expect(controller.readRecentCustomThemes()).toEqual([])
+  } finally {
+    for (const name of ['fixture-recent', 'fixture-palette', 'fixture-palette:custom', 'fixture-theme', 'fixture-theme-contrast']) {
+      document.cookie = `${encodeURIComponent(name)}=; Domain=example.internal; Path=/; Max-Age=0`
+    }
+    localStorage.clear()
+    const root = document.documentElement
+    root.removeAttribute('style')
+    for (const key of ['palette', 'theme', 'themePreference', 'contrast', 'customTheme']) delete root.dataset[key]
+  }
+})

@@ -1,10 +1,11 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { useMemo, useState, type ComponentProps } from 'react'
+import { useEffect, useMemo, useState, type ComponentProps } from 'react'
 import {
   Button, Checkbox, DataTable, Drawer, DropdownMenu, DropdownMenuItem, IconButton,
   Kbd, Popover, SegmentedControl, SplitButton, Switch, Tabs, ThemeControls, TimeRangePicker, Timeline, useHotkeys,
   type TimeRangeValue,
 } from '@sintezza/platform-ui-react'
+import { customThemeSwatches, serializeTheme, type ThemeContrast, type ThemeMode } from '@sintezza/platform-ui-core'
 import { ArrowDown, ArrowUp, Ellipsis } from '@sintezza/platform-ui-react/icons'
 import { createI18n } from '@sintezza/platform-ui-react/i18n'
 import './showcase.css'
@@ -140,3 +141,44 @@ export const VirtualTable: StoryObj = { render: () => (
     </main>
   </Provider>
 ) }
+
+
+const themeEditorKeys = {
+  paletteStorageKey: 'theme-editor-demo-palette',
+  themeStorageKey: 'theme-editor-demo-mode',
+  customThemeStorageKey: 'theme-editor-demo-custom',
+  recentCustomThemesStorageKey: 'theme-editor-demo-recent',
+}
+
+function ThemeEditorExample({ mode, contrast }: { mode: ThemeMode; contrast: ThemeContrast }) {
+  const [ready, setReady] = useState(false)
+  useEffect(() => {
+    const { paletteStorageKey, themeStorageKey, customThemeStorageKey, recentCustomThemesStorageKey } = themeEditorKeys
+    if (localStorage.getItem(recentCustomThemesStorageKey) === null) {
+      const themes = customThemeSwatches.slice(0, 3)
+        .map((accent, index) => serializeTheme({ accent, tintSurfaces: index === 1 }))
+      localStorage.setItem(recentCustomThemesStorageKey, themes.join(','))
+      localStorage.setItem(customThemeStorageKey, themes[0])
+      localStorage.setItem(paletteStorageKey, 'custom')
+    }
+    localStorage.setItem(themeStorageKey, mode)
+    localStorage.setItem(`${themeStorageKey}-contrast`, contrast)
+    setReady(true)
+  }, [mode, contrast])
+  return (
+    <main className="showcase">
+      <header className="showcase-header">
+        <h1>Appearance settings</h1>
+        {ready && <ThemeControls {...themeEditorKeys} />}
+      </header>
+    </main>
+  )
+}
+
+export const CustomTheme: StoryObj = {
+  render: (_, { globals }) => (
+    <Provider>
+      <ThemeEditorExample key={`${globals.mode}-${globals.contrast}`} mode={globals.mode} contrast={globals.contrast} />
+    </Provider>
+  ),
+}

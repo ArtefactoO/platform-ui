@@ -2,14 +2,18 @@
 
 Основной импорт содержит палитры, параметры движения, форматирование сообщений и типы. Импорт `@sintezza/platform-ui-core/tokens.css` экспортирует те же палитры как CSS-переменные. `@sintezza/platform-ui-core/fonts.css` содержит IBM Plex Sans и Mono с поддержкой латиницы и кириллицы.
 
-React интеграции доступны в `@sintezza/platform-ui-core/icons`, `@sintezza/platform-ui-core/i18n` и `@sintezza/platform-ui-core/timezone`. Фабрика `createI18n(messages, { storageKey, defaultLanguage })` возвращает `Provider` и `useI18n`. Внутри `Provider` доступен хук `useUILanguageControl()`, который возвращает `{ language, setLanguage } | null` и позволяет встроенным компонентам (например, `AccountMenu`) переключать язык без ручной передачи колбэков. UI-пакеты добавляют собственный `LanguageSelect`. Словарь содержит `ru` и `en` для каждого ключа; параметры передаются как `t('key', { name })`.
+React интеграции доступны в `@sintezza/platform-ui-core/icons`, `@sintezza/platform-ui-core/i18n` и `@sintezza/platform-ui-core/timezone`. Фабрика `createI18n(messages, { storageKey, defaultLanguage, cookieDomain })` возвращает `Provider` и `useI18n`. Внутри `Provider` доступен хук `useUILanguageControl()`, который возвращает `{ language, setLanguage } | null` и позволяет встроенным компонентам (например, `AccountMenu`) переключать язык без ручной передачи колбэков. UI-пакеты добавляют собственный `LanguageSelect`. Словарь содержит `ru` и `en` для каждого ключа; параметры передаются как `t('key', { name })`.
+
+## Настройки между поддоменами
+
+Для синхронизации языка и часового пояса между поддоменами передайте в `createI18n` и `TimezoneProvider` опцию `cookieDomain`, например `'example.org'`. В приложениях используйте один и тот же `storageKey` для каждой настройки. При загрузке каждый провайдер сначала ищет допустимое значение в cookie, затем в `localStorage` и использует свой параметр по умолчанию, если сохраненного значения нет. Изменения записываются в оба хранилища. Без `cookieDomain` или если адрес приложения не принадлежит указанному домену, используется только `localStorage`.
 
 ## Часовой пояс
 
 Модуль `@sintezza/platform-ui-core/timezone` (также реэкспортируется из `@sintezza/platform-ui-core`, `@sintezza/platform-ui-react` и `@sintezza/platform-ui-react/timezone`) задает единый контракт отображения времени:
 
 - `BROWSER_TIMEZONE` (`'browser'`) используется по умолчанию и определяет часовой пояс через `Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'`.
-- `TimezoneProvider` принимает `storageKey` и необязательный `defaultTimeZone`, сохраняет выбор в `localStorage` и синхронизирует его между вкладками по событию `storage`.
+- `TimezoneProvider` принимает `storageKey`, а также необязательные `defaultTimeZone` и `cookieDomain`, сохраняет выбор в `localStorage` и синхронизирует его между вкладками по событию `storage`.
 - `useTimezone()` возвращает `preference`, `timeZone`, `isBrowser`, `browserTimeZone`, `badgeLabel`, `setPreference`, `formatDateTime` и `formatTime`.
 - Хелперы `getBrowserTimeZone`, `resolveTimeZone`, `formatTimeZoneOffset`, `getTimeZoneBadgeLabel`, `listAvailableTimeZones` и `formatDateTimeInTimeZone` доступны вне React.
 

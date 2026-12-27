@@ -1,8 +1,13 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { useUIStrings } from '@sintezza/platform-ui-core/i18n'
-import { formatSmartDateTime } from '@sintezza/platform-ui-core/timezone'
+import { Ban, RefreshCw, Trash2 } from '@sintezza/platform-ui-core/icons'
+import { formatSmartDateTime, useTimezone } from '@sintezza/platform-ui-core/timezone'
 import { Button } from './button'
+import { DateTimeInput } from './date-time-input'
 import { Dialog } from './dialog'
+import { IconButton } from './icon-button'
+import { Field, Input } from './input'
+import { Select } from './select'
 import { SecretRevealDialog } from './secret-reveal-dialog'
 
 export interface PersonalApiKey {
@@ -60,9 +65,10 @@ export function PersonalApiKeysDialog({ open, ...props }: PersonalApiKeysDialogP
   return open ? <PersonalApiKeysContent key={props.ownerId} {...props} /> : null
 }
 
-const fieldClass = 'ui-touch-target min-h-9 w-full min-w-0 rounded-md border border-line-strong bg-panel2 px-2 text-sm text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus'
 const defaultDurationDays = [7, 30, 90, 365]
 const dayMs = 86_400_000
+const minuteMs = 60_000
+const floorToMinute = (timestamp: number) => Math.floor(timestamp / minuteMs) * minuteMs
 const statusLabels = { active: 'apiKeyActive', revoked: 'apiKeyRevoked', expired: 'apiKeyExpired' } as const
 const actionLabels = { rotate: 'apiKeyRotate', revoke: 'apiKeyRevoke', purge: 'apiKeyPurge' } as const
 
@@ -72,6 +78,7 @@ type Confirmation = Readonly<Pick<PersonalApiKey, 'id' | 'name' | 'createdAt' | 
 }>
 
 type ActionError = 'apiKeysFailed' | 'apiKeysConflict' | 'apiKeyChanged' | 'apiKeyInvalidExpiration' | 'apiKeyNameTooLong' | 'apiKeyIssueUncertain'
+type KeySecret = { value: string; ownerId: string | undefined; verified: boolean } | 'unverified' | null
 
 function keyStatus(key: PersonalApiKey) {
   if (key.revokedAt) return 'revoked'
@@ -91,7 +98,7 @@ function matchesConfirmation(confirm: Confirmation, key?: PersonalApiKey) {
 function asLocalInput(timestamp: number) {
   const date = new Date(timestamp)
   if (!Number.isFinite(date.getTime())) return undefined
-  return new Date(timestamp - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16)
+  return new Date(timestamp - date.getTimezoneOffset() * minuteMs).toISOString().slice(0, 16)
 }
 
 function asList(result: readonly PersonalApiKey[] | PersonalApiKeysList): PersonalApiKeysList {
@@ -103,12 +110,17 @@ function PersonalApiKeysContent({
   durationDays = defaultDurationDays, revalidateOnFocus = false,
 }: Omit<PersonalApiKeysDialogProps, 'open'>) {
   const { t, locale } = useUIStrings()
+  const { timeZone } = useTimezone()
   const formId = useId()
+  const expiresId = useId()
+  const [openedAt] = useState(() => floorToMinute(Date.now()))
   const [keys, setKeys] = useState<readonly PersonalApiKey[] | null>(null)
   const [limits, setLimits] = useState<Pick<PersonalApiKeysList, 'allowedRoles' | 'maxExpiresAt'>>({})
-  const [secret, setSecret] = useState<string | null>(null)
+  const [secret, setSecret] = useState<KeySecret>(null)
   const [name, setName] = useState('')
-  const [expiresAtInput, setExpiresAtInput] = useState('')
+  const [selectedRole, setSelectedRole] = useState('')
+  const [expiryInputKey, setExpiryInputKey] = useState(0)
+  const [expiry, setExpiry] = useState<{ local: string; presetExpiresAtMs?: number }>({ local: '' })
   const [busy, setBusy] = useState(true)
   const [revision, setRevision] = useState(0)
   const [revalidatingOwner, setRevalidatingOwner] = useState(false)
@@ -118,6 +130,8 @@ function PersonalApiKeysContent({
   const [confirm, setConfirm] = useState<Confirmation | null>(null)
   const confirmRef = useRef<Confirmation | null>(null)
   const pendingRevalidateRef = useRef(false)
+  const formRef = useRef<HTMLFormElement>(null)
+  const revalidationFocusRef = useRef<HTMLElement | null>(null)
   const noticeRef = useRef<HTMLDivElement>(null)
   const request = useRef<AbortController | null>(null)
   const adapterRef = useRef(adapter)
@@ -125,10 +139,16 @@ function PersonalApiKeysContent({
   const ownerInvalid = useRef(false)
   const serverMax = limits.maxExpiresAt
   const maximum = Math.min(Date.parse(maxExpiresAt ?? serverMax ?? ''), Date.parse(serverMax ?? maxExpiresAt ?? ''))
-  const maxInput = asLocalInput(maximum)
   const allowedRoles = roles.filter(({ value }) => limits.allowedRoles?.includes(value) ?? true)
-  const durations = [...new Set(durationDays)].filter(days => Number.isInteger(days) && days > 0 && Date.now() + days * dayMs <= maximum)
+  const activeRole = allowedRoles.some(({ value }) => value === selectedRole) ? selectedRole : allowedRoles[0]?.value ?? ''
+  const minDayBound = `${asLocalInput(openedAt)?.slice(0, 10)}T00:00`
+  // Calendar bounds use whole days so repeated DST wall-clock hours remain selectable.
+  const maxDayBound = Number.isFinite(maximum) ? `${asLocalInput(maximum)?.slice(0, 10)}T23:59` : undefined
+  const maxTtlMs = maximum - openedAt
+  const durations = [...new Set(durationDays)].filter(days => Number.isInteger(days) && days > 0 && days * dayMs <= maxTtlMs)
   const blocked = busy || ownerChanged
+  const issuedSecret = secret === 'unverified' ? null : secret
+  const secretLocked = issuedSecret !== null && (!issuedSecret.verified || revalidatingOwner)
 
   useLayoutEffect(() => { adapterRef.current = adapter }, [adapter])
   useLayoutEffect(() => { confirmRef.current = confirm }, [confirm])
@@ -158,6 +178,7 @@ function PersonalApiKeysContent({
     setSecret(null)
     setConfirm(null)
     setName('')
+    setSelectedRole('')
     setKeys(null)
     setActionError(null)
     return false
@@ -180,14 +201,23 @@ function PersonalApiKeysContent({
         setConfirm(null)
         setActionError('apiKeyChanged')
       }
-      // An in-flight response cannot unlock a secret after focus has returned.
-      if (pendingRevalidateRef.current) return false
+      if (pendingRevalidateRef.current) {
+        setSecret(current => current === null ? null : 'unverified')
+        return false
+      }
+      const verifiedOwner = result.ownerId ?? result.keys.find(key => key.ownerId)?.ownerId
+      setSecret(current => {
+        if (!current || current === 'unverified') return current
+        return verifiedOwner && current.ownerId === verifiedOwner ? { ...current, verified: true } : 'unverified'
+      })
       setLimits({ allowedRoles: result.allowedRoles?.slice(), maxExpiresAt: result.maxExpiresAt })
       setKeys(result.keys)
       setRevalidatingOwner(false)
       return true
     } catch {
-      if (!controller.signal.aborted && !pendingRevalidateRef.current) {
+      if (controller.signal.aborted) return false
+      setSecret(current => current === null ? null : 'unverified')
+      if (!pendingRevalidateRef.current) {
         setListError(true)
         setKeys(null)
         setConfirm(null)
@@ -212,6 +242,10 @@ function PersonalApiKeysContent({
     if (!revalidateOnFocus) return
     const revalidate = () => {
       if (document.visibilityState !== 'visible' || ownerInvalid.current) return
+      const active = document.activeElement
+      if (active instanceof HTMLElement && formRef.current?.contains(active)) {
+        revalidationFocusRef.current = active
+      }
       pendingRevalidateRef.current = true
       setRevalidatingOwner(true)
       if (!request.current) scheduleList()
@@ -223,6 +257,15 @@ function PersonalApiKeysContent({
       document.removeEventListener('visibilitychange', revalidate)
     }
   }, [scheduleList, revalidateOnFocus])
+
+  useLayoutEffect(() => {
+    if (blocked && !ownerChanged) return
+    const saved = revalidationFocusRef.current
+    revalidationFocusRef.current = null
+    if (!ownerChanged && document.activeElement === document.body && saved?.isConnected && !saved.matches(':disabled')) {
+      saved.focus({ preventScroll: true })
+    }
+  }, [blocked, ownerChanged])
 
   useLayoutEffect(() => {
     if (actionError) noticeRef.current?.scrollIntoView?.({ block: 'nearest' })
@@ -239,7 +282,7 @@ function PersonalApiKeysContent({
       const result = await operation(expectedOwner.current ?? '', controller.signal)
       if (controller.signal.aborted || (result && !validateOwner(result.ownerId))) return false
       setConfirm(null)
-      if (result) setSecret(result.secret)
+      if (result) setSecret({ value: result.secret, ownerId: expectedOwner.current, verified: false })
       refresh = true
       return true
     } catch (error) {
@@ -262,25 +305,23 @@ function PersonalApiKeysContent({
   const create = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (blocked || request.current) return
-    const form = event.currentTarget
-    const values = new FormData(form)
     const trimmed = name.trim()
-    const role = String(values.get('role') ?? '')
-    const expires = new Date(expiresAtInput)
-    const timestamp = expires.getTime()
-    if (!trimmed || !allowedRoles.some(item => item.value === role)) return
+    const timestamp = expiry.presetExpiresAtMs ?? Date.parse(expiry.local)
+    if (!trimmed || !activeRole) return
     if (Array.from(trimmed).length > 128) {
       setActionError('apiKeyNameTooLong')
       return
     }
-    if (!Number.isFinite(maximum) || !(timestamp > Date.now() && timestamp <= maximum)) {
+    const invalidWallTime = expiry.presetExpiresAtMs === undefined && asLocalInput(timestamp) !== expiry.local
+    if (invalidWallTime || !Number.isFinite(maximum) || !(timestamp > Date.now() && timestamp <= maximum)) {
       setActionError('apiKeyInvalidExpiration')
       return
     }
-    if (await run((owner, signal) => adapter.create(owner, { name: trimmed, role, expiresAt: expires.toISOString() }, signal), true)) {
-      form.reset()
+    if (await run((owner, signal) => adapter.create(owner, { name: trimmed, role: activeRole, expiresAt: new Date(timestamp).toISOString() }, signal), true)) {
       setName('')
-      setExpiresAtInput('')
+      setSelectedRole('')
+      setExpiryInputKey(key => key + 1)
+      setExpiry({ local: '' })
     }
   }
 
@@ -307,7 +348,7 @@ function PersonalApiKeysContent({
     ? (confirm.inactive ? 'apiKeyPurgeInactiveConfirm' : 'apiKeyPurgeActiveConfirm')
     : (confirm.action === 'rotate' ? 'apiKeyRotateConfirm' : 'apiKeyRevokeConfirm'))
 
-  const date = (timestamp: string) => <time dateTime={timestamp}>{formatSmartDateTime(timestamp, { locale })}</time>
+  const date = (timestamp: string) => <time dateTime={timestamp}>{formatSmartDateTime(timestamp, { locale, timeZone })}</time>
   const createNotice = actionError === 'apiKeyIssueUncertain' || actionError === 'apiKeyNameTooLong' || actionError === 'apiKeyInvalidExpiration'
   const actionNotice = actionError && (
     <div ref={noticeRef} className="space-y-2">
@@ -325,6 +366,7 @@ function PersonalApiKeysContent({
       <Dialog open onClose={onClose} title={t('apiKeys')} size="default">
         <div className="space-y-4">
           {ownerChanged && <p role="alert" className="text-sm text-[var(--danger-text)]">{t('apiKeysOwnerChanged')}</p>}
+          {secret === 'unverified' && !listError && <p role="alert" className="text-sm text-warn">{t('apiKeyOwnerUnverified')}</p>}
           {listError && (
             <div className="flex flex-wrap items-center gap-2 text-sm">
               <p role="alert" className="text-[var(--danger-text)]">{t('apiKeysLoadFailed')}</p>
@@ -353,9 +395,27 @@ function PersonalApiKeysContent({
                       </dl>
                     </div>
                     <div className="flex flex-wrap gap-1">
-                      <Button size="sm" variant="outline" aria-label={t('apiKeyRotateNamed', { name: key.name })} disabled={blocked} onClick={() => setConfirm(snapshotConfirmation(key, 'rotate'))}>{t('apiKeyRotate')}</Button>
-                      <Button size="sm" variant="ghost" aria-label={t('apiKeyRevokeNamed', { name: key.name })} disabled={blocked} onClick={() => setConfirm(snapshotConfirmation(key, 'revoke'))}>{t('apiKeyRevoke')}</Button>
-                      {adapter.purge && <Button size="sm" variant="outline" aria-label={t('apiKeyPurgeNamed', { name: key.name })} disabled={blocked} onClick={() => setConfirm(snapshotConfirmation(key, 'purge'))}>{t('apiKeyPurge')}</Button>}
+                      {status !== 'revoked' && (
+                        <IconButton
+                          label={t('apiKeyRotateNamed', { name: key.name })} tooltipLabel={t('apiKeyRotate')}
+                          icon={<RefreshCw aria-hidden="true" className="size-4" />} disabled={blocked}
+                          onClick={() => setConfirm(snapshotConfirmation(key, 'rotate'))}
+                        />
+                      )}
+                      {status === 'active' && (
+                        <IconButton
+                          label={t('apiKeyRevokeNamed', { name: key.name })} tooltipLabel={t('apiKeyRevoke')}
+                          icon={<Ban aria-hidden="true" className="size-4" />} disabled={blocked}
+                          onClick={() => setConfirm(snapshotConfirmation(key, 'revoke'))}
+                        />
+                      )}
+                      {adapter.purge && (
+                        <IconButton
+                          label={t('apiKeyPurgeNamed', { name: key.name })} tooltipLabel={t('apiKeyPurge')} tone="danger"
+                          icon={<Trash2 aria-hidden="true" className="size-4" />} disabled={blocked}
+                          onClick={() => setConfirm(snapshotConfirmation(key, 'purge'))}
+                        />
+                      )}
                     </div>
                     {confirm?.id === key.id && confirmationMessage && (
                       <div role="group" aria-labelledby={formId + '-confirmation'} className="basis-full rounded-md border border-line-strong p-3 text-sm [overflow-wrap:anywhere]">
@@ -371,55 +431,60 @@ function PersonalApiKeysContent({
               })}
             </ul>
           )}
-          <form onSubmit={create} aria-labelledby={formId}>
-            <fieldset disabled={blocked} className="space-y-3">
+          <form ref={formRef} onSubmit={create} aria-labelledby={formId}>
+            <fieldset className="space-y-3">
               <legend id={formId} className="mb-3 text-sm font-semibold">{t('apiKeyCreate')}</legend>
-              <label className="block space-y-1 text-sm">
-                <span>{t('apiKeyName')}</span>
-                <input name="name" className={fieldClass} value={name} onChange={event => {
+              <Field label={t('apiKeyName')} required>
+                <Input name="name" disabled={ownerChanged || (busy && !revalidatingOwner)} value={name} onChange={event => {
                   setName(event.target.value)
                   if (actionError === 'apiKeyNameTooLong') setActionError(null)
-                }} required />
-              </label>
+                }} />
+              </Field>
               <div className="grid gap-3 sm:grid-cols-2">
-                <label className="block min-w-0 space-y-1 text-sm">
-                  <span>{t('apiKeyRole')}</span>
-                  <select name="role" className={fieldClass} required>
-                    {allowedRoles.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
-                  </select>
-                </label>
-                <label className="block min-w-0 space-y-1 text-sm">
-                  <span>{t('apiKeyExpiration')}</span>
-                  <input type="datetime-local" name="expiresAt" className={fieldClass} max={maxInput} value={expiresAtInput} onChange={event => setExpiresAtInput(event.target.value)} required />
-                </label>
+                <Field label={t('apiKeyRole')} className="min-w-0" required>
+                  <Select name="role" options={allowedRoles} value={activeRole} onValueChange={next => {
+                    if (!blocked) setSelectedRole(next)
+                  }}
+                    disabled={blocked || allowedRoles.length === 0} required />
+                </Field>
+                <div className="min-w-0">
+                  <label htmlFor={expiresId} className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-muted">
+                    {t('apiKeyExpiration')}
+                    <span aria-hidden="true" className="text-danger">*</span>
+                  </label>
+                  <DateTimeInput key={expiryInputKey} id={expiresId} label={t('apiKeyExpiration')}
+                    value={expiry.local} onChange={local => {
+                      setExpiry({ local })
+                      if (actionError === 'apiKeyInvalidExpiration') setActionError(null)
+                    }} disabled={blocked} required invalid={actionError === 'apiKeyInvalidExpiration'}
+                    min={minDayBound} max={maxDayBound} />
+                </div>
               </div>
               {durations.length > 0 && (
                 <div role="group" aria-label={t('apiKeyDurationPresets')} className="flex flex-wrap gap-1">
                   {durations.map(days => (
-                    <Button key={days} size="sm" variant="outline" onClick={() => setExpiresAtInput(asLocalInput(Date.now() + days * dayMs) ?? '')}>{t('apiKeyDurationDays', { days })}</Button>
+                    <Button key={days} size="sm" variant="outline" disabled={blocked} onClick={() => {
+                      const presetExpiresAtMs = floorToMinute(Math.min(Date.now() + days * dayMs, maximum))
+                      setExpiry({ local: asLocalInput(presetExpiresAtMs) ?? '', presetExpiresAtMs })
+                      setExpiryInputKey(key => key + 1)
+                      if (actionError === 'apiKeyInvalidExpiration') setActionError(null)
+                    }}>{t('apiKeyDurationDays', { days })}</Button>
                   ))}
                 </div>
               )}
               {createNotice && actionNotice}
-              <Button type="submit" disabled={blocked || !allowedRoles.length || !maxInput || maximum <= Date.now()}>{t('apiKeyCreate')}</Button>
+              <Button type="submit" disabled={blocked || !allowedRoles.length || !Number.isFinite(maximum) || maximum <= Date.now()}>{t('apiKeyCreate')}</Button>
             </fieldset>
           </form>
         </div>
       </Dialog>
       <SecretRevealDialog
-        open={secret !== null}
+        open={issuedSecret !== null}
         onClose={() => setSecret(null)}
         title={t('apiKeySecret')}
-        value={revalidatingOwner ? null : secret}
-        accessDisabled={revalidatingOwner}
-        warning={revalidatingOwner ? (
-          listError ? (
-            <div className="space-y-2">
-              <p role="alert">{t('apiKeysLoadFailed')}</p>
-              <Button variant="outline" size="sm" disabled={busy} onClick={() => void reloadKeys(true)}>{t('retry')}</Button>
-            </div>
-          ) : <p role="status">{t('apiKeysRevalidatingOwner')}</p>
-        ) : t('apiKeySecretWarning')}
+        value={secretLocked ? null : issuedSecret?.value ?? null}
+        accessDisabled={secretLocked}
+        warning={secretLocked ? <p role="status">{t('apiKeysRevalidatingOwner')}</p> : t('apiKeySecretWarning')}
         maskedByDefault
       />
     </>

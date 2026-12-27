@@ -42,6 +42,7 @@ const { Provider: I18nProvider, useI18n } = createI18n(
     toastTitle: { ru: 'Синхронизация завершена', en: 'Sync completed' },
     toastBody: { ru: 'Уведомление располагается ниже шапки.', en: 'Notifications stay below the topbar.' },
     desktopNotifications: { ru: 'Звук уведомлений', en: 'Notification sound' },
+    sessionEnded: { ru: 'Сессия завершена', en: 'Session ended' },
     apiTokens: { ru: 'API-токены', en: 'API tokens' },
     serviceCol: { ru: 'Сервис', en: 'Service' },
     statusCol: { ru: 'Статус', en: 'Status' },
@@ -391,6 +392,52 @@ export const HorizontalTopbarWithAccountMenuOpen: StoryObj = {
   render: () => (
     <Providers>
       <TopbarShellDemo defaultAccountOpen />
+    </Providers>
+  ),
+}
+
+function CompactAccountMenuDemo({ showPreferences }: { showPreferences: boolean }) {
+  const { t } = useI18n()
+  const toast = useToast()
+  const [soundEnabled, setSoundEnabled] = useState(true)
+
+  return (
+    <main className="min-h-screen bg-bg text-text">
+      <div className="flex items-center justify-end gap-2 border-b border-line bg-panel p-3">
+        <IconButton
+          label={t('refresh')}
+          icon={<RefreshCw aria-hidden="true" className="size-4" />}
+          onClick={() => toast.show({ title: t('toastTitle'), tone: 'success' })}
+        />
+        <AccountMenu
+          user={SAMPLE_USER}
+          defaultOpen
+          themeOptions={{
+            paletteStorageKey: 'compact-account-palette',
+            themeStorageKey: 'compact-account-theme',
+            defaultPalette: 'cobalt',
+          }}
+          preferencesSlot={showPreferences ? (
+            <Switch
+              label={t('desktopNotifications')}
+              checked={soundEnabled}
+              onCheckedChange={setSoundEnabled}
+            />
+          ) : undefined}
+          actions={[{ label: t('apiTokens'), icon: <KeyRound />, onSelect: () => toast.show({ title: t('apiTokens'), tone: 'info' }) }]}
+          about={SAMPLE_ABOUT}
+          onLogout={() => { toast.show({ title: t('sessionEnded'), tone: 'info' }) }}
+        />
+      </div>
+    </main>
+  )
+}
+
+export const CompactAccountMenu: StoryObj<{ showPreferences: boolean }> = {
+  args: { showPreferences: true },
+  render: ({ showPreferences }) => (
+    <Providers>
+      <CompactAccountMenuDemo showPreferences={showPreferences} />
     </Providers>
   ),
 }

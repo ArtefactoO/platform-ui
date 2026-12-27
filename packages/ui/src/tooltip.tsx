@@ -87,7 +87,9 @@ export function Tooltip({
   const anchorRef = useRef<HTMLSpanElement>(null)
   const tooltipRef = useRef<HTMLSpanElement>(null)
   const timerRef = useRef<number | null>(null)
-  const [isOpen, setIsOpen] = useState(false)
+  const pointerDownRef = useRef(false)
+  const [requestedOpen, setIsOpen] = useState(false)
+  const isOpen = requestedOpen && !disabled
   const [position, setPosition] = useState<Position | null>(null)
   const viewport = isOpen ? viewportSize() : undefined
 
@@ -134,15 +136,21 @@ export function Tooltip({
       if (event.key === 'Escape') close()
     }
     const onViewportChange = () => close()
+    window.addEventListener('pointerdown', close, true)
     window.addEventListener('keydown', onKeyDown)
     window.addEventListener('scroll', onViewportChange, true)
     window.addEventListener('resize', onViewportChange)
     return () => {
+      window.removeEventListener('pointerdown', close, true)
       window.removeEventListener('keydown', onKeyDown)
       window.removeEventListener('scroll', onViewportChange, true)
       window.removeEventListener('resize', onViewportChange)
     }
   }, [isOpen])
+
+  useEffect(() => {
+    if (disabled) close()
+  }, [disabled])
 
   useEffect(() => () => clearTimer(), [])
 
@@ -155,8 +163,19 @@ export function Tooltip({
         aria-label={targetLabel}
         aria-describedby={isOpen && typeof children !== 'function' ? id : undefined}
         onPointerEnter={() => open(delay)}
-        onPointerLeave={close}
-        onFocusCapture={() => open(0)}
+        onPointerLeave={() => {
+          pointerDownRef.current = false
+          close()
+        }}
+        onPointerDownCapture={() => {
+          pointerDownRef.current = true
+          close()
+        }}
+        onPointerUpCapture={() => { pointerDownRef.current = false }}
+        onPointerCancelCapture={() => { pointerDownRef.current = false }}
+        onFocusCapture={() => {
+          if (!pointerDownRef.current) open(0)
+        }}
         onBlurCapture={close}
       >
         {typeof children === 'function' ? children({ 'aria-describedby': isOpen ? id : undefined }) : children}
@@ -185,7 +204,7 @@ export function Tooltip({
           >
             {content}
           </span>,
-          getContainer?.() ?? document.body,
+          getContainer?.() ?? anchorRef.current?.closest('[data-slot="dialog-content"], [data-slot="drawer-content"]') ?? document.body,
         )}
     </>
   )

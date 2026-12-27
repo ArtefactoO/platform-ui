@@ -92,6 +92,7 @@ it('imports and applies a custom theme through keyboard-accessible controls', as
     await user.click(screen.getByRole('menuitem', { name: 'Своя тема' }))
     const dialog = await screen.findByRole('dialog', { name: 'Своя тема' })
     expect(within(dialog).getByRole('tab', { name: 'Своя тема' })).toHaveAttribute('aria-selected', 'true')
+    await user.click(within(dialog).getByRole('button', { name: 'Импорт строки темы' }))
     await user.type(within(dialog).getByRole('textbox', { name: 'Строка темы' }), 'pui1:#38b88d:1')
     await user.click(within(dialog).getByRole('button', { name: 'Импортировать' }))
     expect(within(dialog).getByRole('switch', { name: 'Тонировать поверхности' })).toBeChecked()
@@ -99,9 +100,17 @@ it('imports and applies a custom theme through keyboard-accessible controls', as
     expect(document.documentElement.dataset.palette).toBe('custom')
     expect(localStorage.getItem(`${paletteStorageKey}:custom`)).toBe('pui1:#38b88d:1')
     await waitFor(() => expect(palette).toHaveFocus())
+    await user.click(palette)
+    await user.click(screen.getByRole('menuitemradio', { name: 'Cobalt' }))
+    await user.click(palette)
+    await user.click(screen.getByRole('menuitem', { name: 'Своя тема' }))
+    const reopened = await screen.findByRole('dialog', { name: 'Своя тема' })
+    await user.click(within(reopened).getByRole('button', { name: '#38B88D с тонированием' }))
+    expect(localStorage.getItem(paletteStorageKey)).toBe('custom')
+    await waitFor(() => expect(palette).toHaveFocus())
   } finally {
     unmount()
-    for (const key of [paletteStorageKey, themeStorageKey, `${themeStorageKey}-contrast`, `${paletteStorageKey}:custom`]) localStorage.removeItem(key)
+    for (const key of [paletteStorageKey, themeStorageKey, `${themeStorageKey}-contrast`, `${paletteStorageKey}:custom`, `${paletteStorageKey}:custom:recent`]) localStorage.removeItem(key)
     const root = document.documentElement
     root.removeAttribute('style')
     delete root.dataset.contrast

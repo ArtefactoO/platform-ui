@@ -8,6 +8,8 @@ export type IconButtonTone = 'ghost' | 'outline' | 'danger'
 export interface IconButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children'> {
   label: string
   icon: ReactNode
+  /** Short visible label when the accessible name includes the action target. */
+  tooltipLabel?: string
   /** Дополнительная диагностика после канонического имени действия. */
   tooltipDetails?: string
   tone?: IconButtonTone
@@ -28,6 +30,7 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(functio
   {
     label,
     icon,
+    tooltipLabel = label,
     tooltipDetails,
     tone = 'ghost',
     busy = false,
@@ -43,7 +46,7 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(functio
   const isDisabled = disabled === true || busy
   return (
     <Tooltip
-      content={tooltipDetails === undefined ? label : `${label}: ${tooltipDetails}`}
+      content={tooltipDetails === undefined ? tooltipLabel : `${tooltipLabel}: ${tooltipDetails}`}
       disabledTarget={isDisabled}
     >
       <button

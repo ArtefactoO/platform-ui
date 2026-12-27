@@ -1,6 +1,7 @@
 import { createContext, createElement, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useUILanguage } from './language-context'
 import { localeName } from './messages.mjs'
+import { readPreferenceCookie, writePreferenceCookie } from './preference-cookie'
 
 export const BROWSER_TIMEZONE = 'browser' as const
 
@@ -38,6 +39,7 @@ export interface TimezoneProviderProps {
   children: ReactNode
   storageKey: string
   defaultTimeZone?: TimezonePreference
+  cookieDomain?: string
 }
 
 const FALLBACK_TIMEZONES = [
@@ -97,12 +99,11 @@ function isValidTimeZone(timeZone: string): boolean {
   }
 }
 
-function normalizePreference(value: string | null | undefined, fallback: TimezonePreference): TimezonePreference {
-  if (!value) return fallback
+function parsePreference(value: string | null | undefined): TimezonePreference | undefined {
+  if (!value) return
   const trimmed = value.trim()
   if (trimmed === BROWSER_TIMEZONE) return BROWSER_TIMEZONE
   if (isValidTimeZone(trimmed)) return trimmed
-  return fallback
 }
 
 export function getBrowserTimeZone(): string {
@@ -227,34 +228,38 @@ export function TimezoneProvider({
   children,
   storageKey,
   defaultTimeZone = BROWSER_TIMEZONE,
+  cookieDomain,
 }: TimezoneProviderProps) {
   const language = useUILanguage()
   const fallback = useMemo(
-    () => normalizePreference(defaultTimeZone, BROWSER_TIMEZONE),
+    () => parsePreference(defaultTimeZone) ?? BROWSER_TIMEZONE,
     [defaultTimeZone],
   )
   const [preference, setPreferenceState] = useState<TimezonePreference>(() => {
+    const cookie = parsePreference(readPreferenceCookie(storageKey, cookieDomain))
+    if (cookie !== undefined) return cookie
     try {
-      return normalizePreference(localStorage.getItem(storageKey), fallback)
+      return parsePreference(localStorage.getItem(storageKey)) ?? fallback
     } catch {
       return fallback
     }
   })
 
   const setPreference = useCallback((next: TimezonePreference) => {
-    const normalized = normalizePreference(next, BROWSER_TIMEZONE)
+    const normalized = parsePreference(next) ?? BROWSER_TIMEZONE
     setPreferenceState(normalized)
     try {
       localStorage.setItem(storageKey, normalized)
     } catch {
       // Keep the selected timezone for the active session when storage is unavailable.
     }
-  }, [storageKey])
+    writePreferenceCookie(storageKey, normalized, cookieDomain)
+  }, [storageKey, cookieDomain])
 
   useEffect(() => {
     const onStorage = (event: StorageEvent) => {
       if (event.key !== storageKey) return
-      setPreferenceState(normalizePreference(event.newValue, fallback))
+      setPreferenceState(parsePreference(event.newValue) ?? fallback)
     }
     window.addEventListener('storage', onStorage)
     return () => window.removeEventListener('storage', onStorage)
