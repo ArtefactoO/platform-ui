@@ -1,5 +1,9 @@
 # @sintezza/platform-ui-core
 
+## 0.16.3
+
+- Version bump in sync with `@sintezza/platform-ui-react`.
+
 ## 0.16.2
 
 ### Patch Changes

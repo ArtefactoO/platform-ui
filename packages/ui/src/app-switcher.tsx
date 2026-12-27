@@ -19,7 +19,7 @@ export interface AppSwitcherProps {
   apps: readonly AppSwitcherItem[]
   currentAppId?: string
   label?: string
-  variant?: 'outline' | 'brand'
+  variant?: 'outline' | 'brand' | 'header'
   brandIcon?: ReactNode
   brandTitle?: ReactNode
   wrapTitle?: boolean
@@ -101,7 +101,7 @@ export function AppSwitcher({
           size="sm"
           className={cn(
             'min-w-0 max-w-full justify-start',
-            variant === 'brand'
+            variant !== 'outline'
               ? 'h-auto min-h-10 gap-2.5 border-transparent bg-transparent px-2 py-1.5 text-sm font-semibold text-text hover:border-line hover:bg-hover focus-visible:outline-focus data-[state=open]:border-line-strong data-[state=open]:bg-selected'
               : (wrapTitle || brandIcon != null) && 'h-auto min-h-7 py-1',
             className,
@@ -112,7 +112,11 @@ export function AppSwitcher({
           data-variant={variant}
         >
           {triggerIcon != null && (
-            <span aria-hidden="true" className={cn('inline-flex shrink-0 items-center', brandIcon == null && '[&>svg]:size-4')}>
+            <span aria-hidden="true" className={cn(
+              'inline-flex shrink-0 items-center',
+              variant === 'header' ? '[&>svg]:size-6 [&>img]:size-6 [&>img]:object-contain'
+                : brandIcon == null && '[&>svg]:size-4',
+            )}>
               {triggerIcon}
             </span>
           )}

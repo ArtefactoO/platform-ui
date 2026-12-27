@@ -1,5 +1,10 @@
 # @sintezza/platform-ui-react
 
+## 0.16.3
+
+- Added optional `apps` prop to `SessionStatePage` to render `AppSwitcher` in the header.
+- Constrained image sizing inside `AppSwitcher` `variant="header"` icon slot across narrow viewports.
+
 ## 0.16.2
 
 ### Patch Changes

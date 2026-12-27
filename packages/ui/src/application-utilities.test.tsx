@@ -158,8 +158,67 @@ it('renders session details inside a named main landmark', () => {
   render(<SessionStatePage kind="forbidden" appName="Ops Console" primaryAction={<a href="#help">Help</a>} />)
   const main = screen.getByRole('main', { name: 'Доступ ограничен' })
   expect(within(main).getByRole('link', { name: 'Help' })).toBeVisible()
-  expect(screen.getByText('Ops Console')).toBeVisible()
 })
+
+it.each([
+  { label: 'missing', apps: undefined },
+  { label: 'empty', apps: [] },
+])('renders a static session header when the application list is $label', ({ apps }) => {
+  render(
+    <SessionStatePage
+      appName="Ops Console"
+      brandIcon={<svg data-testid="brand-icon" />}
+      apps={apps}
+      primaryAction={null}
+    />,
+  )
+  const header = within(screen.getByRole('banner'))
+  expect(header.getByText('Ops Console')).toBeVisible()
+  expect(header.getByTestId('brand-icon').parentElement).toHaveAttribute('aria-hidden', 'true')
+  expect(header.queryByRole('button')).not.toBeInTheDocument()
+})
+
+it.each(['brand', 'active'] as const)('constrains the %s image in the session switcher header', (source) => {
+  const icon = <img src="/logo-512.svg" alt="" />
+  render(
+    <SessionStatePage
+      kind="forbidden"
+      appName="Console"
+      brandIcon={source === 'brand' ? icon : undefined}
+      apps={[{ ...apps[0], icon: source === 'active' ? icon : undefined }, apps[1]]}
+      primaryAction={null}
+    />,
+  )
+  const trigger = screen.getByRole('button', { name: 'Приложения, Console' })
+  const image = trigger.querySelector('img')
+  expect(image).toBeInTheDocument()
+  expect(image?.parentElement).toHaveAttribute('aria-hidden', 'true')
+  expect(image?.parentElement).toHaveClass('[&>img]:size-6', '[&>img]:object-contain', '[&>svg]:size-6')
+})
+
+it.each(['forbidden', 'logged-out', 'expired'] as const)(
+  'switches applications from the %s session page and preserves the accessible name',
+  async (kind) => {
+    const user = userEvent.setup()
+    const originalUrl = window.location.href
+    render(<SessionStatePage kind={kind} appName="Console" apps={apps} primaryAction={null} />)
+    const trigger = within(screen.getByRole('banner')).getByRole('button', { name: 'Приложения, Console' })
+
+    try {
+      await user.tab()
+      expect(trigger).toHaveFocus()
+      await user.keyboard('{Enter}')
+      expect(trigger).toHaveAttribute('aria-expanded', 'true')
+      expect(trigger).toHaveAccessibleName('Приложения, Console')
+      await user.keyboard('{End}{Enter}')
+      await waitFor(() => expect(window.location.hash).toBe('#inventory'))
+      expect(trigger).toHaveAttribute('aria-expanded', 'false')
+      expect(trigger).toHaveAccessibleName('Приложения, Console')
+    } finally {
+      window.history.replaceState(null, '', originalUrl)
+    }
+  },
+)
 
 it('paginates using localized controls and respects cursor loading', async () => {
   const { Provider } = createI18n({}, { storageKey: 'pagination-test', defaultLanguage: 'en' })
