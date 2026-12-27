@@ -289,7 +289,7 @@ it('passes purge preconditions for active and inactive keys and refreshes on con
   expect(screen.getAllByRole('listitem').map(row => within(row).getAllByRole('button').map(button => button.getAttribute('aria-label')))).toEqual([
     ['Перевыпустить Read reports', 'Отозвать Read reports', 'Удалить Read reports'],
     ['Удалить Old reports'],
-    ['Удалить Expired reports'],
+    ['Перевыпустить Expired reports', 'Удалить Expired reports'],
   ])
   fireEvent.focus(activePurge)
   expect(within(screen.getByRole('dialog')).getByRole('tooltip')).toHaveTextContent(/^Удалить$/)

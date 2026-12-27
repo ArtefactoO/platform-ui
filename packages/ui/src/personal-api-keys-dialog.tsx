@@ -395,19 +395,19 @@ function PersonalApiKeysContent({
                       </dl>
                     </div>
                     <div className="flex flex-wrap gap-1">
+                      {status !== 'revoked' && (
+                        <IconButton
+                          label={t('apiKeyRotateNamed', { name: key.name })} tooltipLabel={t('apiKeyRotate')}
+                          icon={<RefreshCw aria-hidden="true" className="size-4" />} disabled={blocked}
+                          onClick={() => setConfirm(snapshotConfirmation(key, 'rotate'))}
+                        />
+                      )}
                       {status === 'active' && (
-                        <>
-                          <IconButton
-                            label={t('apiKeyRotateNamed', { name: key.name })} tooltipLabel={t('apiKeyRotate')}
-                            icon={<RefreshCw aria-hidden="true" className="size-4" />} disabled={blocked}
-                            onClick={() => setConfirm(snapshotConfirmation(key, 'rotate'))}
-                          />
-                          <IconButton
-                            label={t('apiKeyRevokeNamed', { name: key.name })} tooltipLabel={t('apiKeyRevoke')}
-                            icon={<Ban aria-hidden="true" className="size-4" />} disabled={blocked}
-                            onClick={() => setConfirm(snapshotConfirmation(key, 'revoke'))}
-                          />
-                        </>
+                        <IconButton
+                          label={t('apiKeyRevokeNamed', { name: key.name })} tooltipLabel={t('apiKeyRevoke')}
+                          icon={<Ban aria-hidden="true" className="size-4" />} disabled={blocked}
+                          onClick={() => setConfirm(snapshotConfirmation(key, 'revoke'))}
+                        />
                       )}
                       {adapter.purge && (
                         <IconButton
