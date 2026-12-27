@@ -220,7 +220,7 @@ function InlineRadioGroup<T extends string>({
 
 const preferenceRowClassName = 'flex min-h-7 items-center justify-between gap-2'
 const preferenceLabelClassName = 'shrink-0 text-xs font-medium text-muted'
-const swatchButtonClassName = 'ui-touch-target ui-control-feedback inline-flex size-6 min-h-6! min-w-6! items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus'
+const swatchButtonClassName = 'ui-touch-target ui-control-feedback inline-flex size-[24px] items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus'
 
 const preferenceSelectClassName = 'ui-touch-target ui-control-feedback h-8 gap-2 border-line bg-bg px-2.5 text-xs text-text hover:bg-hover'
 
@@ -513,9 +513,9 @@ export function AccountMenu({
                           }))}
                         />
 
-                        <div className={cn(preferenceRowClassName, 'max-[290px]:flex-wrap')}>
+                        <div className={cn(preferenceRowClassName, 'max-sm:flex-wrap [@media(pointer:coarse)]:flex-wrap')}>
                           <span className={preferenceLabelClassName}>{t('accountPalette')}</span>
-                          <div className="flex items-center" role="group" aria-label={t('palette')}>
+                          <div className="flex flex-wrap items-center justify-end" role="group" aria-label={t('palette')}>
                             {palettes.map(({ id, label }) => {
                               const active = !customTheme && preferences.palette === id
                               const swatch = themeTokensByContrast[preferences.contrast][id][resolvedThemeMode]
@@ -545,7 +545,7 @@ export function AccountMenu({
                               )
                             })}
                             {recentCustomThemes.length > 0 && (
-                              <span aria-hidden="true" className="mx-0.5 h-4 w-px shrink-0 bg-line-strong" />
+                              <span aria-hidden="true" className="mx-0.5 hidden h-4 w-px shrink-0 bg-line-strong sm:inline-block [@media(pointer:coarse)]:hidden" />
                             )}
                             {recentCustomThemes.map((item) => {
                               const key = serializeTheme(item)
