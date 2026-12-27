@@ -181,7 +181,7 @@ function KeysExample() {
     { id: 'export', name: 'Activity export', role: 'read', expiresAt: '2027-01-15T12:00:00Z' },
   ])
   const adapter: PersonalApiKeysAdapter = {
-    list: async () => keys,
+    list: async () => ({ keys, ownerId: 'example-user' }),
     create: async (_owner, input) => {
       setKeys((previous) => [...previous, { id: String(previous.length), ...input }])
       return { secret: 'example-value-for-preview' } // sec-ok: illustrative value and no backing service

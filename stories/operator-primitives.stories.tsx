@@ -151,7 +151,7 @@ function ApiKeysExample() {
     }]
     const secret = 'example-key-value'
     return {
-      list: async () => ({ keys, ownerId: 'demo', maxExpiresAt: new Date(Date.now() + 90 * day).toISOString() }),
+      list: async () => ({ keys, ownerId: 'demo', maxExpiresAt: new Date(Date.now() + 365 * day).toISOString() }),
       create: async (_owner, input) => {
         keys = [...keys, { ...input, id: String(nextId++), createdAt: new Date().toISOString() }]
         return { secret }
@@ -166,7 +166,7 @@ function ApiKeysExample() {
   return <>
     <Button onClick={() => setOpen(true)}>Личные API-ключи</Button>
     <PersonalApiKeysDialog open={open} onClose={() => setOpen(false)} ownerId="demo" adapter={adapter}
-      roles={[{ value: 'reader', label: 'Чтение' }]} revalidateOnFocus />
+      roles={[{ value: 'reader', label: 'Чтение' }, { value: 'writer', label: 'Чтение и запись' }]} revalidateOnFocus />
   </>
 }
 

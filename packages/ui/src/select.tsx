@@ -1,4 +1,4 @@
-import type { AriaAttributes } from 'react'
+import { useEffect, useState, type AriaAttributes } from 'react'
 import { Select as Primitive } from 'radix-ui'
 import { useUIStrings } from '@sintezza/platform-ui-core/i18n'
 import { Check, ChevronDown, ChevronUp } from './icons'
@@ -33,8 +33,18 @@ export function Select({
   const { trigger, triggerRef, container } = useModalPopoverPortal()
   const surfaceExit = usePopoverSurfaceExit(trigger)
   const focus = usePointerFocusVisibility()
+  const [open, setOpen] = useState(false)
+
+  useEffect(() => {
+    if (disabled) setOpen(false)
+  }, [disabled])
+
   return (
-    <Primitive.Root {...{ value, defaultValue, onValueChange, disabled, required, name }}>
+    <Primitive.Root
+      {...{ value, defaultValue, onValueChange, disabled, required, name }}
+      open={!disabled && open}
+      onOpenChange={next => setOpen(!disabled && next)}
+    >
       <Primitive.Trigger
         {...aria}
         id={id}
@@ -65,7 +75,7 @@ export function Select({
               <Primitive.Item
                 key={option.value}
                 value={option.value}
-                disabled={option.disabled}
+                disabled={disabled || option.disabled}
                 className="ui-pointer-focus-target ui-touch-target flex min-h-8 items-center justify-between gap-2 rounded px-2.5 py-1 text-sm text-text outline-none data-[highlighted]:bg-selected focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus data-[disabled]:opacity-50"
               >
                 <Primitive.ItemText>{option.label}</Primitive.ItemText>

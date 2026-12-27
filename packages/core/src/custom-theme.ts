@@ -31,6 +31,10 @@ function contrast(ink: Color, fill: Color) {
   return (b + .05) / (a + .05)
 }
 
+export const customThemeSwatches = [
+  '#E08A4B', '#3B82F6', '#10B981', '#8B5CF6', '#EC4899', '#EF4444', '#14B8A6', '#EAB308',
+] as const
+
 function normalizeAccent(value: CustomTheme['accent']) {
   if (typeof value === 'number' && Number.isFinite(value)) return ((value % 360) + 360) % 360
   if (typeof value === 'string') {

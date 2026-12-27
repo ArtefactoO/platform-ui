@@ -1,24 +1,18 @@
 import {
   forwardRef,
   useEffect,
-  useId,
   useMemo,
   useRef,
   useState,
   type ButtonHTMLAttributes,
-  type KeyboardEvent,
   type ReactNode,
 } from 'react'
 import { Popover as PopoverPrimitive, RadioGroup } from 'radix-ui'
 import {
-  BROWSER_TIMEZONE,
-  formatDateTimeInTimeZone,
-  formatTimeZoneOffset,
-  getBrowserTimeZone,
+  generateTheme,
   getTimeZoneBadgeLabel,
-  listAvailableTimeZones,
   palettes,
-  resolveTimeZone,
+  serializeTheme,
   themeTokensByContrast,
   useOptionalTimezone,
   type CustomTheme,
@@ -30,6 +24,7 @@ import {
 } from '@sintezza/platform-ui-core'
 import { languages as defaultLanguages, useUILanguage, useUILanguageControl, useUIStrings } from '@sintezza/platform-ui-core/i18n'
 import { AboutDialog, type AboutDialogProps } from './about-dialog'
+import { TimezonePicker, TimezoneTrigger } from './account-timezone-selector'
 import { Button } from './button'
 import { cn } from './cn'
 import { CustomThemeEditor } from './custom-theme-editor'
@@ -39,12 +34,11 @@ import {
   Check,
   ChevronDown,
   ChevronsUpDown,
-  Globe2,
   Info,
   LogOut,
   Monitor,
   Moon,
-  Search,
+  SlidersHorizontal,
   Sun,
 } from './icons'
 import { useModalPopoverPortal } from './modal-popover-portal'
@@ -122,13 +116,12 @@ function AvatarBadge({ initials, size = 'sm' }: { initials: string; size?: 'sm' 
   return (
     <span
       aria-hidden="true"
+      data-initials={initials}
       className={cn(
-        'inline-flex shrink-0 select-none items-center justify-center rounded-md bg-panel2 font-semibold text-text',
+        'inline-flex shrink-0 select-none items-center justify-center rounded-md bg-panel2 font-semibold text-text before:content-[attr(data-initials)]',
         size === 'md' ? 'size-9 text-xs' : 'size-7 text-[11px]',
       )}
-    >
-      {initials}
-    </span>
+    />
   )
 }
 
@@ -155,12 +148,7 @@ export const AccountTrigger = forwardRef<HTMLButtonElement, AccountTriggerProps>
         {...rest}
       >
         <AvatarBadge initials={initials} size="sm" />
-        <span className="min-w-0 flex-1">
-          <span className="block truncate text-sm font-medium leading-4 text-text">{user.name}</span>
-          {isSidebar && user.role && (
-            <span className="mt-0.5 block truncate text-xs leading-4 text-muted">{user.role}</span>
-          )}
-        </span>
+        <span className="min-w-0 flex-1 truncate text-sm font-medium leading-4 text-text">{user.name}{timezoneBadge ? ' ' : null}</span>
         {timezoneBadge && (
           <span
             data-slot="account-timezone-badge"
@@ -196,24 +184,31 @@ function InlineRadioGroup<T extends string>({
   value,
   onValueChange,
   items,
+  compact = false,
+  className,
 }: {
   label: string
   value: T
   onValueChange: (next: T) => void
   items: readonly { value: T; label: ReactNode; icon?: ReactNode }[]
+  compact?: boolean
+  className?: string
 }) {
   return (
     <RadioGroup.Root
       aria-label={label}
       value={value}
       onValueChange={(next) => onValueChange(next as T)}
-      className="grid auto-cols-fr grid-flow-col gap-0.5 rounded-md bg-bg p-0.5"
+      className={cn('grid auto-cols-fr grid-flow-col gap-0.5 rounded-md bg-bg p-0.5', className)}
     >
       {items.map((item) => (
         <RadioGroup.Item
           key={item.value}
           value={item.value}
-          className="ui-touch-target ui-control-feedback inline-flex min-h-7 min-w-0 items-center justify-center gap-1 rounded border border-transparent px-1.5 py-1 text-xs font-medium text-muted hover:bg-hover hover:text-text focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus data-[state=checked]:border-line data-[state=checked]:bg-panel data-[state=checked]:font-semibold data-[state=checked]:text-text [html[data-theme=dark]_&]:data-[state=checked]:bg-panel2"
+          className={cn(
+            'ui-touch-target ui-control-feedback inline-flex min-w-0 items-center justify-center gap-1 rounded border border-transparent px-1.5 font-medium text-muted hover:bg-hover hover:text-text focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus data-[state=checked]:border-line data-[state=checked]:bg-panel data-[state=checked]:font-semibold data-[state=checked]:text-text [html[data-theme=dark]_&]:data-[state=checked]:bg-panel2',
+            compact ? 'min-h-6 py-0.5 text-[11px]' : 'min-h-7 py-1 text-xs',
+          )}
         >
           {item.icon}
           <span className="truncate">{item.label}</span>
@@ -223,364 +218,11 @@ function InlineRadioGroup<T extends string>({
   )
 }
 
+const preferenceRowClassName = 'flex min-h-7 items-center justify-between gap-2'
+const preferenceLabelClassName = 'shrink-0 text-xs font-medium text-muted'
+const swatchButtonClassName = 'ui-touch-target ui-control-feedback inline-flex size-6 min-h-6! min-w-6! items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus'
+
 const preferenceSelectClassName = 'ui-touch-target ui-control-feedback h-8 gap-2 border-line bg-bg px-2.5 text-xs text-text hover:bg-hover'
-
-interface TimezoneSelectorProps {
-  preference: TimezonePreference
-  onChange: (next: TimezonePreference) => void
-  popoverOpen: boolean
-  listOpen: boolean
-  onListOpenChange: (open: boolean) => void
-}
-
-function TimezoneSelector({
-  preference,
-  onChange,
-  popoverOpen,
-  listOpen,
-  onListOpenChange,
-}: TimezoneSelectorProps) {
-  const { t, locale } = useUIStrings()
-  const [query, setQuery] = useState('')
-  const [activeIndex, setActiveIndex] = useState(0)
-  const [now, setNow] = useState(() => new Date())
-  const searchInputRef = useRef<HTMLInputElement | null>(null)
-  const triggerRef = useRef<HTMLButtonElement | null>(null)
-  const optionRefs = useRef<Map<string, HTMLDivElement>>(new Map())
-  const panelId = useId()
-  const listboxId = useId()
-
-  useEffect(() => {
-    if (!popoverOpen) {
-      onListOpenChange(false)
-      setQuery('')
-      return
-    }
-    setNow(new Date())
-    const timer = window.setInterval(() => setNow(new Date()), 1000)
-    return () => window.clearInterval(timer)
-  }, [popoverOpen, onListOpenChange])
-
-  const browserTz = useMemo(() => getBrowserTimeZone(), [])
-  const resolvedTz = resolveTimeZone(preference)
-  const isBrowser = preference === BROWSER_TIMEZONE
-  const browserOffset = useMemo(() => formatTimeZoneOffset(browserTz, now), [browserTz, now])
-  const currentOffset = useMemo(() => formatTimeZoneOffset(resolvedTz, now), [resolvedTz, now])
-
-  const liveClock = useMemo(
-    () =>
-      formatDateTimeInTimeZone(now, {
-        locale,
-        timeZone: preference,
-        hour: '2-digit',
-        minute: '2-digit',
-        second: '2-digit',
-        hour12: false,
-      }),
-    [now, locale, preference],
-  )
-
-  const allZones = useMemo(() => {
-    const referenceDate = new Date()
-    return listAvailableTimeZones().map((zone) => {
-      const offset = formatTimeZoneOffset(zone, referenceDate)
-      return {
-        zone,
-        offset,
-        searchText: `${zone} ${zone.replace(/[/_]/g, ' ')} ${offset}`.toLowerCase(),
-      }
-    })
-  }, [])
-
-  const trimmedQuery = query.trim().toLowerCase()
-  const showLocalOption = useMemo(() => {
-    if (!trimmedQuery) return true
-    const localHaystack = `${t('timezoneLocal')} ${browserTz} ${browserTz.replace(/[/_]/g, ' ')} ${browserOffset} local browser`.toLowerCase()
-    return localHaystack.includes(trimmedQuery)
-  }, [trimmedQuery, t, browserTz, browserOffset])
-
-  const filteredZones = useMemo(() => {
-    if (!trimmedQuery) return allZones
-    return allZones.filter((item) => item.searchText.includes(trimmedQuery))
-  }, [allZones, trimmedQuery])
-
-  const localOptionId = `${listboxId}-opt-local`
-  const visibleOptions = useMemo(() => {
-    const items: Array<
-      | { kind: 'local'; value: typeof BROWSER_TIMEZONE; id: string; selected: boolean }
-      | { kind: 'zone'; value: string; offset: string; id: string; selected: boolean }
-    > = []
-    if (showLocalOption) {
-      items.push({
-        kind: 'local',
-        value: BROWSER_TIMEZONE,
-        id: localOptionId,
-        selected: isBrowser,
-      })
-    }
-    for (const { zone, offset } of filteredZones) {
-      items.push({
-        kind: 'zone',
-        value: zone,
-        offset,
-        id: `${listboxId}-opt-${zone.replace(/[^a-zA-Z0-9_-]/g, '_')}`,
-        selected: !isBrowser && resolvedTz === zone,
-      })
-    }
-    return items
-  }, [showLocalOption, localOptionId, isBrowser, filteredZones, listboxId, resolvedTz])
-
-  useEffect(() => {
-    if (!listOpen) {
-      setQuery('')
-      setActiveIndex(0)
-      return
-    }
-    const selectedIdx = visibleOptions.findIndex((item) => item.selected)
-    setActiveIndex(selectedIdx >= 0 ? selectedIdx : 0)
-    const frame = window.requestAnimationFrame(() => searchInputRef.current?.focus())
-    return () => window.cancelAnimationFrame(frame)
-    // Only reset initial active option and focus when the panel opens/closes.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [listOpen])
-
-  const clampedActiveIndex =
-    visibleOptions.length === 0 ? -1 : Math.min(Math.max(activeIndex, 0), visibleOptions.length - 1)
-  const activeOption = clampedActiveIndex >= 0 ? visibleOptions[clampedActiveIndex] : null
-
-  useEffect(() => {
-    if (!listOpen || !activeOption) return
-    optionRefs.current.get(activeOption.id)?.scrollIntoView?.({ block: 'nearest' })
-  }, [listOpen, activeOption])
-
-  const closeList = () => {
-    onListOpenChange(false)
-    setQuery('')
-    window.requestAnimationFrame(() => triggerRef.current?.focus())
-  }
-
-  const selectZone = (next: TimezonePreference) => {
-    onChange(next)
-    closeList()
-  }
-
-  const handleSearchKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.key === 'Escape') {
-      event.preventDefault()
-      event.stopPropagation()
-      onListOpenChange(false)
-      setQuery('')
-      triggerRef.current?.focus()
-      return
-    }
-    if (visibleOptions.length === 0) return
-    if (event.key === 'ArrowDown') {
-      event.preventDefault()
-      setActiveIndex((prev) => (prev + 1) % visibleOptions.length)
-    } else if (event.key === 'ArrowUp') {
-      event.preventDefault()
-      setActiveIndex((prev) => (prev <= 0 ? visibleOptions.length - 1 : prev - 1))
-    } else if (event.key === 'Home') {
-      event.preventDefault()
-      setActiveIndex(0)
-    } else if (event.key === 'End') {
-      event.preventDefault()
-      setActiveIndex(visibleOptions.length - 1)
-    } else if (event.key === 'Enter' && activeOption) {
-      event.preventDefault()
-      selectZone(activeOption.value)
-    }
-  }
-
-  const handlePanelKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.key === 'Escape') {
-      event.preventDefault()
-      event.stopPropagation()
-      onListOpenChange(false)
-      setQuery('')
-      triggerRef.current?.focus()
-    }
-  }
-
-  const displayTimezone = isBrowser ? t('timezoneLocal') : resolvedTz
-  const disclosureLabel = `${displayTimezone}, ${currentOffset}, ${t('timezone')}`
-  const zoneIndexOffset = showLocalOption ? 1 : 0
-
-  return (
-    <div className="space-y-1.5">
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-xs font-medium text-muted">{t('accountTime')}</span>
-        <span
-          data-slot="account-live-clock"
-          className="font-mono text-xs tabular-nums text-text"
-        >
-          {liveClock}
-        </span>
-      </div>
-      <button
-        ref={triggerRef}
-        type="button"
-        aria-label={disclosureLabel}
-        aria-expanded={listOpen}
-        aria-controls={listOpen ? panelId : undefined}
-        onClick={() => onListOpenChange(!listOpen)}
-        className={cn(
-          'flex w-full items-center justify-between rounded-md border text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus',
-          preferenceSelectClassName,
-        )}
-      >
-        <span className="flex min-w-0 flex-1 items-center gap-1.5">
-          <Globe2 aria-hidden="true" className="size-3.5 shrink-0 text-muted" />
-          <span className="truncate font-medium">{displayTimezone}</span>
-        </span>
-        <span className="shrink-0 font-mono text-[11px] tabular-nums text-muted">
-          {currentOffset}
-        </span>
-        <ChevronsUpDown aria-hidden="true" className="size-3.5 shrink-0 text-muted" />
-      </button>
-
-      {listOpen && (
-        <div
-          id={panelId}
-          data-slot="account-timezone-picker"
-          onKeyDown={handlePanelKeyDown}
-          className="overflow-hidden rounded-md border border-line-strong bg-panel shadow-[var(--elevation-1)]"
-        >
-          <div
-            data-slot="account-timezone-search-row"
-            className="flex min-h-8 items-center gap-1.5 border-b border-line px-2 focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-focus"
-          >
-            <Search aria-hidden="true" className="size-3.5 shrink-0 text-faint" />
-            <input
-              ref={searchInputRef}
-              type="search"
-              role="combobox"
-              aria-expanded="true"
-              aria-autocomplete="list"
-              aria-controls={listboxId}
-              aria-activedescendant={activeOption?.id}
-              value={query}
-              onChange={(event) => {
-                setQuery(event.target.value)
-                setActiveIndex(0)
-              }}
-              onKeyDown={handleSearchKeyDown}
-              aria-label={t('timezoneSearchLabel')}
-              placeholder={t('timezoneSearch')}
-              className="ui-touch-target h-8 min-w-0 flex-1 bg-transparent text-xs text-text outline-none placeholder:text-faint"
-            />
-          </div>
-          <div
-            id={listboxId}
-            role="listbox"
-            aria-label={t('timezone')}
-            className="flex max-h-48 flex-col overflow-y-auto overscroll-contain p-1"
-          >
-            {showLocalOption && (
-              <div
-                id={localOptionId}
-                ref={(el) => {
-                  if (el) optionRefs.current.set(localOptionId, el)
-                  else optionRefs.current.delete(localOptionId)
-                }}
-                role="option"
-                aria-selected={isBrowser}
-                data-active={activeOption?.id === localOptionId || undefined}
-                onMouseDown={(event) => event.preventDefault()}
-                onMouseMove={() => setActiveIndex(0)}
-                onClick={() => selectZone(BROWSER_TIMEZONE)}
-                className={cn(
-                  'ui-touch-target ui-control-feedback flex w-full cursor-pointer flex-col justify-center rounded text-left text-xs',
-                  isBrowser
-                    ? 'bg-selected font-medium text-accent-text'
-                    : activeOption?.id === localOptionId
-                      ? 'bg-hover text-text'
-                      : 'text-text hover:bg-hover',
-                  activeOption?.id === localOptionId && isBrowser && '[box-shadow:inset_0_0_0_1px_var(--selection-outline)]',
-                )}
-              >
-                <Tooltip
-                  content={t('timezoneLocalHint', { tz: browserTz })}
-                  side="right"
-                  delay={150}
-                >
-                  <span className="flex w-full items-center justify-between gap-2 px-2 py-1.5">
-                    <span className="min-w-0 flex-1">
-                      <span className="flex min-w-0 items-center gap-1.5">
-                        <span className="truncate">{t('timezoneLocal')}</span>
-                        <Info aria-hidden="true" className="size-3 shrink-0 text-muted" />
-                      </span>
-                      <span
-                        data-slot="timezone-local-resolved"
-                        className="block truncate text-[11px] font-normal text-muted"
-                      >
-                        {browserTz}
-                      </span>
-                    </span>
-                    <span className="flex shrink-0 items-center gap-1.5">
-                      <span className="font-mono text-[11px] tabular-nums text-muted">{browserOffset}</span>
-                      <Check
-                        aria-hidden="true"
-                        className={cn('size-3.5 shrink-0 text-accent-text', isBrowser ? 'opacity-100' : 'opacity-0')}
-                      />
-                    </span>
-                  </span>
-                </Tooltip>
-              </div>
-            )}
-            {showLocalOption && filteredZones.length > 0 && (
-              <div aria-hidden="true" className="my-1 border-t border-line" />
-            )}
-            {filteredZones.length === 0 && !showLocalOption ? (
-              <div className="px-2 py-4 text-center text-xs text-muted">{t('noMatches')}</div>
-            ) : (
-              filteredZones.map(({ zone, offset }, idx) => {
-                const optionIndex = zoneIndexOffset + idx
-                const optionId = `${listboxId}-opt-${zone.replace(/[^a-zA-Z0-9_-]/g, '_')}`
-                const selected = !isBrowser && resolvedTz === zone
-                const isActive = activeOption?.id === optionId
-                return (
-                  <div
-                    key={zone}
-                    id={optionId}
-                    ref={(el) => {
-                      if (el) optionRefs.current.set(optionId, el)
-                      else optionRefs.current.delete(optionId)
-                    }}
-                    role="option"
-                    aria-selected={selected}
-                    data-active={isActive || undefined}
-                    onMouseDown={(event) => event.preventDefault()}
-                    onMouseMove={() => setActiveIndex(optionIndex)}
-                    onClick={() => selectZone(zone)}
-                    className={cn(
-                      'ui-touch-target ui-control-feedback flex w-full cursor-pointer items-center justify-between gap-2 rounded px-2 py-1.5 text-left text-xs',
-                      selected
-                        ? 'bg-selected font-medium text-accent-text'
-                        : isActive
-                          ? 'bg-hover text-text'
-                          : 'text-text hover:bg-hover',
-                      isActive && selected && '[box-shadow:inset_0_0_0_1px_var(--selection-outline)]',
-                    )}
-                  >
-                    <span className="min-w-0 flex-1 truncate">{zone}</span>
-                    <span className="flex shrink-0 items-center gap-1.5">
-                      <span className="font-mono text-[11px] tabular-nums text-muted">{offset}</span>
-                      <Check
-                        aria-hidden="true"
-                        className={cn('size-3.5 shrink-0 text-accent-text', selected ? 'opacity-100' : 'opacity-0')}
-                      />
-                    </span>
-                  </div>
-                )
-              })
-            )}
-          </div>
-        </div>
-      )}
-    </div>
-  )
-}
 
 export function AccountMenu({
   user,
@@ -616,12 +258,12 @@ export function AccountMenu({
     onOpenChange?.(next)
   }
 
-  const { paletteStorageKey, themeStorageKey, contrastStorageKey, defaultPalette, customThemeStorageKey, cookieDomain } = themeOptions ?? {}
+  const { paletteStorageKey, themeStorageKey, contrastStorageKey, defaultPalette, customThemeStorageKey, recentCustomThemesStorageKey, cookieDomain } = themeOptions ?? {}
   const normalizedThemeOptions = useMemo<ThemeControllerOptions | null>(
     () => paletteStorageKey !== undefined && themeStorageKey !== undefined
-      ? { paletteStorageKey, themeStorageKey, contrastStorageKey, defaultPalette, customThemeStorageKey, cookieDomain }
+      ? { paletteStorageKey, themeStorageKey, contrastStorageKey, defaultPalette, customThemeStorageKey, recentCustomThemesStorageKey, cookieDomain }
       : null,
-    [paletteStorageKey, themeStorageKey, contrastStorageKey, defaultPalette, customThemeStorageKey, cookieDomain],
+    [paletteStorageKey, themeStorageKey, contrastStorageKey, defaultPalette, customThemeStorageKey, recentCustomThemesStorageKey, cookieDomain],
   )
   const controller = useMemo(
     () => normalizedThemeOptions ? createThemeController(normalizedThemeOptions) : null,
@@ -633,9 +275,11 @@ export function AccountMenu({
   const [customTheme, setCustomTheme] = useState<CustomTheme | null>(() =>
     controller ? controller.readCustomTheme() : null,
   )
+  const [recentCustomThemes, setRecentCustomThemes] = useState(() => controller?.readRecentCustomThemes() ?? [])
   const [editor, setEditor] = useState<CustomTheme | null>(null)
   const [aboutOpen, setAboutOpen] = useState(false)
   const [timezoneListOpen, setTimezoneListOpen] = useState(false)
+  const timezoneTriggerRef = useRef<HTMLButtonElement>(null)
   const [confirmingLogout, setConfirmingLogout] = useState(false)
   const [logoutPending, setLogoutPending] = useState(false)
   const pendingDialogRef = useRef<'custom-theme' | 'about' | null>(null)
@@ -656,17 +300,20 @@ export function AccountMenu({
     const dispose = initTheme(normalizedThemeOptions)
     setPreferences(controller.readPreferences())
     setCustomTheme(controller.readCustomTheme())
+    setRecentCustomThemes(controller.readRecentCustomThemes())
     return dispose
   }, [controller, normalizedThemeOptions])
 
   useEffect(() => {
     if (!open) {
       setConfirmingLogout(false)
+      setTimezoneListOpen(false)
       return
     }
     if (controller) {
       setPreferences(controller.readPreferences())
       setCustomTheme(controller.readCustomTheme())
+      setRecentCustomThemes(controller.readRecentCustomThemes())
     }
   }, [open, controller])
 
@@ -675,17 +322,16 @@ export function AccountMenu({
   const languageItems = languages.map((value) => ({ value, label: value.toUpperCase() }))
   const hasLanguageControl = changeLanguage !== null && languageItems.length > 0
 
-  const activeTimezone: TimezonePreference | null = showTimezone
-    ? (explicitTimezone ?? timezoneContext?.preference ?? null)
-    : null
-  const changeTimezone = showTimezone
-    ? (onTimezoneChange ?? timezoneContext?.setPreference ?? null)
-    : null
+  const activeTimezone = explicitTimezone ?? timezoneContext?.preference ?? null
+  const changeTimezone = onTimezoneChange ?? timezoneContext?.setPreference ?? null
   const hasTimezoneControl = showTimezone && activeTimezone !== null && changeTimezone !== null
 
-  const timezoneBadge = hasTimezoneControl
-    ? getTimeZoneBadgeLabel(activeTimezone)
-    : null
+  const closeTimezonePicker = () => {
+    setTimezoneListOpen(false)
+    window.requestAnimationFrame(() => timezoneTriggerRef.current?.focus({ preventScroll: true }))
+  }
+
+  const timezoneBadge = hasTimezoneControl ? getTimeZoneBadgeLabel(activeTimezone) : null
 
   const resolvedThemeMode = currentTheme()
   const choosePreset = (palette: PaletteId, origin: HTMLElement | MouseEvent | null = document.activeElement instanceof HTMLElement ? document.activeElement : null) => {
@@ -697,17 +343,22 @@ export function AccountMenu({
     }, origin)
   }
 
+  const applyCustom = (theme: CustomTheme) => {
+    if (!controller) return
+    runThemeTransition(() => {
+      controller.applyCustomTheme(theme)
+      setCustomTheme(theme)
+      setRecentCustomThemes(controller.readRecentCustomThemes())
+      setEditor(null)
+    }, document.activeElement instanceof HTMLElement ? document.activeElement : null)
+  }
+
   const isSidebar = placement === 'sidebar'
   const initials = getUserInitials(user.name, user.initials)
-  const triggerAriaLabel = [
-    user.name,
-    isSidebar ? user.role : undefined,
-    timezoneBadge,
-    t('accountMenu'),
-  ]
+  const triggerAriaLabel = [user.name, timezoneBadge, t('accountMenu')]
     .filter((part): part is string => Boolean(part && part.trim()))
     .join(', ')
-  const hasPreferences = Boolean(controller || hasLanguageControl || hasTimezoneControl || preferencesSlot)
+  const hasPreferences = Boolean(controller || hasLanguageControl || hasTimezoneControl)
   const hasFooter = Boolean(actions?.length || onLogout)
   const aboutObject = about && typeof about === 'object' ? about : null
 
@@ -771,9 +422,9 @@ export function AccountMenu({
               }
             }}
             onEscapeKeyDown={(event) => {
-              if (!timezoneListOpen) return
+              if (!timezoneListOpen || !hasTimezoneControl) return
               event.preventDefault()
-              setTimezoneListOpen(false)
+              closeTimezonePicker()
             }}
             onCloseAutoFocus={(event) => {
               const target = pendingDialogRef.current
@@ -786,14 +437,15 @@ export function AccountMenu({
               pendingActionRef.current = null
               event.preventDefault()
               trigger?.focus({ preventScroll: true })
-              if (target === 'custom-theme' && preferences) {
-                queueMicrotask(() =>
-                  setEditor(
-                    customTheme ?? {
-                      accent: themeTokensByContrast[preferences.contrast][preferences.palette].dark.accent,
-                    },
-                  ),
-                )
+              if (target === 'custom-theme' && controller) {
+                queueMicrotask(() => {
+                  const active = controller.readCustomTheme()
+                  const stored = controller.readPreferences()
+                  setCustomTheme(active)
+                  setPreferences(stored)
+                  setRecentCustomThemes(controller.readRecentCustomThemes())
+                  setEditor(active ?? { accent: themeTokensByContrast[stored.contrast][stored.palette].dark.accent })
+                })
               } else if (target === 'about') {
                 queueMicrotask(() => setAboutOpen(true))
               } else if (pendingAction) {
@@ -805,138 +457,174 @@ export function AccountMenu({
               contentClassName,
             )}
           >
-            <div data-slot="account-menu-header" className="flex items-center gap-2.5 px-3 py-3">
-              <AvatarBadge initials={initials} size="md" />
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-1.5">
-                  <span className="truncate text-sm font-semibold text-text">{user.name}</span>
-                  {user.role && (
-                    <span className="max-w-1/2 shrink-0 truncate rounded bg-panel2 px-1.5 py-0.5 text-[11px] font-medium leading-none text-muted">
-                      {user.role}
-                    </span>
+            {timezoneListOpen && hasTimezoneControl ? (
+              <TimezonePicker preference={activeTimezone} onChange={changeTimezone} onBack={closeTimezonePicker} />
+            ) : (
+              <>
+                <div data-slot="account-menu-header" className="flex items-center gap-2.5 px-3 py-2.5">
+                  <AvatarBadge initials={initials} size="md" />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5">
+                      <span className="truncate text-sm font-semibold text-text">{user.name}</span>
+                      {user.role && (
+                        <span className="max-w-1/2 shrink-0 truncate rounded bg-panel2 px-1.5 py-0.5 text-[11px] font-medium leading-none text-muted">
+                          {user.role}
+                        </span>
+                      )}
+                    </div>
+                    {user.email && (
+                      <p className="mt-0.5 truncate text-xs text-muted">{user.email}</p>
+                    )}
+                  </div>
+                  {about && (
+                    <IconButton
+                      compact
+                      label={t('about')}
+                      icon={<Info aria-hidden="true" className="size-4" />}
+                      onClick={() => {
+                        if (typeof about === 'function') {
+                          runActionAfterClose(about)
+                        } else {
+                          pendingDialogRef.current = 'about'
+                          setOpen(false)
+                        }
+                      }}
+                    />
                   )}
                 </div>
-                {user.email && (
-                  <p className="mt-0.5 truncate text-xs text-muted">{user.email}</p>
-                )}
-              </div>
-              {about && (
-                <IconButton
-                  compact
-                  label={t('about')}
-                  icon={<Info aria-hidden="true" className="size-4" />}
-                  onClick={() => {
-                    if (typeof about === 'function') {
-                      runActionAfterClose(about)
-                    } else {
-                      pendingDialogRef.current = 'about'
-                      setOpen(false)
-                    }
-                  }}
-                />
-              )}
-            </div>
 
-            {hasPreferences && (
-              <div className="space-y-3 border-t border-line px-3 py-2.5">
-                {controller && preferences && (
-                  <div className="space-y-2.5">
-                    <div className="space-y-1.5">
-                      <span className="block text-xs font-medium text-muted">{t('accountTheme')}</span>
-                      <InlineRadioGroup
-                        label={t('themeMode')}
-                        value={preferences.theme}
-                        onValueChange={(theme) => {
-                          runThemeTransition(() => {
-                            controller.applyTheme(theme)
-                            setPreferences((current) => (current ? { ...current, theme } : controller.readPreferences()))
-                          }, document.activeElement instanceof HTMLElement ? document.activeElement : null)
-                        }}
-                        items={SCHEME_OPTIONS.map(({ value, labelKey, Icon }) => ({
-                          value,
-                          label: t(labelKey),
-                          icon: <Icon aria-hidden="true" className="size-3.5 shrink-0" />,
-                        }))}
-                      />
-                    </div>
+                {hasPreferences && (
+                  <div className="space-y-2 border-t border-line px-3 py-2.5">
+                    {controller && preferences && (
+                      <>
+                        <InlineRadioGroup
+                          label={t('themeMode')}
+                          value={preferences.theme}
+                          onValueChange={(theme) => {
+                            runThemeTransition(() => {
+                              controller.applyTheme(theme)
+                              setPreferences((current) => (current ? { ...current, theme } : controller.readPreferences()))
+                            }, document.activeElement instanceof HTMLElement ? document.activeElement : null)
+                          }}
+                          items={SCHEME_OPTIONS.map(({ value, labelKey, Icon }) => ({
+                            value,
+                            label: t(labelKey),
+                            icon: <Icon aria-hidden="true" className="size-3.5 shrink-0" />,
+                          }))}
+                        />
 
-                    <div className="flex flex-wrap items-center justify-between gap-x-1 gap-y-1">
-                      <span className="text-xs font-medium text-muted">{t('accountPalette')}</span>
-                      <div
-                        className="ml-auto flex flex-wrap items-center sm:gap-0.5"
-                        role="group"
-                        aria-label={t('palette')}
-                      >
-                        {palettes.map(({ id, label }) => {
-                          const active = !customTheme && preferences.palette === id
-                          const swatch = themeTokensByContrast[preferences.contrast][id][resolvedThemeMode]
-                          return (
-                            <Tooltip key={id} content={label} side="top" delay={200}>
+                        <div className={cn(preferenceRowClassName, 'max-[290px]:flex-wrap')}>
+                          <span className={preferenceLabelClassName}>{t('accountPalette')}</span>
+                          <div className="flex items-center" role="group" aria-label={t('palette')}>
+                            {palettes.map(({ id, label }) => {
+                              const active = !customTheme && preferences.palette === id
+                              const swatch = themeTokensByContrast[preferences.contrast][id][resolvedThemeMode]
+                              return (
+                                <Tooltip key={id} content={label} side="top" delay={200}>
+                                  <button
+                                    type="button"
+                                    aria-label={label}
+                                    aria-pressed={active}
+                                    onClick={(event) => choosePreset(id, event.detail ? event.nativeEvent : event.currentTarget)}
+                                    className={cn(swatchButtonClassName, 'group rounded-full')}
+                                  >
+                                    <span
+                                      aria-hidden="true"
+                                      className={cn(
+                                        'inline-flex size-4 items-center justify-center rounded-full outline-offset-2',
+                                        active ? 'outline-2 outline-solid' : 'group-hover:outline group-hover:outline-1',
+                                      )}
+                                      style={{ backgroundColor: swatch.accent, outlineColor: swatch.accent }}
+                                    >
+                                      {active && (
+                                        <Check className="size-2.5" style={{ color: swatch['accent-ink'] }} />
+                                      )}
+                                    </span>
+                                  </button>
+                                </Tooltip>
+                              )
+                            })}
+                            {recentCustomThemes.length > 0 && (
+                              <span aria-hidden="true" className="mx-0.5 h-4 w-px shrink-0 bg-line-strong" />
+                            )}
+                            {recentCustomThemes.map((item) => {
+                              const key = serializeTheme(item)
+                              const active = customTheme !== null && serializeTheme(customTheme) === key
+                              const swatch = generateTheme({ ...item, mode: resolvedThemeMode, contrast: preferences.contrast })
+                              const hex = (typeof item.accent === 'number' ? swatch.accent : item.accent).toUpperCase()
+                              const label = item.tintSurfaces ? t('themeRecentTinted', { hex }) : hex
+                              return (
+                                <Tooltip key={key} content={label} delay={200}>
+                                  <button
+                                    type="button"
+                                    aria-label={label}
+                                    aria-pressed={active}
+                                    onClick={() => applyCustom(item)}
+                                    className={cn(swatchButtonClassName, 'group rounded-md')}
+                                  >
+                                    <span
+                                      aria-hidden="true"
+                                      className={cn(
+                                        'inline-flex size-4 items-center justify-center rounded-[5px] border border-line-strong outline-offset-1',
+                                        active ? 'outline-2 outline-solid outline-focus' : 'group-hover:outline group-hover:outline-line-strong',
+                                      )}
+                                      style={{ backgroundColor: swatch.accent }}
+                                    >
+                                      {active && <Check className="size-2.5" style={{ color: swatch['accent-ink'] }} />}
+                                    </span>
+                                  </button>
+                                </Tooltip>
+                              )
+                            })}
+                            <Tooltip content={t('customTheme')}>
                               <button
                                 type="button"
-                                aria-label={label}
-                                aria-pressed={active}
-                                onClick={(event) => choosePreset(id, event.detail ? event.nativeEvent : event.currentTarget)}
-                                className="group ui-touch-target ui-control-feedback inline-flex size-6 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus"
+                                aria-label={t('customTheme')}
+                                aria-pressed={customTheme !== null}
+                                onClick={() => {
+                                  pendingDialogRef.current = 'custom-theme'
+                                  setOpen(false)
+                                }}
+                                className={cn(
+                                  swatchButtonClassName,
+                                  'ml-0.5 rounded-md border border-line bg-panel2 text-muted hover:border-line-strong hover:bg-hover hover:text-text aria-pressed:border-line-strong aria-pressed:text-text',
+                                )}
                               >
-                                <span
-                                  aria-hidden="true"
-                                  className={cn(
-                                    'inline-flex size-4 items-center justify-center rounded-full outline-offset-2',
-                                    active ? 'outline-2 outline-solid' : 'group-hover:outline group-hover:outline-1',
-                                  )}
-                                  style={{ backgroundColor: swatch.accent, outlineColor: swatch.accent }}
-                                >
-                                  {active && (
-                                    <Check className="size-2.5" style={{ color: swatch['accent-ink'] }} />
-                                  )}
-                                </span>
+                                <SlidersHorizontal aria-hidden="true" className="size-3.5" />
                               </button>
                             </Tooltip>
-                          )
-                        })}
-                        <button
-                          type="button"
-                          aria-pressed={customTheme !== null}
-                          onClick={() => {
-                            pendingDialogRef.current = 'custom-theme'
-                            setOpen(false)
-                          }}
-                          className="ui-touch-target ui-control-feedback inline-flex h-7 items-center rounded-md px-1 text-xs font-medium text-muted hover:bg-hover hover:text-text focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus aria-pressed:bg-panel2 aria-pressed:text-text aria-pressed:underline"
-                        >
-                          <span>{t('accountCustomTheme')}</span>
-                        </button>
-                      </div>
-                    </div>
+                          </div>
+                        </div>
 
-                    <div className="space-y-1.5">
-                      <span className="block text-xs font-medium text-muted">{t('themeContrast')}</span>
-                      <InlineRadioGroup
-                        label={t('themeContrast')}
-                        value={preferences.contrast}
-                        onValueChange={(contrast) => {
-                          runThemeTransition(() => {
-                            controller.applyContrast(contrast)
-                            setPreferences((current) => (current ? { ...current, contrast } : controller.readPreferences()))
-                          }, document.activeElement instanceof HTMLElement ? document.activeElement : null)
-                        }}
-                        items={CONTRAST_OPTIONS.map(({ value, labelKey }) => ({
-                          value,
-                          label: t(labelKey),
-                        }))}
-                      />
-                    </div>
-                  </div>
-                )}
+                        <div className={preferenceRowClassName}>
+                          <span className={preferenceLabelClassName}>{t('themeContrast')}</span>
+                          <InlineRadioGroup
+                            compact
+                            className="min-w-0 w-[196px]"
+                            label={t('themeContrast')}
+                            value={preferences.contrast}
+                            onValueChange={(contrast) => {
+                              runThemeTransition(() => {
+                                controller.applyContrast(contrast)
+                                setPreferences((current) => (current ? { ...current, contrast } : controller.readPreferences()))
+                              }, document.activeElement instanceof HTMLElement ? document.activeElement : null)
+                            }}
+                            items={CONTRAST_OPTIONS.map(({ value, labelKey }) => ({
+                              value,
+                              label: t(labelKey),
+                            }))}
+                          />
+                        </div>
+                      </>
+                    )}
 
-                {(hasLanguageControl || hasTimezoneControl) && (
-                  <div className="space-y-2.5">
                     {hasLanguageControl && (
-                      <div className="flex items-center justify-between gap-3">
-                        <span className="text-xs font-medium text-muted">{t('accountLanguage')}</span>
-                        <div className={languageItems.length === 3 ? 'min-w-36' : 'min-w-28'}>
+                      <div className={preferenceRowClassName}>
+                        <span className={preferenceLabelClassName}>{t('accountLanguage')}</span>
+                        <div className={languageItems.length === 3 ? 'w-36' : 'w-24'}>
                           {languageItems.length <= 3 ? (
                             <InlineRadioGroup
+                              compact
                               label={t('language')}
                               value={activeLanguage}
                               onValueChange={changeLanguage}
@@ -955,79 +643,77 @@ export function AccountMenu({
                       </div>
                     )}
                     {hasTimezoneControl && (
-                      <TimezoneSelector
+                      <TimezoneTrigger
                         preference={activeTimezone}
-                        onChange={changeTimezone}
-                        popoverOpen={open}
-                        listOpen={timezoneListOpen}
-                        onListOpenChange={setTimezoneListOpen}
+                        triggerRef={timezoneTriggerRef}
+                        onOpen={() => setTimezoneListOpen(true)}
                       />
                     )}
                   </div>
                 )}
 
                 {preferencesSlot != null && (
-                  <div className="border-t border-line pt-2.5">{preferencesSlot}</div>
+                  <div className="border-t border-line px-3 py-2.5">{preferencesSlot}</div>
                 )}
-              </div>
-            )}
 
-            {hasFooter && (
-              <div data-slot="account-menu-footer" className="space-y-0.5 border-t border-line p-1.5">
-                {actions?.map((action, index) => (
-                  <button
-                    key={action.id ?? index}
-                    type="button"
-                    disabled={action.disabled}
-                    onClick={() => runActionAfterClose(action.onSelect)}
-                    className={cn(
-                      'ui-touch-target ui-control-feedback flex min-h-8 w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus disabled:pointer-events-none disabled:opacity-50',
-                      action.tone === 'danger'
-                        ? 'text-danger hover:bg-danger-soft'
-                        : 'text-text hover:bg-hover',
-                    )}
-                  >
-                    {action.icon != null && (
-                      <span aria-hidden="true" className="shrink-0 text-muted [&>svg]:size-4">
-                        {action.icon}
-                      </span>
-                    )}
-                    <span className="min-w-0 flex-1 truncate">{action.label}</span>
-                  </button>
-                ))}
-                {onLogout && (
-                  <div className="flex items-center gap-2 sm:gap-1.5 [@media(pointer:coarse)]:gap-2">
-                    <button
-                      type="button"
-                      disabled={logoutPending}
-                      data-slot="account-logout"
-                      data-confirming={confirmingLogout || undefined}
-                      onClick={handleLogoutClick}
-                      className={cn(
-                        'ui-touch-target ui-control-feedback flex min-h-8 min-w-0 flex-1 items-center gap-2 rounded-md border px-2 py-1.5 text-left text-sm font-medium focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus disabled:pointer-events-none disabled:opacity-50',
-                        confirmingLogout
-                          ? 'border-danger/60 bg-danger-soft text-danger'
-                          : 'border-transparent text-muted hover:bg-hover hover:text-danger',
-                      )}
-                    >
-                      <LogOut aria-hidden="true" className="size-4 shrink-0" />
-                      <span className="truncate">
-                        {confirmingLogout ? t('signOutConfirm') : t('signOut')}
-                      </span>
-                    </button>
-                    {confirmingLogout && (
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        disabled={logoutPending}
-                        onClick={() => setConfirmingLogout(false)}
+                {hasFooter && (
+                  <div data-slot="account-menu-footer" className="space-y-0.5 border-t border-line p-1.5">
+                    {actions?.map((action, index) => (
+                      <button
+                        key={action.id ?? index}
+                        type="button"
+                        disabled={action.disabled}
+                        onClick={() => runActionAfterClose(action.onSelect)}
+                        className={cn(
+                          'ui-touch-target ui-control-feedback flex min-h-8 w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus disabled:pointer-events-none disabled:opacity-50',
+                          action.tone === 'danger'
+                            ? 'text-danger hover:bg-danger-soft'
+                            : 'text-text hover:bg-hover',
+                        )}
                       >
-                        {t('cancel')}
-                      </Button>
+                        {action.icon != null && (
+                          <span aria-hidden="true" className="shrink-0 text-muted [&>svg]:size-4">
+                            {action.icon}
+                          </span>
+                        )}
+                        <span className="min-w-0 flex-1 truncate">{action.label}</span>
+                      </button>
+                    ))}
+                    {onLogout && (
+                      <div className="flex items-center gap-2 sm:gap-1.5 [@media(pointer:coarse)]:gap-2">
+                        <button
+                          type="button"
+                          disabled={logoutPending}
+                          data-slot="account-logout"
+                          data-confirming={confirmingLogout || undefined}
+                          onClick={handleLogoutClick}
+                          className={cn(
+                            'ui-touch-target ui-control-feedback flex min-h-8 min-w-0 flex-1 items-center gap-2 rounded-md border px-2 py-1.5 text-left text-sm font-medium focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus disabled:pointer-events-none disabled:opacity-50',
+                            confirmingLogout
+                              ? 'border-danger/60 bg-danger-soft text-danger'
+                              : 'border-transparent text-muted hover:bg-hover hover:text-danger',
+                          )}
+                        >
+                          <LogOut aria-hidden="true" className="size-4 shrink-0" />
+                          <span className="truncate">
+                            {confirmingLogout ? t('signOutConfirm') : t('signOut')}
+                          </span>
+                        </button>
+                        {confirmingLogout && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            disabled={logoutPending}
+                            onClick={() => setConfirmingLogout(false)}
+                          >
+                            {t('cancel')}
+                          </Button>
+                        )}
+                      </div>
                     )}
                   </div>
                 )}
-              </div>
+              </>
             )}
           </PopoverPrimitive.Content>
         </PopoverPrimitive.Portal>
@@ -1073,13 +759,11 @@ export function AccountMenu({
                       <CustomThemeEditor
                         initialTheme={editor}
                         contrast={preferences.contrast}
-                        onApply={(theme) => {
-                          runThemeTransition(() => {
-                            controller.applyCustomTheme(theme)
-                            setCustomTheme(theme)
-                            setEditor(null)
-                          }, document.activeElement instanceof HTMLElement ? document.activeElement : null)
-                        }}
+                        recentThemes={recentCustomThemes}
+                        activeTheme={customTheme}
+                        onApply={applyCustom}
+                        onSelectRecent={applyCustom}
+                        onRemoveRecent={theme => setRecentCustomThemes(controller.removeRecentCustomTheme(theme))}
                         onReset={() => {
                           choosePreset(preferences.palette)
                           setEditor(null)

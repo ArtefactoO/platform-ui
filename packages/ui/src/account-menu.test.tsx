@@ -13,13 +13,17 @@ const KEYS = {
   theme: 'acc-test-theme',
   contrast: 'acc-test-theme-contrast',
   custom: 'acc-test-palette:custom',
+  recent: 'acc-test-recent',
   lang: 'acc-test-lang',
   tz: 'acc-test-tz',
 }
 
 it.each(['topbar', 'sidebar'] as const)('uses the same idle and interactive styles in the %s trigger', (placement) => {
-  const { rerender } = render(<AccountTrigger user={{ name: 'Alex Morgan' }} placement={placement} />)
-  const trigger = screen.getByRole('button')
+  const account = { name: 'Alex Morgan', role: 'Admin', email: 'alex@example.com' }
+  const { rerender } = render(<AccountTrigger user={account} placement={placement} />)
+  const trigger = screen.getByRole('button', { name: account.name })
+  expect(trigger).not.toHaveTextContent(account.role)
+  expect(trigger).not.toHaveTextContent(account.email)
   expect(trigger).toHaveAttribute('data-placement', placement)
   expect(trigger).toHaveAttribute('data-state', 'closed')
   expect(trigger).not.toHaveClass('border-line-strong')
@@ -27,7 +31,7 @@ it.each(['topbar', 'sidebar'] as const)('uses the same idle and interactive styl
     'border-transparent', 'bg-transparent', 'hover:border-line', 'hover:bg-hover',
     'data-[state=open]:border-line-strong', 'data-[state=open]:bg-selected',
   )
-  rerender(<AccountTrigger user={{ name: 'Alex Morgan' }} placement={placement} open />)
+  rerender(<AccountTrigger user={account} placement={placement} open />)
   expect(trigger).toHaveAttribute('data-state', 'open')
 })
 
@@ -66,6 +70,7 @@ describe('AccountMenu', () => {
             placement="sidebar"
             user={{ name: 'Алексей Иванов', email: 'alexey@example.com', role: 'Admin' }}
             themeOptions={{ paletteStorageKey: KEYS.palette, themeStorageKey: KEYS.theme }}
+            preferencesSlot={<span>Настройки приложения</span>}
             actions={[{ id: 'tokens', label: 'Токены доступа', onSelect: onAction }]}
             about={{
               appName: 'Operations Portal',
@@ -78,13 +83,15 @@ describe('AccountMenu', () => {
       </Provider>,
     )
 
-    const trigger = screen.getByRole('button', { name: 'Алексей Иванов, Admin, Профиль и настройки' })
+    const trigger = screen.getByRole('button', { name: 'Алексей Иванов, Профиль и настройки' })
     expect(trigger).toHaveTextContent('Алексей Иванов')
-    expect(trigger).toHaveTextContent('Admin')
+    expect(trigger).not.toHaveTextContent('Admin')
+    expect(trigger).not.toHaveTextContent('alexey@example.com')
     expect(trigger.querySelector('[data-slot="account-timezone-badge"]')).toBeNull()
 
     await user.click(trigger)
     const popover = await screen.findByRole('dialog', { name: 'Профиль и настройки' })
+    expect(within(popover).getByText('Admin')).toBeVisible()
     expect(within(popover).getByText('alexey@example.com')).toBeVisible()
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
     await user.tab()
@@ -102,17 +109,28 @@ describe('AccountMenu', () => {
     await user.click(within(popover).getByRole('radio', { name: 'Высокий' }))
     expect(document.documentElement.dataset.contrast).toBe('high')
 
-    // Open timezone list via disclosure button (not role="combobox"), verify Escape closes only timezone list
-    const tzButton = within(popover).getByRole('button', { name: /Локальное время.*Часовой пояс/ })
-    expect(tzButton).not.toHaveAttribute('role', 'combobox')
-    expect(tzButton).toHaveAttribute('aria-expanded', 'false')
+    const timezoneTrigger = () => within(popover).getByRole('button', { name: /Локальное время.*Часовой пояс/ })
+    const tzButton = timezoneTrigger()
+    expect(tzButton.closest('.flex')).toHaveTextContent('Время')
+    expect(tzButton).not.toHaveAttribute('aria-controls')
+    expect(popover.querySelector('[data-slot="account-live-clock"]')).not.toBeInTheDocument()
+    await user.hover(tzButton)
+    await waitFor(() => expect(screen.getByRole('tooltip')).toHaveTextContent(`${getBrowserTimeZone()} · `))
     await user.click(tzButton)
-    expect(tzButton).toHaveAttribute('aria-expanded', 'true')
-    const panelId = tzButton.getAttribute('aria-controls')
-    expect(panelId).toBeTruthy()
-    expect(document.getElementById(panelId!)).toHaveAttribute('data-slot', 'account-timezone-picker')
+
+    const picker = popover.querySelector('[data-slot="account-timezone-picker"]')!
+    expect(Array.from(popover.children)).toEqual([picker])
+    expect(tzButton).not.toBeInTheDocument()
+    expect(within(popover).queryByText('Настройки приложения')).not.toBeInTheDocument()
+    expect(within(popover).queryByRole('button', { name: 'Выйти' })).not.toBeInTheDocument()
+    expect(within(popover).queryByRole('radiogroup')).not.toBeInTheDocument()
+    expect(within(popover).getByRole('heading', { name: 'Часовой пояс' })).toBeVisible()
 
     const combobox = within(popover).getByRole('combobox', { name: 'Поиск часового пояса' })
+    await waitFor(() => expect(combobox).toHaveFocus())
+    const clock = picker.querySelector('[data-slot="account-live-clock"]')
+    expect(clock?.parentElement).toContainElement(within(popover).getByRole('button', { name: 'Назад' }))
+    expect(clock).toHaveTextContent(/^\d{2}:\d{2}:\d{2}$/)
     expect(combobox).toHaveAttribute('aria-expanded', 'true')
     expect(combobox).toHaveAttribute('aria-autocomplete', 'list')
     expect(combobox.closest('[data-slot="account-timezone-search-row"]')).toHaveClass(
@@ -120,14 +138,28 @@ describe('AccountMenu', () => {
       'focus-within:-outline-offset-2',
       'focus-within:outline-focus',
     )
-    expect(within(popover).getByRole('listbox', { name: 'Часовой пояс' })).toBeInTheDocument()
+    expect(within(popover).getByRole('listbox', { name: 'Часовой пояс' })).toHaveClass('h-60', 'overflow-y-auto')
 
+    await user.click(within(popover).getByRole('button', { name: 'Назад' }))
+    expect(picker).not.toBeInTheDocument()
+    expect(within(popover).getByText('Настройки приложения')).toBeVisible()
+    await waitFor(() => expect(timezoneTrigger()).toHaveFocus())
+
+    await user.click(timezoneTrigger())
+    const emptySearch = within(popover).getByRole('combobox')
+    await waitFor(() => expect(emptySearch).toHaveFocus())
+    await user.paste('zzzzzzzz')
+    const noMatches = within(popover).getByRole('option', { name: 'Ничего не найдено' })
+    expect(noMatches).toHaveAttribute('aria-disabled', 'true')
+    await user.keyboard('{ArrowDown}{Enter}')
+    expect(emptySearch).not.toHaveAttribute('aria-activedescendant')
+    expect(emptySearch).toHaveFocus()
     await user.keyboard('{Escape}')
-    expect(within(popover).queryByRole('listbox', { name: 'Часовой пояс' })).not.toBeInTheDocument()
-    expect(screen.getByRole('dialog', { name: 'Профиль и настройки' })).toBeInTheDocument()
+    expect(within(popover).queryByRole('listbox')).not.toBeInTheDocument()
+    await waitFor(() => expect(timezoneTrigger()).toHaveFocus())
+    expect(screen.getByRole('dialog', { name: 'Профиль и настройки' })).toBe(popover)
 
-    // Reopen timezone list, verify valid ARIA listbox (zero buttons inside) and inline browserTz + hover tooltip
-    await user.click(tzButton)
+    await user.click(timezoneTrigger())
     const listbox = within(popover).getByRole('listbox', { name: 'Часовой пояс' })
     expect(listbox.querySelectorAll('button')).toHaveLength(0)
 
@@ -151,8 +183,9 @@ describe('AccountMenu', () => {
     const tashkentOption = within(listbox).getByRole('option', { name: /Asia\/Tashkent/ })
     await user.click(tashkentOption)
     expect(trigger.querySelector('[data-slot="account-timezone-badge"]')).toHaveTextContent('UTC+5')
-    expect(trigger).toHaveAccessibleName('Алексей Иванов, Admin, UTC+5, Профиль и настройки')
+    expect(trigger).toHaveAccessibleName('Алексей Иванов, UTC+5, Профиль и настройки')
     expect(localStorage.getItem(KEYS.tz)).toBe('Asia/Tashkent')
+    await waitFor(() => expect(within(popover).getByRole('button', { name: /Asia\/Tashkent.*Часовой пояс/ })).toHaveFocus())
 
     // Switch language -> EN via createI18n's automatic useUILanguageControl
     await user.click(within(popover).getByRole('radio', { name: 'EN' }))
@@ -179,16 +212,16 @@ describe('AccountMenu', () => {
     await waitFor(() => expect(document.querySelector('[data-slot="account-trigger"]')).toHaveFocus())
 
     // Reopen, open Custom Theme Editor dialog
-    await user.click(screen.getByRole('button', { name: 'Алексей Иванов, Admin, UTC+5, Account and settings' }))
+    await user.click(screen.getByRole('button', { name: 'Алексей Иванов, UTC+5, Account and settings' }))
     const reopened = await screen.findByRole('dialog', { name: 'Account and settings' })
-    await user.click(within(reopened).getByRole('button', { name: 'Custom…' }))
+    await user.click(within(reopened).getByRole('button', { name: 'Custom theme' }))
     const customDialog = await screen.findByRole('dialog', { name: 'Custom theme' })
     expect(within(customDialog).getByRole('button', { name: 'Apply theme' })).toBeInTheDocument()
     await user.keyboard('{Escape}')
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Custom theme' })).not.toBeInTheDocument())
 
     // Reopen and perform 2-click logout
-    await user.click(screen.getByRole('button', { name: 'Алексей Иванов, Admin, UTC+5, Account and settings' }))
+    await user.click(screen.getByRole('button', { name: 'Алексей Иванов, UTC+5, Account and settings' }))
     const reopened2 = await screen.findByRole('dialog', { name: 'Account and settings' })
     await user.click(within(reopened2).getByRole('button', { name: 'Sign out' }))
     await user.click(within(reopened2).getByRole('button', { name: 'Confirm sign out' }))
@@ -331,7 +364,6 @@ describe('AccountMenu', () => {
 
     await user.click(screen.getByRole('button', { name: /Алексей Иванов/ }))
     const popover = await screen.findByRole('dialog', { name: 'Профиль и настройки' })
-    await user.click(within(popover).getByRole('button', { name: /Часовой пояс/ }))
     await user.click(within(popover).getByRole('button', { name: 'Выйти' }))
 
     for (const radio of within(popover).getAllByRole('radio')) {
@@ -340,6 +372,8 @@ describe('AccountMenu', () => {
     for (const button of within(popover).getAllByRole('button')) {
       expect(button).toHaveClass('ui-touch-target')
     }
+    await user.click(within(popover).getByRole('button', { name: /Часовой пояс/ }))
+    expect(within(popover).getByRole('button', { name: 'Назад' })).toHaveClass('ui-touch-target')
     expect(within(popover).getByRole('combobox', { name: 'Поиск часового пояса' })).toHaveClass('ui-touch-target')
     for (const option of within(popover).getAllByRole('option').slice(0, 5)) {
       expect(option).toHaveClass('ui-touch-target')
@@ -420,4 +454,46 @@ describe('AccountMenu', () => {
     await user.keyboard('{Escape}')
     await waitFor(() => expect(trigger).toHaveFocus())
   })
+})
+
+it('refreshes recents on open and removes the active custom theme without closing or restoring it on remount', async () => {
+  const user = userEvent.setup()
+  const themeOptions = {
+    paletteStorageKey: KEYS.palette, themeStorageKey: KEYS.theme, recentCustomThemesStorageKey: KEYS.recent,
+  }
+  const menu = <AccountMenu user={{ name: 'Alex' }} themeOptions={themeOptions} />
+  const openEditor = async () => {
+    await user.click(screen.getByRole('button', { name: 'Alex, Профиль и настройки' }))
+    await user.click(screen.getByRole('button', { name: 'Своя тема' }))
+    return within(await screen.findByRole('dialog', { name: 'Своя тема' }))
+  }
+  const { unmount } = render(menu)
+  localStorage.setItem(KEYS.recent, 'pui1:#3b82f6:0,pui1:#e08a4b:1')
+  await user.click(screen.getByRole('button', { name: 'Alex, Профиль и настройки' }))
+  const popover = await screen.findByRole('dialog', { name: 'Профиль и настройки' })
+  const palette = within(within(popover).getByRole('group', { name: 'Выбрать цветовую систему' }))
+  const swatch = palette.getByRole('button', { name: '#E08A4B с тонированием' })
+  expect(swatch).toHaveAttribute('aria-pressed', 'false')
+  await user.hover(swatch)
+  await waitFor(() => expect(screen.getByRole('tooltip')).toHaveTextContent('#E08A4B с тонированием'))
+  await user.click(swatch)
+  expect(swatch).toHaveAttribute('aria-pressed', 'true')
+  expect(palette.getByRole('button', { name: 'Своя тема' })).toHaveAttribute('aria-pressed', 'true')
+  expect(popover).toBeVisible()
+  expect(localStorage.getItem(KEYS.custom)).toBe('pui1:#e08a4b:1')
+  expect(localStorage.getItem(KEYS.recent)).toBe('pui1:#e08a4b:1,pui1:#3b82f6:0')
+
+  await user.click(palette.getByRole('button', { name: 'Своя тема' }))
+  const second = within(await screen.findByRole('dialog', { name: 'Своя тема' }))
+  expect(second.getByRole('button', { name: '#E08A4B с тонированием' })).toHaveAttribute('aria-pressed', 'true')
+  await user.click(second.getByRole('button', { name: 'Убрать #E08A4B с тонированием из недавних' }))
+  expect(second.getByRole('button', { name: '#3B82F6' })).toBeVisible()
+  expect(second.queryByRole('button', { name: '#E08A4B с тонированием' })).not.toBeInTheDocument()
+  expect(localStorage.getItem(KEYS.custom)).toBe('pui1:#e08a4b:1')
+
+  unmount()
+  render(menu)
+  const reopened = await openEditor()
+  expect(reopened.getByRole('textbox', { name: 'Цвет акцента в HEX' })).toHaveValue('#E08A4B')
+  expect(reopened.queryByRole('button', { name: '#E08A4B с тонированием' })).not.toBeInTheDocument()
 })

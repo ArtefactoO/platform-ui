@@ -17,16 +17,17 @@ const schemeLabels = { light: 'themeLight', dark: 'themeDark', system: 'themeSys
 const schemes = ['light', 'dark', 'system'] as const
 const contrastLabels = { soft: 'themeContrastSoft', balanced: 'themeContrastBalanced', high: 'themeContrastHigh' } as const
 
-export function ThemeControls({ paletteStorageKey, themeStorageKey, defaultPalette, customThemeStorageKey, contrastStorageKey, cookieDomain }: ThemeControlsProps) {
+export function ThemeControls({ paletteStorageKey, themeStorageKey, defaultPalette, customThemeStorageKey, recentCustomThemesStorageKey, contrastStorageKey, cookieDomain }: ThemeControlsProps) {
   const { t } = useUIStrings()
   const contrastLabelId = useId()
   const options = useMemo(
-    () => ({ paletteStorageKey, themeStorageKey, defaultPalette, customThemeStorageKey, contrastStorageKey, cookieDomain }),
-    [paletteStorageKey, themeStorageKey, defaultPalette, customThemeStorageKey, contrastStorageKey, cookieDomain],
+    () => ({ paletteStorageKey, themeStorageKey, defaultPalette, customThemeStorageKey, recentCustomThemesStorageKey, contrastStorageKey, cookieDomain }),
+    [paletteStorageKey, themeStorageKey, defaultPalette, customThemeStorageKey, recentCustomThemesStorageKey, contrastStorageKey, cookieDomain],
   )
   const controller = useMemo(() => createThemeController(options), [options])
   const [preferences, setPreferences] = useState(controller.readPreferences)
   const [custom, setCustom] = useState(controller.readCustomTheme)
+  const [recentThemes, setRecentThemes] = useState(controller.readRecentCustomThemes)
   const [editor, setEditor] = useState<CustomTheme | null>(null)
   const openEditor = useRef(false)
 
@@ -34,6 +35,7 @@ export function ThemeControls({ paletteStorageKey, themeStorageKey, defaultPalet
     const dispose = initTheme(options)
     setPreferences(controller.readPreferences())
     setCustom(controller.readCustomTheme())
+    setRecentThemes(controller.readRecentCustomThemes())
     return dispose
   }, [controller, options])
 
@@ -44,6 +46,14 @@ export function ThemeControls({ paletteStorageKey, themeStorageKey, defaultPalet
       setPreferences((current) => ({ ...current, palette }))
     }, origin)
   }
+  const applyCustom = (theme: CustomTheme) => {
+    runThemeTransition(() => {
+      controller.applyCustomTheme(theme)
+      setCustom(theme)
+      setRecentThemes(controller.readRecentCustomThemes())
+      setEditor(null)
+    }, document.activeElement instanceof HTMLElement ? document.activeElement : null)
+  }
   const SchemeIcon = schemeIcons[preferences.theme]
   return (
     <div className="flex flex-wrap items-center gap-1">
@@ -52,7 +62,14 @@ export function ThemeControls({ paletteStorageKey, themeStorageKey, defaultPalet
         onCloseAutoFocus={() => {
           if (!openEditor.current) return
           openEditor.current = false
-          queueMicrotask(() => setEditor(custom ?? { accent: themeTokensByContrast[preferences.contrast][preferences.palette].dark.accent }))
+          queueMicrotask(() => {
+            const active = controller.readCustomTheme()
+            const stored = controller.readPreferences()
+            setCustom(active)
+            setPreferences(stored)
+            setRecentThemes(controller.readRecentCustomThemes())
+            setEditor(active ?? { accent: themeTokensByContrast[stored.contrast][stored.palette].dark.accent })
+          })
         }}
         trigger={<IconButton label={t('palette')} icon={<Palette aria-hidden="true" className="size-4" />} />}
       >
@@ -118,13 +135,11 @@ export function ThemeControls({ paletteStorageKey, themeStorageKey, defaultPalet
               <CustomThemeEditor
                 initialTheme={editor}
                 contrast={preferences.contrast}
-                onApply={(theme) => {
-                  runThemeTransition(() => {
-                    controller.applyCustomTheme(theme)
-                    setCustom(theme)
-                    setEditor(null)
-                  }, document.activeElement instanceof HTMLElement ? document.activeElement : null)
-                }}
+                recentThemes={recentThemes}
+                activeTheme={custom}
+                onApply={applyCustom}
+                onSelectRecent={applyCustom}
+                onRemoveRecent={theme => setRecentThemes(controller.removeRecentCustomTheme(theme))}
                 onReset={() => {
                   choosePreset(preferences.palette)
                   setEditor(null)
