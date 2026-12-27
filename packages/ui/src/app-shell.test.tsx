@@ -1,10 +1,17 @@
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { axe } from 'vitest-axe'
 import { AppShell, SidebarBrand, SidebarNav } from './app-shell'
+import { AppSwitcher, type AppSwitcherItem } from './app-switcher'
 import { AccountMenu } from './account-menu'
 import { useToastTopOffset } from './use-toast-top-offset'
+
+const apps: readonly AppSwitcherItem[] = [
+  { id: 'console', name: 'Console', href: '#console', current: true },
+  { id: 'operations', name: 'Operations', href: '#operations' },
+]
 
 afterEach(() => {
   document.documentElement.style.removeProperty('--ui-toast-top')
@@ -13,6 +20,86 @@ afterEach(() => {
 })
 
 describe('AppShell', () => {
+  it('combines the sidebar brand and switcher with a separate action, then closes the drawer on selection', async () => {
+    const user = userEvent.setup()
+    const onSelect = vi.fn()
+    const onRefresh = vi.fn()
+    const { container } = render(
+      <AppShell
+        navigationLabel="Menu"
+        sidebar={<SidebarNav items={[{ id: 'overview', label: 'Overview', href: '#overview' }]} />}
+        appSwitcher={{ apps, label: 'Applications', onSelect, className: 'font-mono' }}
+        sidebarHeaderAction={({ mobile }) => (
+          <button type="button" onClick={onRefresh}>{mobile ? 'Refresh mobile' : 'Refresh'}</button>
+        )}
+      >
+        <h1>Workspace</h1>
+      </AppShell>,
+    )
+
+    const desktop = within(screen.getByRole('complementary'))
+    const trigger = desktop.getByRole('button', { name: 'Applications, Console' })
+    const refresh = desktop.getByRole('button', { name: 'Refresh' })
+    expect(trigger).toHaveAttribute('data-variant', 'brand')
+    expect(trigger).toHaveClass('flex-1', 'font-mono')
+    expect(trigger.parentElement).toBe(refresh.parentElement?.parentElement)
+    expect(trigger).not.toContainElement(refresh)
+    expect((await axe(container, { rules: { 'color-contrast': { enabled: false } } })).violations).toEqual([])
+    await user.click(refresh)
+    expect(onRefresh).toHaveBeenCalledOnce()
+    expect(trigger).toHaveAttribute('aria-expanded', 'false')
+
+    await user.click(screen.getByRole('button', { name: 'Открыть навигацию' }))
+    const drawer = await screen.findByRole('dialog', { name: 'Menu' })
+    const mobileTrigger = within(drawer).getByRole('button', { name: 'Applications, Console' })
+    expect(mobileTrigger).toHaveAttribute('data-variant', 'brand')
+    expect(mobileTrigger).toHaveClass('w-full', 'font-mono')
+    expect(within(drawer).queryByRole('button', { name: /Refresh/ })).toBeNull()
+    await user.click(mobileTrigger)
+    const popover = await within(drawer).findByRole('dialog', { name: 'Applications' })
+    await user.click(within(popover).getByRole('link', { name: 'Operations' }))
+    expect(onSelect).toHaveBeenCalledExactlyOnceWith(apps[1])
+    await waitFor(() => expect(drawer).not.toBeInTheDocument())
+  })
+
+  it('keeps an explicit sidebar header above an outline switcher and places the action by the header', async () => {
+    const user = userEvent.setup()
+    render(
+      <AppShell
+        navigationLabel="Menu"
+        sidebar={<nav>Sections</nav>}
+        sidebarHeader={<SidebarBrand title="Workspace Brand" />}
+        sidebarHeaderAction={<button type="button">Refresh</button>}
+        appSwitcher={{ apps, label: 'Applications' }}
+      >
+        <h1>Workspace</h1>
+      </AppShell>,
+    )
+
+    const brand = screen.getByText('Workspace Brand').closest('[data-slot="sidebar-brand"]')
+    const refresh = screen.getByRole('button', { name: 'Refresh' })
+    const trigger = screen.getByRole('button', { name: 'Applications, Console' })
+    expect(brand?.parentElement).toBe(refresh.parentElement?.parentElement)
+    expect(brand?.parentElement?.nextElementSibling).toContainElement(trigger)
+    expect(trigger).toHaveAttribute('data-variant', 'outline')
+    await user.click(screen.getByRole('button', { name: 'Открыть навигацию' }))
+    const drawer = await screen.findByRole('dialog', { name: 'Menu' })
+    expect(within(drawer).getByRole('button', { name: 'Applications, Console' })).toHaveAttribute('data-variant', 'outline')
+  })
+
+  it('renders a compact brand switcher in the topbar', async () => {
+    const { container } = render(
+      <AppShell topbar="Tools" appSwitcher={{ apps, label: 'Applications', variant: 'brand' }}>
+        <h1>Workspace</h1>
+      </AppShell>,
+    )
+    const trigger = within(screen.getByRole('banner')).getByRole('button', { name: 'Applications, Console' })
+    expect(trigger).toHaveAttribute('data-variant', 'brand')
+    expect(trigger).not.toHaveClass('w-full')
+    expect(trigger).not.toHaveClass('flex-1')
+    expect((await axe(container, { rules: { 'color-contrast': { enabled: false } } })).violations).toEqual([])
+  })
+
   it('renders a skip link as the first focusable element targeting main', async () => {
     const user = userEvent.setup()
     render(
@@ -350,6 +437,106 @@ describe('AppShell', () => {
       </AppShell>,
     )
     expect(document.querySelector('[data-slot="app-shell-sidebar"]')).toHaveClass('lg:w-(--ui-sidebar-width)')
+  })
+})
+
+describe('AppSwitcher', () => {
+  const decorativeTitle = <svg aria-hidden="true"><title>Decorative mark</title></svg>
+
+  it('keeps titles left aligned and uses the visible string title in the accessible name', () => {
+    const { rerender } = render(<AppSwitcher apps={apps} label="Applications" />)
+    const trigger = screen.getByRole('button', { name: 'Applications, Console' })
+    expect(trigger).toHaveAttribute('data-variant', 'outline')
+    expect(screen.getByText('Console')).toHaveClass('min-w-0', 'flex-1', 'text-left', 'truncate')
+
+    rerender(
+      <AppSwitcher
+        apps={apps}
+        label="Applications"
+        variant="brand"
+        brandTitle="Operations and Monitoring Console"
+        brandIcon={<svg data-testid="brand-mark" width={28} height={28} />}
+        wrapTitle
+      />,
+    )
+    expect(trigger).toHaveAccessibleName('Applications, Operations and Monitoring Console')
+    expect(trigger).toHaveAttribute('data-variant', 'brand')
+    const icon = within(trigger).getByTestId('brand-mark')
+    expect(icon).toHaveAttribute('width', '28')
+    expect(icon.parentElement).not.toHaveClass('[&>svg]:size-4')
+    expect(screen.getByText('Operations and Monitoring Console')).toHaveClass(
+      'min-w-0', 'flex-1', 'text-left', 'line-clamp-2', 'whitespace-normal',
+    )
+  })
+
+  it.each([
+    ['console', 'Applications, Console'],
+    ['unknown', 'Applications'],
+  ])('uses the rendered JSX title and preserves the fallback for a textless title (%s)', (currentAppId, fallback) => {
+    const { rerender } = render(
+      <AppSwitcher apps={apps} currentAppId={currentAppId} label="Applications" brandTitle={<strong>Workspace</strong>} />,
+    )
+    const trigger = screen.getByRole('button', { name: 'Applications, Workspace' })
+    expect(trigger).toHaveAttribute('aria-labelledby')
+    expect(trigger).not.toHaveAttribute('aria-label')
+
+    rerender(
+      <AppSwitcher apps={apps} currentAppId={currentAppId} label="Applications" brandTitle={decorativeTitle} />,
+    )
+    expect(trigger).toHaveAccessibleName(fallback)
+    expect(trigger).not.toHaveAttribute('aria-labelledby')
+  })
+
+  it('uses the fallback when the JSX title contains only hidden text or an ARIA label', () => {
+    render(
+      <AppSwitcher apps={apps} label="Applications" brandTitle={
+        <>
+          <strong hidden>Hidden title</strong>
+          <strong aria-hidden="true">Decorative text</strong>
+          <strong style={{ display: 'none' }}>Hidden by CSS</strong>
+          <span aria-label="Decorative label" />
+        </>
+      } />,
+    )
+    expect(screen.getByRole('button', { name: 'Applications, Console' })).not.toHaveAttribute('aria-labelledby')
+  })
+
+  it('updates the accessible name when the title component switches between an icon and text', async () => {
+    let updateTitle: (value: string) => void = () => {}
+    function Title() {
+      const [text, setText] = useState('')
+      updateTitle = setText
+      return text ? <strong>{text}</strong> : decorativeTitle
+    }
+
+    render(<AppSwitcher apps={apps} label="Applications" brandTitle={<Title />} />)
+    const trigger = screen.getByRole('button', { name: 'Applications, Console' })
+    act(() => updateTitle('Workspace'))
+    await waitFor(() => expect(trigger).toHaveAccessibleName('Applications, Workspace'))
+    act(() => updateTitle(''))
+    await waitFor(() => expect(trigger).toHaveAccessibleName('Applications, Console'))
+  })
+
+  it('supports arrow navigation, Home, End and Escape with the sync hint and current app', async () => {
+    const user = userEvent.setup()
+    render(<AppSwitcher apps={apps} label="Applications" syncHint="Shared settings" />)
+    const trigger = screen.getByRole('button', { name: 'Applications, Console' })
+    await user.click(trigger)
+    const popover = await screen.findByRole('dialog', { name: 'Applications' })
+    const consoleLink = within(popover).getByRole('link', { name: 'Console', current: 'page' })
+    const operationsLink = within(popover).getByRole('link', { name: 'Operations' })
+    expect(within(popover).getByText('Shared settings')).toBeVisible()
+    await user.keyboard('{End}')
+    expect(operationsLink).toHaveFocus()
+    await user.keyboard('{ArrowDown}')
+    expect(consoleLink).toHaveFocus()
+    await user.keyboard('{ArrowUp}')
+    expect(operationsLink).toHaveFocus()
+    await user.keyboard('{Home}')
+    expect(consoleLink).toHaveFocus()
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(trigger).toHaveFocus())
+    expect(popover).not.toBeInTheDocument()
   })
 })
 

@@ -148,10 +148,8 @@ export const AccountTrigger = forwardRef<HTMLButtonElement, AccountTriggerProps>
         data-placement={placement}
         data-state={open ? 'open' : 'closed'}
         className={cn(
-          'ui-touch-target ui-control-feedback inline-flex min-w-0 items-center gap-2 rounded-md border text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:pointer-events-none disabled:opacity-50',
-          isSidebar
-            ? 'w-full border-transparent bg-transparent px-2 py-1.5 hover:border-line hover:bg-hover data-[state=open]:border-line-strong data-[state=open]:bg-selected'
-            : 'h-9 max-w-[16rem] border-line-strong bg-transparent px-2 py-1 hover:bg-panel2 data-[state=open]:bg-selected',
+          'ui-touch-target ui-control-feedback inline-flex min-w-0 items-center gap-2 rounded-md border border-transparent bg-transparent px-2 text-left hover:border-line hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:pointer-events-none disabled:opacity-50 data-[state=open]:border-line-strong data-[state=open]:bg-selected',
+          isSidebar ? 'w-full py-1.5' : 'h-9 max-w-[16rem] py-1',
           className,
         )}
         {...rest}

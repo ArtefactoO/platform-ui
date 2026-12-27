@@ -1,5 +1,12 @@
 # @sintezza/platform-ui-react
 
+## 0.16.2
+
+### Patch Changes
+
+- Unified `AppShell` sidebar header with `AppSwitcher` brand trigger, `sidebarHeaderAction` slot, left-aligned trigger titles, 20x20 app icon slots, and borderless idle `AccountTrigger` in topbar mode.
+- Updated dependencies: `@sintezza/platform-ui-core@0.16.2`.
+
 ## 0.16.1
 
 - Расширяет PersonalApiKeysDialog метаданными, удалением и защитой при обновлении списка.

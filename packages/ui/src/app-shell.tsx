@@ -151,6 +151,7 @@ export interface AppShellProps {
   children: ReactNode
   sidebar?: AppShellSidebarSlot
   sidebarHeader?: AppShellSidebarSlot
+  sidebarHeaderAction?: AppShellSidebarSlot
   appSwitcher?: AppSwitcherProps
   sidebarFooter?: AppShellSidebarSlot
   topbar?: ReactNode
@@ -167,6 +168,7 @@ export function AppShell({
   children,
   sidebar,
   sidebarHeader,
+  sidebarHeaderAction,
   appSwitcher,
   sidebarFooter,
   topbar,
@@ -214,14 +216,19 @@ export function AppShell({
   const desktopCtx: AppShellSidebarContext = { mobile: false, closeNavigation }
   const mobileCtx: AppShellSidebarContext = { mobile: true, closeNavigation }
   const sidebarHeaderContent = resolveSidebarSlot(sidebarHeader, desktopCtx)
-  const desktopHeader = hasSidebar && appSwitcher?.apps.length ? (
-    <>
-      {sidebarHeaderContent}
-      <div className={sidebarHeaderContent != null ? 'mt-2' : undefined}>
-        <AppSwitcher {...appSwitcher} className={cn('w-full justify-between', appSwitcher.className)} />
-      </div>
-    </>
-  ) : sidebarHeaderContent
+  const sidebarHeaderActionContent = hasSidebar ? resolveSidebarSlot(sidebarHeaderAction, desktopCtx) : null
+  const combineSidebarHeader = sidebarHeader == null && hasAppSwitcher
+  const sidebarSwitcher = appSwitcher?.apps.length ? (
+    <AppSwitcher
+      {...appSwitcher}
+      variant={appSwitcher.variant ?? (combineSidebarHeader ? 'brand' : 'outline')}
+      className={cn(
+        'data-[variant=brand]:min-h-11',
+        combineSidebarHeader ? 'min-w-0 flex-1' : 'w-full',
+        appSwitcher.className,
+      )}
+    />
+  ) : null
   const desktopFooter = resolveSidebarSlot(sidebarFooter, desktopCtx)
   const mobileFooter = resolveSidebarSlot(sidebarFooter, mobileCtx)
 
@@ -246,9 +253,24 @@ export function AppShell({
           data-slot="app-shell-sidebar"
           className="hidden lg:sticky lg:top-0 lg:flex lg:h-dvh lg:w-(--ui-sidebar-width) lg:shrink-0 lg:flex-col lg:border-r lg:border-line lg:bg-panel"
         >
-          {desktopHeader != null && (
-            <div data-slot="app-shell-sidebar-header" className="shrink-0 border-b border-line px-3 py-2">
-              {desktopHeader}
+          {(sidebarHeaderContent != null || sidebarSwitcher != null || sidebarHeaderActionContent != null) && (
+            <div
+              data-slot="app-shell-sidebar-header"
+              className={cn('shrink-0 border-b border-line py-2', combineSidebarHeader ? 'px-2' : 'px-3')}
+            >
+              {combineSidebarHeader || sidebarHeaderActionContent != null ? (
+                <div className="flex items-center justify-between gap-1.5">
+                  {combineSidebarHeader ? sidebarSwitcher : sidebarHeaderContent}
+                  {sidebarHeaderActionContent != null && (
+                    <div className="ml-auto flex shrink-0 items-center gap-1">{sidebarHeaderActionContent}</div>
+                  )}
+                </div>
+              ) : sidebarHeaderContent}
+              {!combineSidebarHeader && sidebarSwitcher != null && (
+                <div className={sidebarHeaderContent != null || sidebarHeaderActionContent != null ? 'mt-2' : undefined}>
+                  {sidebarSwitcher}
+                </div>
+              )}
             </div>
           )}
           <div className="min-h-0 flex-1 overflow-y-auto px-3 py-2">
@@ -320,10 +342,17 @@ export function AppShell({
             if (link && !link.hasAttribute('target')) closeNavigation()
           }}>
             {appSwitcher?.apps.length ? (
-              <div className="mb-3"><AppSwitcher {...appSwitcher} onSelect={(app) => {
-                closeNavigation()
-                appSwitcher.onSelect?.(app)
-              }} /></div>
+              <div className="mb-3">
+                <AppSwitcher
+                  {...appSwitcher}
+                  variant={appSwitcher.variant ?? (sidebarHeader == null ? 'brand' : 'outline')}
+                  className={cn('w-full data-[variant=brand]:min-h-11', appSwitcher.className)}
+                  onSelect={(app) => {
+                    closeNavigation()
+                    appSwitcher.onSelect?.(app)
+                  }}
+                />
+              </div>
             ) : null}
             {resolveSidebarSlot(sidebar, mobileCtx)}
           </div>
