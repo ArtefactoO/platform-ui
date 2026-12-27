@@ -3,21 +3,21 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/ArtefactoO/platform-ui/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/ArtefactoO/platform-ui/ci.yml?branch=main&style=flat-square&label=CI" alt="CI status"></a>
-  <a href="https://www.npmjs.com/package/@sintezza/platform-ui-react"><img src="https://img.shields.io/npm/v/@sintezza/platform-ui-react?style=flat-square&label=npm" alt="npm version"></a>
-  <a href="https://artefactoo.github.io/platform-ui/"><img src="https://img.shields.io/badge/Storybook-live-7594d0?style=flat-square" alt="Storybook"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-72e0ba?style=flat-square" alt="MIT License"></a>
+  <a href="https://github.com/ArtefactoO/platform-ui/actions/workflows/ci.yml"><img src="https://github.com/ArtefactoO/platform-ui/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status"></a>
+  <a href="https://www.npmjs.com/package/@sintezza/platform-ui-react"><img src="./assets/readme/badge-npm.svg" alt="npm version v0.16.2"></a>
+  <a href="https://artefactoo.github.io/platform-ui/"><img src="./assets/readme/badge-storybook.svg" alt="Storybook live"></a>
+  <a href="LICENSE"><img src="./assets/readme/badge-license.svg" alt="MIT License"></a>
 </p>
 
 Дизайн-система и набор React-компонентов для плотных операторских интерфейсов: админок, консолей доступа, дашбордов доставки и мониторинга. Четыре встроенные палитры (`signal`, `cobalt`, `orange`, `emerald`), светлый и темный режимы, три уровня контраста (`soft`, `balanced`, `high`), локализация RU/EN и встроенные гарантии доступности.
 
-**Версия пакетов 0.16.1.** Журналы изменений [@sintezza/platform-ui-react](packages/ui/CHANGELOG.md#0161) и [@sintezza/platform-ui-core](packages/core/CHANGELOG.md#0161). Интерактивная витрина: [Storybook](https://artefactoo.github.io/platform-ui/).
+**Версия пакетов 0.16.2.** Журналы изменений [@sintezza/platform-ui-react](packages/ui/CHANGELOG.md#0162) и [@sintezza/platform-ui-core](packages/core/CHANGELOG.md#0162). Интерактивная витрина: [Storybook](https://artefactoo.github.io/platform-ui/).
 
 ## Что внутри
 
 - **Операторский слой из коробки:** `AppShell`, `SidebarNav`, `AppSwitcher`, `CommandPalette`, `AccountMenu`, `SaveBar`, `DataTable`, `FilterBar`, `ConfirmDialog`, `SecretRevealDialog`, `PersonalApiKeysDialog`, `OperationToast`, `StatTile` со `Sparkline`, `TimeRangePicker`.
 - **Темы без мигания:** синхронная инициализация до монтирования React, сохранение темы в `localStorage` и опционально в общей cookie (`cookieDomain`), редактор пользовательской палитры и адаптивный favicon.
-- **Безопасный UX:** инертные выходные анимации модалок и `Drawer` (защита от случайного срабатывания по `Enter`/`Space` во время закрытия), видимый `:focus-visible`, `prefers-reduced-motion`, 604 unit и a11y теста (`vitest-axe`).
+- **Безопасный UX:** инертные выходные анимации модалок и `Drawer` (защита от случайного срабатывания по `Enter`/`Space` во время закрытия), видимый `:focus-visible`, `prefers-reduced-motion`, 615 unit и a11y тестов (`vitest-axe`).
 - **Двойная совместимость:** React и React DOM 18.3 и 19, чистый ESM + TypeScript declarations, tree-shakeable subpath-импорты и шрифты IBM Plex (WOFF2) прямо в пакете.
 
 ## Быстрый старт
@@ -123,7 +123,7 @@ pnpm pack:check --out-dir .artifacts/npm
 pnpm storybook
 ```
 
-- **CI (`ci.yml`):** проверяет публичную гигиену, TypeScript, сборку пакетов, 604 теста на Node 22 и 24, контракт npm-архивов, сборку Storybook и `./scripts/repokit check`.
+- **CI (`ci.yml`):** проверяет публичную гигиену, TypeScript, сборку пакетов, 615 тестов на Node 22 и 24, контракт npm-архивов, сборку Storybook и `./scripts/repokit check`.
 - **Storybook (`storybook-pages.yml`):** push в `main` автоматически обновляет витрину на GitHub Pages.
 - **Релизы (`release.yml`):** изменения фиксируются через `pnpm changeset` и `pnpm version:packages` (fixed-версия для обоих пакетов). После слияния в `main` тег `vX.Y.Z` публикует проверенные `.tgz` на `npmjs.org` через OIDC Trusted Publishing с provenance и создает GitHub Release.
 - **Карта кода:** перед коммитом выполните `./scripts/repokit sync && ./scripts/repokit check`. Для merge-драйвера карты кода после клонирования запустите:
