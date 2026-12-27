@@ -3,9 +3,9 @@ import { useState, type ComponentProps, type FormEvent } from 'react'
 import {
   Button, Card, DataTable, Dialog, Drawer, Field, FileInput, FilterBar, Input,
   KeyValueGrid, SearchInput, Select, StatusBadge, Tabs, ThemeControls,
-} from '@artefactoo/platform-ui-react'
-import { Activity } from '@artefactoo/platform-ui-react/icons'
-import { createI18n } from '@artefactoo/platform-ui-react/i18n'
+} from '@sintezza/platform-ui-react'
+import { Activity } from '@sintezza/platform-ui-react/icons'
+import { createI18n } from '@sintezza/platform-ui-react/i18n'
 import './showcase.css'
 
 type Event = { id: string; title: string; source: string; state: 'Open' | 'Resolved'; details?: string }

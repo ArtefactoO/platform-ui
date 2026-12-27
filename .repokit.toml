@@ -12,7 +12,7 @@ strip_dead_doc_refs = true
 
 [codemap.module_notes]
 "packages/core/src" = "Общий пакет токенов, иконок, локализации и часовых поясов."
-"packages/ui/src" = "React-компоненты на токенах и контрактах @artefactoo/platform-ui-core."
+"packages/ui/src" = "React-компоненты на токенах и контрактах @sintezza/platform-ui-core."
 
 [[codemap.domain_docs]]
 path = "packages/core/AGENTS.md"
@@ -61,7 +61,7 @@ forbid_cycles = true
 name = "core-is-leaf"
 from = ["packages/core/src/**"]
 forbid_imports = [
-  "packages/ui", "packages/ui/**", "@artefactoo/platform-ui-react", "@artefactoo/platform-ui-react/**",
+  "packages/ui", "packages/ui/**", "@sintezza/platform-ui-react", "@sintezza/platform-ui-react/**",
 ]
 reason = "Core defines shared contracts independently of the React component package."
 

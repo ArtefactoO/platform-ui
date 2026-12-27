@@ -1,8 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { useState, type ComponentProps } from 'react'
-import { ActionList, AppShell, Card, DataTable, KeyValueGrid, SidebarNav, StatTile, StatusBadge } from '@artefactoo/platform-ui-react'
-import { Activity, Boxes, LayoutDashboard, Server, ShieldCheck, TriangleAlert } from '@artefactoo/platform-ui-react/icons'
-import { createI18n } from '@artefactoo/platform-ui-react/i18n'
+import { ActionList, AppShell, Card, DataTable, KeyValueGrid, SidebarNav, StatTile, StatusBadge } from '@sintezza/platform-ui-react'
+import { Activity, Boxes, LayoutDashboard, Server, ShieldCheck, TriangleAlert } from '@sintezza/platform-ui-react/icons'
+import { createI18n } from '@sintezza/platform-ui-react/i18n'
 import './showcase.css'
 
 const { Provider } = createI18n({}, { storageKey: 'dashboard-example-language', defaultLanguage: 'en' })

@@ -5,9 +5,9 @@ import {
   EmptyState, Input, Kbd, OperationProgressBanner, PageSurfaceHeader, ProgressBar, RadioOptionCard,
   MultiCombobox, SaveBar, SaveBarGroup, SegmentedMeter, Select, Skeleton, Sparkline, StatTile, StatusBadge, StatusStrip, ThemeControls,
   ToastProvider, useToast, type DiffLine,
-} from '@artefactoo/platform-ui-react'
-import { createI18n } from '@artefactoo/platform-ui-react/i18n'
-import { Activity, FileDiff, ListChecks, Server } from '@artefactoo/platform-ui-react/icons'
+} from '@sintezza/platform-ui-react'
+import { createI18n } from '@sintezza/platform-ui-react/i18n'
+import { Activity, FileDiff, ListChecks, Server } from '@sintezza/platform-ui-react/icons'
 import './showcase.css'
 
 const config = 'replicas: 3\nstrategy: rolling\nhealth:\n  path: "/ready"\n  timeout: 5 # seconds'

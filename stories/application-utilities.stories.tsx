@@ -3,9 +3,9 @@ import { useState } from 'react'
 import {
   AppShell, Button, CommandPalette, ErrorBoundary, Pagination, PersonalApiKeysDialog, SessionStatePage,
   type AppSwitcherItem, type PersonalApiKey, type PersonalApiKeysAdapter,
-} from '@artefactoo/platform-ui-react'
-import { Activity, Boxes, KeyRound, LayoutDashboard } from '@artefactoo/platform-ui-react/icons'
-import { createI18n } from '@artefactoo/platform-ui-react/i18n'
+} from '@sintezza/platform-ui-react'
+import { Activity, Boxes, KeyRound, LayoutDashboard } from '@sintezza/platform-ui-react/icons'
+import { createI18n } from '@sintezza/platform-ui-react/i18n'
 
 const { Provider } = createI18n({}, { storageKey: 'utilities-story-language', defaultLanguage: 'en' })
 

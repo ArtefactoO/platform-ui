@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
-import { useUIStrings } from '@artefactoo/platform-ui-core/i18n'
-import { formatSmartDateTime } from '@artefactoo/platform-ui-core/timezone'
+import { useUIStrings } from '@sintezza/platform-ui-core/i18n'
+import { formatSmartDateTime } from '@sintezza/platform-ui-core/timezone'
 import { Button } from './button'
 import { Dialog } from './dialog'
 import { SecretRevealDialog } from './secret-reveal-dialog'

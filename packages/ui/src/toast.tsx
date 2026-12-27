@@ -1,4 +1,4 @@
-import { useUIStrings } from '@artefactoo/platform-ui-core/i18n'
+import { useUIStrings } from '@sintezza/platform-ui-core/i18n'
 import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { animate, AnimatePresence, motion, useIsPresent, useMotionValue, useReducedMotion } from 'motion/react'

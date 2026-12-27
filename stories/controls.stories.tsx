@@ -4,9 +4,9 @@ import {
   Button, Checkbox, DataTable, Drawer, DropdownMenu, DropdownMenuItem, IconButton,
   Kbd, Popover, SegmentedControl, SplitButton, Switch, Tabs, ThemeControls, TimeRangePicker, Timeline, useHotkeys,
   type TimeRangeValue,
-} from '@artefactoo/platform-ui-react'
-import { ArrowDown, ArrowUp, Ellipsis } from '@artefactoo/platform-ui-react/icons'
-import { createI18n } from '@artefactoo/platform-ui-react/i18n'
+} from '@sintezza/platform-ui-react'
+import { ArrowDown, ArrowUp, Ellipsis } from '@sintezza/platform-ui-react/icons'
+import { createI18n } from '@sintezza/platform-ui-react/i18n'
 import './showcase.css'
 
 const { Provider } = createI18n({}, { storageKey: 'controls-demo-language', defaultLanguage: 'en' })

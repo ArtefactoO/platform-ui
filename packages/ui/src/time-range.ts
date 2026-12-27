@@ -1,6 +1,6 @@
 import { addDays, startOfDay } from './calendar-date'
 export { addDays, startOfDay, startOfMonth } from './calendar-date'
-import { dateFormatter, type Language } from '@artefactoo/platform-ui-core/messages'
+import { dateFormatter, type Language } from '@sintezza/platform-ui-core/messages'
 
 const MINUTE = 60_000
 export const DAY = 24 * 60 * MINUTE

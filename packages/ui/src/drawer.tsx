@@ -1,6 +1,6 @@
 // Боковой drawer использует тот же Radix Dialog foundation: portal, focus trap,
 // inert-фон, scroll lock, Escape и возврат фокуса работают единообразно.
-import { useUIStrings } from '@artefactoo/platform-ui-core/i18n'
+import { useUIStrings } from '@sintezza/platform-ui-core/i18n'
 import { createContext, useContext, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { cn } from './cn'

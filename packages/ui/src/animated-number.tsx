@@ -1,6 +1,6 @@
 import NumberFlow from '@number-flow/react'
-import { motionTokens } from '@artefactoo/platform-ui-core'
-import { useUIStrings } from '@artefactoo/platform-ui-core/i18n'
+import { motionTokens } from '@sintezza/platform-ui-core'
+import { useUIStrings } from '@sintezza/platform-ui-core/i18n'
 
 export interface AnimatedNumberProps {
   value: number

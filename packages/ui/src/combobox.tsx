@@ -1,6 +1,6 @@
 // Контролируемый searchable combobox для компактных селекторов control plane.
 // Popover отвечает за portal/focus restore, cmdk - за фильтрацию и клавиатуру.
-import { useUIStrings } from '@artefactoo/platform-ui-core/i18n'
+import { useUIStrings } from '@sintezza/platform-ui-core/i18n'
 import { useModalPopoverPortal } from './modal-popover-portal'
 import { useMemo, useState } from 'react'
 import type { ReactNode } from 'react'

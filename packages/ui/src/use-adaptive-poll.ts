@@ -1,4 +1,4 @@
-import { adaptivePollInterval, type AdaptivePollOptions } from '@artefactoo/platform-ui-core'
+import { adaptivePollInterval, type AdaptivePollOptions } from '@sintezza/platform-ui-core'
 import { useEffect, useRef } from 'react'
 
 export interface UseAdaptivePollOptions extends Partial<AdaptivePollOptions> {

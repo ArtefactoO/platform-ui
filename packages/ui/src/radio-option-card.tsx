@@ -1,7 +1,7 @@
 // Карточка-радиокнопка с подписью и подсказкой: выбранная подсвечена
 // медью. Единый вид выбора режима credential, вида субъекта политики и
 // типа принципала.
-import { useUIStrings } from '@artefactoo/platform-ui-core/i18n'
+import { useUIStrings } from '@sintezza/platform-ui-core/i18n'
 import { cn } from './cn'
 import { Check, Info } from './icons'
 import type { ReactNode } from 'react'

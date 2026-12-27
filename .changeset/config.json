@@ -3,8 +3,8 @@
   "commit": false,
   "fixed": [
     [
-      "@artefactoo/platform-ui-core",
-      "@artefactoo/platform-ui-react"
+      "@sintezza/platform-ui-core",
+      "@sintezza/platform-ui-react"
     ]
   ],
   "linked": [],

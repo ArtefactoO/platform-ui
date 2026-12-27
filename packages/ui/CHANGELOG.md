@@ -1,4 +1,4 @@
-# @artefactoo/platform-ui-react
+# @sintezza/platform-ui-react
 
 ## 0.16.1
 
@@ -58,7 +58,7 @@
 
 - Упрощает оформление `AccountMenu`: нейтральные сегменты, компактный ряд палитр и иконка «О системе» с подсказкой в шапке.
 - Updated dependencies
-  - @artefactoo/platform-ui-core@0.10.0
+  - @sintezza/platform-ui-core@0.10.0
 
 ## 0.9.0
 
@@ -69,7 +69,7 @@
 ### Patch Changes
 
 - Updated dependencies
-  - @artefactoo/platform-ui-core@0.9.0
+  - @sintezza/platform-ui-core@0.9.0
 
 ## 0.8.1
 
@@ -78,7 +78,7 @@
 - Исправляет обновление вкладки браузера в `syncThemedFavicon`: на время работы динамического фавикона статические `link[rel="icon"]` временно убираются из `head` и восстанавливаются при очистке, а узел динамического фавикона пересоздается с явным `sizes`.
 - Переносит внешнее свечение `ThemedBrandMark` в CSS `drop-shadow`, чтобы ореол не обрезался по квадратной границе `canvas`, и ограничивает радиус ореола на `canvas` для фавикона.
 - Updated dependencies
-  - @artefactoo/platform-ui-core@0.8.1
+  - @sintezza/platform-ui-core@0.8.1
 
 ## 0.8.0
 
@@ -89,7 +89,7 @@
 ### Patch Changes
 
 - Updated dependencies
-  - @artefactoo/platform-ui-core@0.8.0
+  - @sintezza/platform-ui-core@0.8.0
 
 ## 0.7.0
 
@@ -101,14 +101,14 @@
 ### Patch Changes
 
 - Updated dependencies
-  - @artefactoo/platform-ui-core@0.7.0
+  - @sintezza/platform-ui-core@0.7.0
 
 ## 0.6.1
 
 ### Patch Changes
 
 - У панели несохранённых изменений появился мягкий ореол в цвете активной палитры. В светлом режиме ореол менее интенсивен.
-  - @artefactoo/platform-ui-core@0.6.1
+  - @sintezza/platform-ui-core@0.6.1
 
 ## 0.6.0
 
@@ -119,7 +119,7 @@
 ### Patch Changes
 
 - Updated dependencies
-  - @artefactoo/platform-ui-core@0.6.0
+  - @sintezza/platform-ui-core@0.6.0
 
 ## 0.5.0
 
@@ -130,7 +130,7 @@
 ### Patch Changes
 
 - Updated dependencies
-  - @artefactoo/platform-ui-core@0.5.0
+  - @sintezza/platform-ui-core@0.5.0
 
 ## 0.4.0
 
@@ -141,7 +141,7 @@
 ### Patch Changes
 
 - Updated dependencies
-  - @artefactoo/platform-ui-core@0.4.0
+  - @sintezza/platform-ui-core@0.4.0
 
 ## 0.3.1
 
@@ -149,7 +149,7 @@
 
 - Уменьшает ступенчатый ореол вокруг всплывающих панелей в темной теме. Два слоя тени отделяют панель от фона и направляют размытие вниз. Для светлой темы задана меньшая непрозрачность.
 - Updated dependencies
-  - @artefactoo/platform-ui-core@0.3.1
+  - @sintezza/platform-ui-core@0.3.1
 
 ## 0.3.0
 
@@ -160,7 +160,7 @@
 ### Patch Changes
 
 - Updated dependencies [4ea5174]
-  - @artefactoo/platform-ui-core@0.3.0
+  - @sintezza/platform-ui-core@0.3.0
 
 ## 0.2.0
 
@@ -171,7 +171,7 @@
 ### Patch Changes
 
 - Updated dependencies [41bad58]
-  - @artefactoo/platform-ui-core@0.2.0
+  - @sintezza/platform-ui-core@0.2.0
 
 ## 0.1.0
 

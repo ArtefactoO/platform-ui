@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { useEffect, useState } from 'react'
-import { AppShell, Button, Card, Dialog, DiffBlock, Field, Input, SaveBar, SaveBarGroup, SidebarBrand, SidebarNav } from '@artefactoo/platform-ui-react'
-import type { DiffLine } from '@artefactoo/platform-ui-react'
+import { AppShell, Button, Card, Dialog, DiffBlock, Field, Input, SaveBar, SaveBarGroup, SidebarBrand, SidebarNav } from '@sintezza/platform-ui-react'
+import type { DiffLine } from '@sintezza/platform-ui-react'
 import './showcase.css'
 
 type ConfigField = { key: string; label: string; saved: string; draft?: string }

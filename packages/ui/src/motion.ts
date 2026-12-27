@@ -1,6 +1,6 @@
-import { MOTION_DURATION, MOTION_EASE } from '@artefactoo/platform-ui-core'
+import { MOTION_DURATION, MOTION_EASE } from '@sintezza/platform-ui-core'
 
-export { MOTION_DURATION, MOTION_EASE } from '@artefactoo/platform-ui-core'
+export { MOTION_DURATION, MOTION_EASE } from '@sintezza/platform-ui-core'
 export { AnimatePresence, MotionConfig } from 'motion/react'
 
 export const MOTION_TRANSITION = {

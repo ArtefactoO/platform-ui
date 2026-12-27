@@ -1,6 +1,6 @@
 // Поле поиска: иконка лупы слева, единая очистка справа. Все списки получают
 // одинаковую механику сброса без route-local кнопок.
-import { useUIStrings } from '@artefactoo/platform-ui-core/i18n'
+import { useUIStrings } from '@sintezza/platform-ui-core/i18n'
 import { useEffect, useRef, useState } from 'react'
 import { Search, X } from './icons'
 import { cn } from './cn'

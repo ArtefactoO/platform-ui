@@ -27,8 +27,8 @@ import {
   type ThemeContrast,
   type ThemePreference,
   type TimezonePreference,
-} from '@artefactoo/platform-ui-core'
-import { languages as defaultLanguages, useUILanguage, useUILanguageControl, useUIStrings } from '@artefactoo/platform-ui-core/i18n'
+} from '@sintezza/platform-ui-core'
+import { languages as defaultLanguages, useUILanguage, useUILanguageControl, useUIStrings } from '@sintezza/platform-ui-core/i18n'
 import { AboutDialog, type AboutDialogProps } from './about-dialog'
 import { Button } from './button'
 import { cn } from './cn'

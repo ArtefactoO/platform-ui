@@ -69,7 +69,7 @@ export * from './code-block'
 export {
   adaptivePollInterval, FAST_OPERATION_POLL, BULK_OPERATION_POLL, DEPLOYMENT_POLL,
   type AdaptivePollOptions, type AdaptivePollStage,
-} from '@artefactoo/platform-ui-core'
+} from '@sintezza/platform-ui-core'
 export { useToastTopOffset } from './use-toast-top-offset'
 export * from './app-switcher'
 export * from './session-state-page'

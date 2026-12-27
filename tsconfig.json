@@ -19,43 +19,43 @@
       "vite/client"
     ],
     "paths": {
-      "@artefactoo/platform-ui-core": [
+      "@sintezza/platform-ui-core": [
         "./packages/core/src/index.ts"
       ],
-      "@artefactoo/platform-ui-core/tokens": [
+      "@sintezza/platform-ui-core/tokens": [
         "./packages/core/src/tokens.ts"
       ],
-      "@artefactoo/platform-ui-core/messages": [
+      "@sintezza/platform-ui-core/messages": [
         "./packages/core/src/messages.ts"
       ],
-      "@artefactoo/platform-ui-core/i18n": [
+      "@sintezza/platform-ui-core/i18n": [
         "./packages/core/src/i18n.tsx"
       ],
-      "@artefactoo/platform-ui-core/icons": [
+      "@sintezza/platform-ui-core/icons": [
         "./packages/core/src/icons.ts"
       ],
-      "@artefactoo/platform-ui-core/timezone": [
+      "@sintezza/platform-ui-core/timezone": [
         "./packages/core/src/timezone.ts"
       ],
-      "@artefactoo/platform-ui-react": [
+      "@sintezza/platform-ui-react": [
         "./packages/ui/src/index.ts"
       ],
-      "@artefactoo/platform-ui-react/icons": [
+      "@sintezza/platform-ui-react/icons": [
         "./packages/ui/src/icons.ts"
       ],
-      "@artefactoo/platform-ui-react/motion": [
+      "@sintezza/platform-ui-react/motion": [
         "./packages/ui/src/motion.ts"
       ],
-      "@artefactoo/platform-ui-react/i18n": [
+      "@sintezza/platform-ui-react/i18n": [
         "./packages/ui/src/i18n.tsx"
       ],
-      "@artefactoo/platform-ui-react/theme": [
+      "@sintezza/platform-ui-react/theme": [
         "./packages/ui/src/theme.ts"
       ],
-      "@artefactoo/platform-ui-react/messages": [
+      "@sintezza/platform-ui-react/messages": [
         "./packages/ui/src/messages.ts"
       ],
-      "@artefactoo/platform-ui-react/timezone": [
+      "@sintezza/platform-ui-react/timezone": [
         "./packages/ui/src/timezone.ts"
       ]
     }

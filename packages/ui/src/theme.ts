@@ -2,10 +2,10 @@ import { flushSync } from 'react-dom'
 import {
   DEFAULT_CONTRAST, DEFAULT_PALETTE, generateTheme, palettes, parseTheme, serializeTheme, themeContrasts, themeTokens,
   type CustomTheme, type PaletteId, type ThemeContrast, type ThemeMode, type ThemePreference,
-} from '@artefactoo/platform-ui-core'
+} from '@sintezza/platform-ui-core'
 
-export { DEFAULT_CONTRAST, DEFAULT_PALETTE, themeContrasts } from '@artefactoo/platform-ui-core'
-export type { ThemeContrast, ThemeMode, ThemePreference } from '@artefactoo/platform-ui-core'
+export { DEFAULT_CONTRAST, DEFAULT_PALETTE, themeContrasts } from '@sintezza/platform-ui-core'
+export type { ThemeContrast, ThemeMode, ThemePreference } from '@sintezza/platform-ui-core'
 
 export interface Palette {
   id: PaletteId

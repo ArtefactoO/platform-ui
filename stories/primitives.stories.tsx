@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { Button, DataTable, StatusBadge } from '@artefactoo/platform-ui-react'
+import { Button, DataTable, StatusBadge } from '@sintezza/platform-ui-react'
 
 function TableStates() {
   return (

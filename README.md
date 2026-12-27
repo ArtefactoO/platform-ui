@@ -4,14 +4,14 @@
 
 <p align="center">
   <a href="https://github.com/ArtefactoO/platform-ui/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/ArtefactoO/platform-ui/ci.yml?branch=main&style=flat-square&label=CI" alt="CI status"></a>
-  <a href="https://www.npmjs.com/package/@artefactoo/platform-ui-react"><img src="https://img.shields.io/npm/v/@artefactoo/platform-ui-react?style=flat-square&label=npm" alt="npm version"></a>
+  <a href="https://www.npmjs.com/package/@sintezza/platform-ui-react"><img src="https://img.shields.io/npm/v/@sintezza/platform-ui-react?style=flat-square&label=npm" alt="npm version"></a>
   <a href="https://artefactoo.github.io/platform-ui/"><img src="https://img.shields.io/badge/Storybook-live-7594d0?style=flat-square" alt="Storybook"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-72e0ba?style=flat-square" alt="MIT License"></a>
 </p>
 
 Дизайн-система и набор React-компонентов для плотных операторских интерфейсов: админок, консолей доступа, дашбордов доставки и мониторинга. Четыре встроенные палитры (`signal`, `cobalt`, `orange`, `emerald`), светлый и темный режимы, три уровня контраста (`soft`, `balanced`, `high`), локализация RU/EN и встроенные гарантии доступности.
 
-**Версия пакетов 0.16.1.** Журналы изменений [@artefactoo/platform-ui-react](packages/ui/CHANGELOG.md#0161) и [@artefactoo/platform-ui-core](packages/core/CHANGELOG.md#0161). Интерактивная витрина: [Storybook](https://artefactoo.github.io/platform-ui/).
+**Версия пакетов 0.16.1.** Журналы изменений [@sintezza/platform-ui-react](packages/ui/CHANGELOG.md#0161) и [@sintezza/platform-ui-core](packages/core/CHANGELOG.md#0161). Интерактивная витрина: [Storybook](https://artefactoo.github.io/platform-ui/).
 
 ## Что внутри
 
@@ -25,18 +25,18 @@
 Установите оба пакета из публичного реестра `npmjs.org`:
 
 ```sh
-npm install @artefactoo/platform-ui-core @artefactoo/platform-ui-react
+npm install @sintezza/platform-ui-core @sintezza/platform-ui-react
 ```
 
-Подключите стили один раз в точке входа (`@artefactoo/platform-ui-react/styles.css` уже включает токены, шрифты и стили компонентов). Если приложение компилирует собственные утилиты Tailwind CSS v4 на общих токенах, добавьте `@artefactoo/platform-ui-react/tailwind-theme.css`.
+Подключите стили один раз в точке входа (`@sintezza/platform-ui-react/styles.css` уже включает токены, шрифты и стили компонентов). Если приложение компилирует собственные утилиты Tailwind CSS v4 на общих токенах, добавьте `@sintezza/platform-ui-react/tailwind-theme.css`.
 
 ```tsx
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import '@artefactoo/platform-ui-react/styles.css'
-import { TimezoneProvider, ToastProvider } from '@artefactoo/platform-ui-react'
-import { MotionConfig } from '@artefactoo/platform-ui-react/motion'
-import { initTheme, syncThemedFavicon } from '@artefactoo/platform-ui-react/theme'
+import '@sintezza/platform-ui-react/styles.css'
+import { TimezoneProvider, ToastProvider } from '@sintezza/platform-ui-react'
+import { MotionConfig } from '@sintezza/platform-ui-react/motion'
+import { initTheme, syncThemedFavicon } from '@sintezza/platform-ui-react/theme'
 
 const themeKeys = {
   paletteStorageKey: 'app-palette',
@@ -92,21 +92,21 @@ createRoot(document.getElementById('root')!).render(
 
 | Импорт | Содержимое |
 | --- | --- |
-| `@artefactoo/platform-ui-react` | Все React-компоненты, хуки и утилиты (каталог в [React UI](packages/ui/README.md)) |
-| `@artefactoo/platform-ui-react/styles.css` | Готовые стили компонентов, токены и шрифты |
-| `@artefactoo/platform-ui-react/tailwind-theme.css` | Маппинг общих токенов в Tailwind v4 `@theme` |
-| `@artefactoo/platform-ui-react/tokens.css` | Только CSS-переменные тем и контраста |
-| `@artefactoo/platform-ui-react/theme` | `initTheme`, `createThemeController`, `PALETTES`, `syncThemedFavicon` |
-| `@artefactoo/platform-ui-react/motion` | `MotionConfig`, `motionTransition`, `MOTION_TRANSITION`, `MOTION_VARIANTS` |
-| `@artefactoo/platform-ui-react/i18n` | `createI18n`, `useUILanguage`, `useUILanguageControl` |
-| `@artefactoo/platform-ui-react/timezone` | `TimezoneProvider`, `useTimezone`, форматирование дат |
-| `@artefactoo/platform-ui-react/data-table` | Изолированный subpath для `DataTable` |
-| `@artefactoo/platform-ui-react/command-palette` | Изолированный subpath для `CommandPalette` |
-| `@artefactoo/platform-ui-react/personal-api-keys` | Изолированный subpath для `PersonalApiKeysDialog` |
-| `@artefactoo/platform-ui-react/icons` | Реэкспорт `lucide-react` |
-| `@artefactoo/platform-ui-react/messages` | Встроенные русские и английские строки |
-| `@artefactoo/platform-ui-core` | Палитры, `themeTokens`, генерация и сериализация тем, поллинг, типы |
-| `@artefactoo/platform-ui-core/tokens.css`, `/fonts.css` | Токены и шрифты IBM Plex Sans / Mono отдельно от React |
+| `@sintezza/platform-ui-react` | Все React-компоненты, хуки и утилиты (каталог в [React UI](packages/ui/README.md)) |
+| `@sintezza/platform-ui-react/styles.css` | Готовые стили компонентов, токены и шрифты |
+| `@sintezza/platform-ui-react/tailwind-theme.css` | Маппинг общих токенов в Tailwind v4 `@theme` |
+| `@sintezza/platform-ui-react/tokens.css` | Только CSS-переменные тем и контраста |
+| `@sintezza/platform-ui-react/theme` | `initTheme`, `createThemeController`, `PALETTES`, `syncThemedFavicon` |
+| `@sintezza/platform-ui-react/motion` | `MotionConfig`, `motionTransition`, `MOTION_TRANSITION`, `MOTION_VARIANTS` |
+| `@sintezza/platform-ui-react/i18n` | `createI18n`, `useUILanguage`, `useUILanguageControl` |
+| `@sintezza/platform-ui-react/timezone` | `TimezoneProvider`, `useTimezone`, форматирование дат |
+| `@sintezza/platform-ui-react/data-table` | Изолированный subpath для `DataTable` |
+| `@sintezza/platform-ui-react/command-palette` | Изолированный subpath для `CommandPalette` |
+| `@sintezza/platform-ui-react/personal-api-keys` | Изолированный subpath для `PersonalApiKeysDialog` |
+| `@sintezza/platform-ui-react/icons` | Реэкспорт `lucide-react` |
+| `@sintezza/platform-ui-react/messages` | Встроенные русские и английские строки |
+| `@sintezza/platform-ui-core` | Палитры, `themeTokens`, генерация и сериализация тем, поллинг, типы |
+| `@sintezza/platform-ui-core/tokens.css`, `/fonts.css` | Токены и шрифты IBM Plex Sans / Mono отдельно от React |
 
 ## Разработка и релизы
 

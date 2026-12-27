@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import type { ComponentProps } from 'react'
-import { Card, DataTable, StatTile, StatusBadge } from '@artefactoo/platform-ui-react'
-import { Server, ShieldCheck, TriangleAlert } from '@artefactoo/platform-ui-react/icons'
+import { Card, DataTable, StatTile, StatusBadge } from '@sintezza/platform-ui-react'
+import { Server, ShieldCheck, TriangleAlert } from '@sintezza/platform-ui-react/icons'
 import './showcase.css'
 
 const inventory = [

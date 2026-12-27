@@ -1,10 +1,10 @@
-# @artefactoo/platform-ui-react
+# @sintezza/platform-ui-react
 
-React-компоненты на Radix, общих токенах и Tailwind CSS. Импортируйте `@artefactoo/platform-ui-react/styles.css` один раз в точке входа приложения. Tailwind не требуется для использования собранных компонентов. Подписи компонентов берутся из `createI18n` в `@artefactoo/platform-ui-react/i18n`. Провайдер приложения принимает собственный ключ хранения языка.
+React-компоненты на Radix, общих токенах и Tailwind CSS. Импортируйте `@sintezza/platform-ui-react/styles.css` один раз в точке входа приложения. Tailwind не требуется для использования собранных компонентов. Подписи компонентов берутся из `createI18n` в `@sintezza/platform-ui-react/i18n`. Провайдер приложения принимает собственный ключ хранения языка.
 
 ## Каталог экспортов
 
-Все перечисленные ниже компоненты и утилиты экспортируются из корня `@artefactoo/platform-ui-react`. Перед созданием локального примитива в приложении проверьте этот список и типы `dist/index.d.ts`.
+Все перечисленные ниже компоненты и утилиты экспортируются из корня `@sintezza/platform-ui-react`. Перед созданием локального примитива в приложении проверьте этот список и типы `dist/index.d.ts`.
 
 | Группа | Экспорты |
 | --- | --- |
@@ -41,7 +41,7 @@ React-компоненты на Radix, общих токенах и Tailwind CSS
 
 ```tsx
 import { useState } from 'react'
-import { TimeRangePicker, resolveTimeRange, type TimeRangeValue } from '@artefactoo/platform-ui-react'
+import { TimeRangePicker, resolveTimeRange, type TimeRangeValue } from '@sintezza/platform-ui-react'
 
 export function PeriodFilter({ onRangeChange }: {
   onRangeChange: (range: { from: Date; to: Date }) => void
@@ -97,7 +97,7 @@ toast.show({ id, title: 'Экспорт данных', loading: true, startedAt,
 toast.show({ id, title: 'Экспорт завершен', tone: 'success' })
 ```
 
-Для вычисления следующей задержки используйте `adaptivePollInterval(startedAt, options)` из `@artefactoo/platform-ui-core` или `@artefactoo/platform-ui-react`. Передайте `FAST_OPERATION_POLL` (по умолчанию), `BULK_OPERATION_POLL`, `DEPLOYMENT_POLL` или свои этапы в `options.stages`. Граница `untilMs` включается в этап, этап без нее действует на оставшееся время. Запросы, остановку поллинга и обновления уведомления выполняет приложение.
+Для вычисления следующей задержки используйте `adaptivePollInterval(startedAt, options)` из `@sintezza/platform-ui-core` или `@sintezza/platform-ui-react`. Передайте `FAST_OPERATION_POLL` (по умолчанию), `BULK_OPERATION_POLL`, `DEPLOYMENT_POLL` или свои этапы в `options.stages`. Граница `untilMs` включается в этап, этап без нее действует на оставшееся время. Запросы, остановку поллинга и обновления уведомления выполняет приложение.
 
 `SaveBar` показывает несохраненные изменения при `open={true}`. Передайте `onSave` и, если нужен сброс, `onDiscard`. `saving` показывает прогресс и блокирует действия. `disabled` блокирует сохранение и сброс, а `discardDisabled` блокирует только сброс. Подписи по умолчанию берутся из текущего языка интерфейса.
 
@@ -124,24 +124,24 @@ toast.show({ id, title: 'Экспорт завершен', tone: 'success' })
   - **Horizontal Topbar Shell** (`topbar` без `sidebar`): единый `<header data-slot="app-shell-header">` (`min-h-14`, `56px`) с автоматическим `ResizeObserver`, который обновляет `--ui-toast-top` (`max(1rem, bottom + 8px)`, с очисткой при размонтировании), чтобы уведомления не перекрывали шапку на узких экранах.
   - Передача `sidebar` и `topbar` одновременно продолжает работать для обратной совместимости.
 - `AccountMenu` и `AccountTrigger` объединяют профиль пользователя, настройки оформления, язык, часовой пояс и действия приложения в одном поповере `312px` (Radix Popover с порталом и возвратом фокуса по `Escape`). Поддерживает два размещения: `placement="sidebar"` (кнопка на всю ширину подвала сайдбара с `ChevronsUpDown`, поповер открывается вверх) и `placement="topbar"` (компактная outline-кнопка с `ChevronDown`, поповер открывается вниз). Доступное имя триггера сохраняет имя пользователя, роль в сайдбаре и активный бейдж часового пояса. Внутри поповера доступны режим темы (`Авто` / `Светлая` / `Темная`), четыре палитры и диалог «Своя тема», три уровня контраста, выбор языка через `useUILanguageControl()`, строка времени с живыми часами и списком поиска часовых поясов (с закрепленным пунктом «Локальное время», встроенной подписью зоны браузера и подсказкой), `preferencesSlot`, `actions`, иконка «О системе» в шапке (`about` принимает параметры `AboutDialog` или колбэк с отложенным запуском после закрытия поповера) и двухкликовый выход (`onLogout`, `onBeforeLogout`). `ThemeControls` и `LanguageSelect` сохранены для экранов входа.
-- Проп `AccountMenu.languages` задает доступные языки в порядке отображения. По умолчанию используется список `languages` из `@artefactoo/platform-ui-core/i18n`. До трех вариантов включительно показываются сегменты, от четырех используется `Select`.
-- `TimezoneProvider` и `useTimezone()` (также доступны из `@artefactoo/platform-ui-react/timezone`) управляют часовым поясом приложения с сохранением в `localStorage` и синхронизацией между вкладками. По умолчанию действует `BROWSER_TIMEZONE` (`'browser'`). При выборе явной зоны в `AccountTrigger` появляется компактный бейдж (`UTC`, `UTC+5` и т.п.).
+- Проп `AccountMenu.languages` задает доступные языки в порядке отображения. По умолчанию используется список `languages` из `@sintezza/platform-ui-core/i18n`. До трех вариантов включительно показываются сегменты, от четырех используется `Select`.
+- `TimezoneProvider` и `useTimezone()` (также доступны из `@sintezza/platform-ui-react/timezone`) управляют часовым поясом приложения с сохранением в `localStorage` и синхронизацией между вкладками. По умолчанию действует `BROWSER_TIMEZONE` (`'browser'`). При выборе явной зоны в `AccountTrigger` появляется компактный бейдж (`UTC`, `UTC+5` и т.п.).
 - `Field` связывает метку, подсказку и ошибку с одним контролом. `Select` использует Radix и принимает список вариантов. `FileInput` сохраняет нативный файловый контрол и имя поля формы.
 
 ## Тема и движение
 
-Вызовите `initTheme(options)` из `@artefactoo/platform-ui-react/theme` до запуска React. Функция синхронно восстанавливает палитру, режим и контраст, а также возвращает функцию отписки от изменений системной темы. Передайте те же ключи хранения в `ThemeControls`.
+Вызовите `initTheme(options)` из `@sintezza/platform-ui-react/theme` до запуска React. Функция синхронно восстанавливает палитру, режим и контраст, а также возвращает функцию отписки от изменений системной темы. Передайте те же ключи хранения в `ThemeControls`.
 
-Контраст по умолчанию: `balanced`. Режим `soft` сохраняет цвета версии 0.4.0, `high` усиливает контраст текста. Выбор хранится под ключом `${themeStorageKey}-contrast`. Передайте `contrastStorageKey` в оба вызова, чтобы использовать свой ключ. Уровень применяется через `data-contrast` на `html`. Тип `ThemeContrast`, список `themeContrasts` и `DEFAULT_CONTRAST` доступны из `@artefactoo/platform-ui-react/theme`.
+Контраст по умолчанию: `balanced`. Режим `soft` сохраняет цвета версии 0.4.0, `high` усиливает контраст текста. Выбор хранится под ключом `${themeStorageKey}-contrast`. Передайте `contrastStorageKey` в оба вызова, чтобы использовать свой ключ. Уровень применяется через `data-contrast` на `html`. Тип `ThemeContrast`, список `themeContrasts` и `DEFAULT_CONTRAST` доступны из `@sintezza/platform-ui-react/theme`.
 
-`motionTransition` и `MotionConfig reducedMotion="user"` доступны из `@artefactoo/platform-ui-react/motion`. Drawer смещается на 20 px, Dialog раскрывается от масштаба 0,985. При reduced motion сразу показывается финальный кадр.
+`motionTransition` и `MotionConfig reducedMotion="user"` доступны из `@sintezza/platform-ui-react/motion`. Drawer смещается на 20 px, Dialog раскрывается от масштаба 0,985. При reduced motion сразу показывается финальный кадр.
 
 ## Логотип и фавикон
 
 Передайте нейтральную основу и прозрачный акцентный слой в оттенках серого. Используйте слои одинаковых размеров с прозрачными полями для свечения. Цвет берется из вычисленного `--accent` на `html` и обновляется при переключении встроенных и пользовательских тем.
 
 ```tsx
-import { ThemedBrandMark, useThemedFavicon } from '@artefactoo/platform-ui-react'
+import { ThemedBrandMark, useThemedFavicon } from '@sintezza/platform-ui-react'
 
 const artwork = {
   baseSrc: '/brand/base.png',
@@ -157,12 +157,12 @@ export function HeaderBrand() {
 - `ThemedBrandMark` выводит обычный `img` размером 32 px по умолчанию и рисует внешнее свечение через CSS `drop-shadow`, чтобы ореол не обрезался по границе квадрата. До загрузки, при ошибке и без Canvas 2D используется `fallbackSrc ?? baseSrc`. Без `accentSrc` остаются нейтральная основа и свечение. Для декоративного логотипа оставьте пустой `alt`.
 - `accentToken` задает имя CSS-токена на `html`. `desaturate` приглушает цвет акцентного слоя от 0 до 1, по умолчанию 0.2.
 - `glow.intensity` принимает число от 0 до 1 или отдельные значения `dark` и `light`. По умолчанию используются 0.65 и 0.4 соответственно. `glow.radius` задает радиус в px при размере 32 px, по умолчанию 6. Свойства `--pui-brand-glow-opacity` и `--pui-brand-glow-radius` имеют приоритет над параметрами. Для логотипа их можно задать через `className`, для фавикона на `html`.
-- `useThemedFavicon` и `syncThemedFavicon` также доступны из `@artefactoo/platform-ui-react/theme`. По умолчанию они генерируют PNG 64 × 64 px, увеличивают его с обрезкой 5% с каждого края и ограничивают частоту обновлений интервалом 120 мс. На время работы динамического фавикона статические `link[rel="icon"]` временно убираются из `head` и восстанавливаются при отписке, а динамический узел пересоздается с явным `sizes`. Параметры `size`, `tightCrop` и `throttleMs` переопределяют эти значения. Вызовите хук один раз на уровне приложения. Вне React вызовите `syncThemedFavicon(options)` и используйте возвращенную функцию для отписки.
+- `useThemedFavicon` и `syncThemedFavicon` также доступны из `@sintezza/platform-ui-react/theme`. По умолчанию они генерируют PNG 64 × 64 px, увеличивают его с обрезкой 5% с каждого края и ограничивают частоту обновлений интервалом 120 мс. На время работы динамического фавикона статические `link[rel="icon"]` временно убираются из `head` и восстанавливаются при отписке, а динамический узел пересоздается с явным `sizes`. Параметры `size`, `tightCrop` и `throttleMs` переопределяют эти значения. Вызовите хук один раз на уровне приложения. Вне React вызовите `syncThemedFavicon(options)` и используйте возвращенную функцию для отписки.
 - Оставьте статический фавикон в HTML для первого показа. Для runtime-слоев достаточно размера 128 × 128 px. Используйте ассеты с того же origin или с разрешенным CORS. Если приложение задает CSP, разрешите `data:` в `img-src` для сгенерированных PNG.
 
 ## Микровизуализация
 
-Примитивы экспортируются из `@artefactoo/platform-ui-react` и используют токены активной темы.
+Примитивы экспортируются из `@sintezza/platform-ui-react` и используют токены активной темы.
 
 | Компонент | Параметры |
 | --- | --- |
@@ -181,7 +181,7 @@ export function HeaderBrand() {
 - `DataTable` с `virtual` фиксирует шапку. Для обычной таблицы передайте `sticky`, чтобы включить фиксированную шапку и ограничить высоту области прокрутки. Горизонтальные подсказки `TableContainer` и `DataTable` видны только со стороны скрытых столбцов.
 - `StatusBadge` с `pulse` подсвечивает точку для машинных состояний `live`, `firing` и `running`. Передавайте машинное значение через `status`, если подпись локализована. `OperationProgressBanner` показывает бегущую шкалу во время выполнения.
 - `CommandPalette` принимает `group`, `icon`, `description` и `shortcut` для отдельных команд. Поле `description` участвует в поиске, `shortcut` отображает подсказку. Регистрируйте дополнительные сочетания в приложении.
-- `runThemeTransition(apply, origin?)` доступен из `@artefactoo/platform-ui-react/theme` и основного пакета. Передайте координаты во viewport, `MouseEvent` или элемент управления. Анимация смены темы длится 650 мс. Без `View Transitions API` или при ограничении движения `apply` выполняется синхронно.
+- `runThemeTransition(apply, origin?)` доступен из `@sintezza/platform-ui-react/theme` и основного пакета. Передайте координаты во viewport, `MouseEvent` или элемент управления. Анимация смены темы длится 650 мс. Без `View Transitions API` или при ограничении движения `apply` выполняется синхронно.
 
 ## Состояния приложения и операции
 
@@ -196,4 +196,4 @@ export function HeaderBrand() {
 
 Для общей темы между поддоменами задайте одинаковые ключи хранения и `cookieDomain` в `initTheme`, `ThemeControls` или `AccountMenu.themeOptions`. Следующая загрузка приложения читает настройки из cookie, а при ее отсутствии или невалидном значении использует localStorage.
 
-Компоненты доступны через основной импорт. Для отдельных точек входа используйте `@artefactoo/platform-ui-react/data-table`, `@artefactoo/platform-ui-react/command-palette`, `@artefactoo/platform-ui-react/animated-number` и `@artefactoo/platform-ui-react/personal-api-keys`. `StatTile` загружает анимацию числа при включенном `animated`.
+Компоненты доступны через основной импорт. Для отдельных точек входа используйте `@sintezza/platform-ui-react/data-table`, `@sintezza/platform-ui-react/command-palette`, `@sintezza/platform-ui-react/animated-number` и `@sintezza/platform-ui-react/personal-api-keys`. `StatTile` загружает анимацию числа при включенном `animated`.

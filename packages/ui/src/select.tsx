@@ -1,6 +1,6 @@
 import type { AriaAttributes } from 'react'
 import { Select as Primitive } from 'radix-ui'
-import { useUIStrings } from '@artefactoo/platform-ui-core/i18n'
+import { useUIStrings } from '@sintezza/platform-ui-core/i18n'
 import { Check, ChevronDown, ChevronUp } from './icons'
 import { cn } from './cn'
 import { useModalPopoverPortal } from './modal-popover-portal'

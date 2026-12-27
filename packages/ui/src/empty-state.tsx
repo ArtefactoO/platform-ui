@@ -1,5 +1,5 @@
 // Пустые состояния и ошибки: иконка + текст + необязательное действие.
-import { useUIStrings } from '@artefactoo/platform-ui-core/i18n'
+import { useUIStrings } from '@sintezza/platform-ui-core/i18n'
 import type { ComponentType, ReactNode } from 'react'
 import { CircleAlert, Inbox } from './icons'
 import { Button } from './button'

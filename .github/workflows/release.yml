@@ -61,7 +61,7 @@ jobs:
         run: |
           VER="${TAG_VERSION#v}"
           for pkg in core react; do
-            npm publish ".artifacts/npm/artefactoo-platform-ui-${pkg}-${VER}.tgz" --provenance --access public
+            npm publish ".artifacts/npm/sintezza-platform-ui-${pkg}-${VER}.tgz" --provenance --access public
           done
 
       - name: Create GitHub Release

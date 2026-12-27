@@ -1,5 +1,5 @@
 // @vitest-environment-options {"url":"https://console.example.internal"}
-import { generateTheme } from '@artefactoo/platform-ui-core'
+import { generateTheme } from '@sintezza/platform-ui-core'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createThemeController, currentPalette, initTheme } from './theme'
 

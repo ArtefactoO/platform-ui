@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { DEFAULT_CONTRAST, DEFAULT_PALETTE, generateTheme, palettes, parseTheme, serializeTheme, themeContrasts, themeTokens, themeTokensByContrast } from '@artefactoo/platform-ui-core'
+import { DEFAULT_CONTRAST, DEFAULT_PALETTE, generateTheme, palettes, parseTheme, serializeTheme, themeContrasts, themeTokens, themeTokensByContrast } from '@sintezza/platform-ui-core'
 import { describe, expect, it } from 'vitest'
 import { MOTION_DURATION } from './motion'
 

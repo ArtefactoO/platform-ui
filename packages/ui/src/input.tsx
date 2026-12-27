@@ -1,5 +1,5 @@
 // Поля форм: Input, Textarea и обертка Field (подпись + контрол + hint).
-import { useUIStrings } from '@artefactoo/platform-ui-core/i18n'
+import { useUIStrings } from '@sintezza/platform-ui-core/i18n'
 import { cloneElement, forwardRef, Fragment, isValidElement, useId, type AriaAttributes } from 'react'
 import type { InputHTMLAttributes, ReactNode, TextareaHTMLAttributes } from 'react'
 import { Info } from './icons'

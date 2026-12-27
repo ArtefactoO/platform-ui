@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { useEffect, useState, type CSSProperties } from 'react'
-import { AppShell, Button, SaveBar, ToastProvider, useToast } from '@artefactoo/platform-ui-react'
+import { AppShell, Button, SaveBar, ToastProvider, useToast } from '@sintezza/platform-ui-react'
 
 const meta = {
   title: 'Feedback/Toast',

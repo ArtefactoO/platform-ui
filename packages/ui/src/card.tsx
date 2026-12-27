@@ -1,5 +1,5 @@
 // Shared panels and stat tiles keep geometry stable while values update.
-import { useUIStrings } from '@artefactoo/platform-ui-core/i18n'
+import { useUIStrings } from '@sintezza/platform-ui-core/i18n'
 import { lazy, Suspense, type ReactNode } from 'react'
 import { ArrowDown, ArrowRight, ArrowUp, Minus } from './icons'
 import { moveSpotlight } from './spotlight'
