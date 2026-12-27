@@ -1,0 +1,418 @@
+@import 'tailwindcss' source(none);
+@import '../../core/dist/tokens.css';
+@import '../../core/dist/fonts.css';
+@import './tailwind-theme.css';
+
+@source './**/*.{ts,tsx}';
+@source not './**/*.test.{ts,tsx}';
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--ui-font-sans);
+  font-size: 14px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--accent) 30%, transparent);
+}
+
+@layer base {
+  button:not(:disabled),
+  [role='button']:not([aria-disabled='true']),
+  a[href],
+  summary,
+  select:not(:disabled) {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  [aria-disabled='true'] {
+    cursor: not-allowed;
+  }
+}
+
+/* Action feedback has no delay and never moves the control or its label. */
+.ui-button,
+.ui-icon-button,
+.ui-selection-chip,
+.ui-metadata-chip,
+.ui-facet-select,
+.ui-control-feedback,
+.ui-selection-surface,
+.ui-table-row {
+  transition:
+    color var(--motion-state) var(--ease-feedback),
+    background-color var(--motion-state) var(--ease-feedback),
+    border-color var(--motion-state) var(--ease-feedback),
+    box-shadow var(--motion-state) var(--ease-feedback),
+    opacity var(--motion-fast) var(--ease-feedback);
+  transition-delay: 0ms;
+}
+
+.ui-control-feedback:not(:disabled):active {
+  opacity: 0.82;
+}
+
+/* Pressed filters keep readable text; the border supplies the feedback. */
+.ui-selection-chip.ui-control-feedback:not(:disabled):active {
+  opacity: 1;
+  border-color: var(--focus);
+}
+
+.ui-selection-chip:not(:disabled)[aria-checked='false']:hover,
+.ui-selection-chip:not(:disabled)[aria-pressed='false']:hover,
+label.ui-selection-chip:hover {
+  background: color-mix(in srgb, var(--hover) 72%, transparent);
+  border-color: color-mix(in srgb, var(--line-strong) 72%, transparent);
+}
+
+.ui-table-row:not(.ui-interactive-row):hover {
+  background-color: color-mix(in srgb, var(--hover) 38%, transparent);
+}
+
+.ui-interactive-row:not([aria-selected='true']):is(:hover, :focus-visible) {
+  color: var(--text);
+  background-color: color-mix(in srgb, var(--hover) 82%, var(--panel));
+}
+
+.ui-interactive-row[aria-selected='true']:hover {
+  background-color: color-mix(in srgb, var(--selected) 88%, var(--hover));
+}
+
+/* Give opened header menus priority over the notifications beneath them. */
+body:has([data-slot='app-shell-header'] [aria-haspopup]:not([aria-haspopup='false'])[aria-expanded='true'])
+  [data-slot='toast-viewport'][data-position='top-right'] {
+  z-index: 45;
+}
+
+/* Transitions can reverse mid-flight. The exit keyframe gives Radix an animationend. */
+.ui-popover-surface {
+  transform-origin: var(--radix-popover-content-transform-origin,
+    var(--radix-dropdown-menu-content-transform-origin,
+    var(--radix-select-content-transform-origin, center)));
+}
+
+.ui-popover-surface[data-state='open'] {
+  opacity: 1;
+  scale: 1;
+  transition: opacity var(--motion-popover) var(--ease-popover, var(--ease-feedback)),
+    scale var(--motion-popover) var(--ease-popover, var(--ease-feedback));
+}
+
+@starting-style {
+  .ui-popover-surface[data-state='open'] {
+    opacity: 0;
+    scale: 0.985;
+  }
+}
+
+[data-radix-popper-content-wrapper]:has(> .ui-popover-surface[data-state='closed']) {
+  pointer-events: none;
+}
+
+.ui-popover-surface[data-state='closed'] {
+  pointer-events: none !important;
+  opacity: 0;
+  scale: 0.985;
+  transition: opacity var(--motion-fast) var(--ease-feedback), scale var(--motion-fast) var(--ease-feedback);
+  animation: ui-surface-out var(--motion-fast) var(--ease-feedback) forwards;
+}
+
+.ui-tabs-content[data-state='active'] {
+  animation: ui-tabs-in 110ms var(--ease-feedback);
+}
+
+[data-ui-pointer-focus]:focus-visible,
+[data-ui-pointer-focus] .ui-pointer-focus-target:focus-visible {
+  outline: none;
+}
+
+.ui-tooltip {
+  animation: ui-tooltip-in var(--motion-fast) var(--ease-feedback);
+}
+
+/* The icon and success colour acknowledge copying without a travelling sweep. */
+.ui-copy-glyph {
+  display: grid;
+  place-items: center;
+}
+
+.ui-copy-glyph > svg {
+  grid-area: 1 / 1;
+  transition: opacity var(--motion-fast) var(--ease-feedback);
+}
+
+.ui-copy-success,
+.ui-copy-glyph[data-copied] .ui-copy-idle {
+  opacity: 0;
+}
+
+.ui-copy-glyph[data-copied] .ui-copy-success {
+  opacity: 1;
+}
+
+/* Repeating movement belongs only to an active sync operation. */
+.ui-sync-glyph {
+  animation: ui-sync-glyph 1050ms linear infinite;
+}
+
+.ui-sync-arc {
+  animation: ui-sync-arc 900ms linear infinite;
+}
+
+@keyframes ui-surface-out {
+  to { --ui-surface-exit: complete; }
+}
+
+@keyframes ui-tabs-in {
+  from { opacity: 0.92; }
+  to { opacity: 1; }
+}
+
+@keyframes ui-tooltip-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes ui-sync-glyph {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes ui-sync-arc {
+  to { transform: rotate(-360deg); }
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: var(--line);
+  border-radius: 4px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* Keep colour feedback; remove repeated motion and surface fades explicitly.
+   JS overlays use their own reduced-motion path, so centering stays intact. */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .ui-popover-surface[data-state],
+  .ui-tabs-content[data-state='active'],
+  .ui-tooltip,
+  .ui-sync-glyph,
+  .ui-sync-arc {
+    animation: none;
+  }
+
+  .ui-popover-surface[data-state] {
+    transition: none;
+  }
+
+  .ui-copy-glyph > svg {
+    transition: none;
+  }
+}
+
+/* Narrow layouts and touch input need full targets without enlarging desktop actions. */
+@media (width < 640px), (pointer: coarse) {
+  .ui-touch-target {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .ui-touch-notice {
+    min-height: 44px;
+  }
+}
+
+.ui-skeleton {
+  background-image: linear-gradient(100deg, transparent 30%, var(--hover) 50%, transparent 70%);
+  background-size: 250% 100%;
+  animation: ui-shimmer 2.4s ease-in-out infinite;
+}
+
+@keyframes ui-shimmer {
+  from { background-position: 100% 0; }
+  to { background-position: -65% 0; }
+}
+
+.ui-empty-ambient {
+  position: relative;
+  isolation: isolate;
+}
+
+.ui-empty-ambient::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(circle, var(--line-strong) 1px, transparent 1px) center / 12px 12px;
+  mask-image: radial-gradient(ellipse at 50% 30%, var(--text), transparent 68%);
+  opacity: 0.26;
+}
+
+.ui-empty-icon {
+  position: relative;
+}
+
+.ui-empty-icon::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -1.25rem;
+  pointer-events: none;
+  background: radial-gradient(circle, color-mix(in srgb, var(--accent) 6%, transparent), transparent 72%);
+}
+
+.ui-header-ambient {
+  background-image: radial-gradient(ellipse at 20% 0%, color-mix(in srgb, var(--accent) 5%, transparent), transparent 68%);
+}
+
+[data-theme='light'] .ui-header-ambient {
+  background-image: radial-gradient(ellipse at 20% 0%, color-mix(in srgb, var(--accent) 4%, transparent), transparent 68%);
+}
+
+/* Local covers travel with the content and hide each stationary shadow at its edge. */
+.ui-scroll-edges {
+  background-image:
+    linear-gradient(to right, var(--panel) 30%, transparent),
+    linear-gradient(to left, var(--panel) 30%, transparent),
+    radial-gradient(farthest-side at left center, color-mix(in srgb, var(--shadow-color) 45%, transparent), transparent),
+    radial-gradient(farthest-side at right center, color-mix(in srgb, var(--shadow-color) 45%, transparent), transparent);
+  background-position: left, right, left, right;
+  background-size: 24px 100%, 24px 100%, 9px 100%, 9px 100%;
+  background-repeat: no-repeat;
+  background-attachment: local, local, scroll, scroll;
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .ui-spotlight:hover {
+    background-image: radial-gradient(160px circle at var(--ui-spot-x, 50%) var(--ui-spot-y, 50%), color-mix(in srgb, var(--accent) 12%, transparent), transparent);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-skeleton {
+    animation: none;
+    background-image: none;
+  }
+}
+
+.ui-disclosure {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 180ms var(--ease-feedback);
+}
+
+.ui-disclosure[data-expanded='true'] {
+  grid-template-rows: 1fr;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-disclosure { transition: none; }
+}
+
+:root[data-ui-theme-transition]::view-transition-group(root),
+:root[data-ui-theme-transition]::view-transition-old(root),
+:root[data-ui-theme-transition]::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+:root[data-ui-theme-transition]::view-transition-new(root) {
+  z-index: 1;
+}
+
+.ui-progress-wave {
+  width: 40%;
+  animation: ui-progress-wave 1.65s var(--ease-feedback) infinite;
+}
+
+@keyframes ui-progress-wave {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(250%); }
+}
+
+.ui-status-pulse {
+  position: relative;
+}
+
+.ui-status-pulse::after {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  pointer-events: none;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  animation: ui-status-pulse 2.4s ease-out infinite;
+}
+
+@keyframes ui-status-pulse {
+  0% { opacity: 0.65; transform: scale(0.7); }
+  65%, 100% { opacity: 0; transform: scale(1.7); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-progress-wave { animation: none; margin-inline: auto; }
+  .ui-status-pulse::after { display: none; }
+}
+
+:root:has([data-slot='save-bar']) {
+  scroll-padding-bottom: max(6rem, calc(var(--ui-save-bar-height, 0px) + max(1rem, env(safe-area-inset-bottom)) + 0.5rem));
+}
+
+[data-slot='save-bar'][data-tone='danger'] {
+  background: var(--panel2);
+  border-color: var(--danger);
+  box-shadow:
+    inset 0 0 0 2px color-mix(in srgb, var(--danger) 32%, var(--line-strong)),
+    inset 0 0 8px color-mix(in srgb, var(--danger) 16%, transparent),
+    var(--elevation-4);
+}
+
+[data-slot='save-bar-meta'] {
+  contain: inline-size;
+}
+
+[data-slot='app-shell']:has([data-slot='save-bar']) [data-slot='app-shell-main'],
+:is([data-slot='dialog-body'], [data-slot='drawer-body']):has([data-slot='save-bar']),
+:is([data-slot='dialog-content'], [data-slot='drawer-content']):has(> [data-slot='modal-save-bar'] > [data-slot='save-bar'])
+  > :is([data-slot='dialog-panel'], [data-slot='drawer-panel'])
+  > :is([data-slot='dialog-body'], [data-slot='drawer-body']) {
+  padding-bottom: max(4.75rem, env(safe-area-inset-bottom), calc(var(--ui-save-bar-height, 0px) + max(1rem, env(safe-area-inset-bottom)) + 0.5rem));
+}
+
+:is([data-slot='dialog-body'], [data-slot='drawer-body']):has([data-slot='save-bar']),
+:is([data-slot='dialog-content'], [data-slot='drawer-content']):has(> [data-slot='modal-save-bar'] > [data-slot='save-bar'])
+  > :is([data-slot='dialog-panel'], [data-slot='drawer-panel'])
+  > :is([data-slot='dialog-body'], [data-slot='drawer-body']) {
+  scroll-padding-bottom: max(6rem, calc(var(--ui-save-bar-height, 0px) + max(1rem, env(safe-area-inset-bottom)) + 0.5rem));
+}
+
+@media (width >= 1024px) {
+  [data-slot='app-shell'][data-has-sidebar='true'] {
+    --ui-sidebar-width: 15rem;
+  }
+
+  [data-slot='app-shell'][data-has-sidebar='true'] [data-slot='save-bar']:not(:is([role='dialog'], dialog) *) {
+    left: calc(50% + var(--ui-sidebar-width, 0px) / 2);
+    max-width: calc(100% - var(--ui-sidebar-width, 0px) - 1.5rem);
+  }
+}

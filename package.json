@@ -1,0 +1,45 @@
+{
+  "name": "platform-ui-workspace",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.34.9",
+  "engines": {
+    "node": "^22.18.0 || ^24.11.0"
+  },
+  "scripts": {
+    "build": "pnpm -r run build",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "pack:check": "node scripts/check-pack.mjs",
+    "storybook": "storybook dev -p 6006",
+    "build:storybook": "storybook build -o storybook-static",
+    "changeset": "changeset",
+    "version:packages": "changeset version && pnpm install --lockfile-only",
+    "hygiene:check": "node scripts/check-public-hygiene.mjs"
+  },
+  "devDependencies": {
+    "typescript": "~5.9.3",
+    "vite": "^7.3.0",
+    "@tailwindcss/vite": "^4.3.0",
+    "tailwindcss": "^4.3.0",
+    "tsdown": "0.23.9",
+    "vitest": "^4.1.10",
+    "vitest-axe": "0.1.0",
+    "jsdom": "^29.1.1",
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "@testing-library/dom": "^10.4.0",
+    "@testing-library/react": "^16.3.2",
+    "@testing-library/jest-dom": "6.9.1",
+    "@testing-library/user-event": "^14.6.1",
+    "@changesets/cli": "^2.30.0",
+    "storybook": "~10.6.10",
+    "@storybook/react-vite": "~10.6.10",
+    "@playwright/test": "^1.58.0",
+    "@artefactoo/platform-ui-react": "workspace:*",
+    "@artefactoo/platform-ui-core": "workspace:*"
+  }
+}

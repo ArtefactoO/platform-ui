@@ -1,0 +1,109 @@
+[project]
+name = "Platform UI"
+summary = "Токены, локализация, иконки и React-компоненты для операторских интерфейсов."
+
+[codemap]
+output = "docs/CODEMAP.md"
+include_dirs = ["packages/core/src", "packages/ui/src"]
+exclude_patterns = [".test.", "dist/", "node_modules/"]
+package_json = "package.json"
+show_module_deps = true
+strip_dead_doc_refs = true
+
+[codemap.module_notes]
+"packages/core/src" = "Общий пакет токенов, иконок, локализации и часовых поясов."
+"packages/ui/src" = "React-компоненты на токенах и контрактах @artefactoo/platform-ui-core."
+
+[[codemap.domain_docs]]
+path = "packages/core/AGENTS.md"
+role = "Токены, локализация и часовые пояса"
+
+[[codemap.domain_docs]]
+path = "packages/ui/AGENTS.md"
+role = "React-компоненты, тема и поведение интерфейса"
+
+[[codemap.domain_docs]]
+path = "stories/AGENTS.md"
+role = "Примеры использования собранных пакетов"
+
+[frontend]
+token_files = ["packages/core/scripts/build-tokens.mjs", "packages/ui/src/tailwind-theme.css"]
+primitives_files = [
+  "packages/ui/src/button.tsx",
+  "packages/ui/src/card.tsx",
+  "packages/ui/src/dialog.tsx",
+  "packages/ui/src/tooltip.tsx",
+  "packages/ui/src/table.tsx",
+  "packages/ui/src/data-table.tsx",
+  "packages/ui/src/save-bar.tsx",
+  "packages/ui/src/empty-state.tsx",
+  "packages/ui/src/status-badge.tsx",
+  "packages/ui/src/status-strip.tsx",
+  "packages/ui/src/progress.tsx",
+  "packages/ui/src/sparkline.tsx",
+  "packages/ui/src/code-block.tsx",
+]
+
+[doc_lint]
+include = ["AGENTS.md", "README.md", "packages/*/AGENTS.md", "packages/*/README.md", "stories/AGENTS.md"]
+max_agents_lines = 80
+max_domain_agents_lines = 45
+check_relative_links = true
+check_anchors = true
+check_backtick_paths = true
+forbid_line_refs = true
+
+[arch_lint]
+forbid_cycles = true
+
+# v0.5.4 matches resolved internal modules, normalized relative paths, and raw specifiers.
+[[arch_lint.rules]]
+name = "core-is-leaf"
+from = ["packages/core/src/**"]
+forbid_imports = [
+  "packages/ui", "packages/ui/**", "@artefactoo/platform-ui-react", "@artefactoo/platform-ui-react/**",
+]
+reason = "Core defines shared contracts independently of the React component package."
+
+[[arch_lint.rules]]
+name = "no-dist-imports"
+from = ["packages/*/src/**"]
+forbid_imports = ["**/dist/**"]
+reason = "Import workspace packages through source or package entrypoints, never built dist artifacts."
+
+[[arch_lint.rules]]
+name = "ui-semantic-colors"
+from = ["packages/ui/src/**"]
+forbid_pattern = '''#[0-9a-fA-F]{3,8}\b'''
+reason = "Use semantic colors from the active theme."
+
+[arch_lint.file_size]
+max_lines = 600
+strict_ratchet = true
+
+[arch_lint.file_size.allow_max]
+"packages/ui/src/account-menu.tsx" = 1113
+
+[arch_lint.duplicates]
+min_lines = 18
+
+[arch_lint.comments]
+max_block_lines = 10
+forbid_banners = true
+check_doc_refs = true
+forbid_commented_code = true
+
+[arch_lint.test_hygiene]
+forbid_fixed_sleep = true
+
+[arch_lint.security]
+forbid_secrets = true
+forbid_insecure_tls = true
+
+[[impact.doc_owners]]
+paths = ["packages/core/**"]
+docs = ["packages/core/AGENTS.md"]
+
+[[impact.doc_owners]]
+paths = ["packages/ui/**"]
+docs = ["packages/ui/AGENTS.md"]

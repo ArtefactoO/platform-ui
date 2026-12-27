@@ -1,0 +1,67 @@
+{
+  "name": "@artefactoo/platform-ui-core",
+  "version": "0.16.1",
+  "type": "module",
+  "files": [
+    "dist"
+  ],
+  "sideEffects": [
+    "**/*.css"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./tokens": {
+      "types": "./dist/tokens.d.ts",
+      "import": "./dist/tokens.js"
+    },
+    "./messages": {
+      "types": "./dist/messages.d.ts",
+      "import": "./dist/messages.js"
+    },
+    "./i18n": {
+      "types": "./dist/i18n.d.ts",
+      "import": "./dist/i18n.js"
+    },
+    "./icons": {
+      "types": "./dist/icons.d.ts",
+      "import": "./dist/icons.js"
+    },
+    "./timezone": {
+      "types": "./dist/timezone.d.ts",
+      "import": "./dist/timezone.js"
+    },
+    "./tokens.css": "./dist/tokens.css",
+    "./fonts.css": "./dist/fonts.css"
+  },
+  "peerDependencies": {
+    "react": ">=18.3 <20",
+    "react-dom": ">=18.3 <20"
+  },
+  "dependencies": {
+    "lucide-react": "^0.561.0"
+  },
+  "devDependencies": {
+    "@fontsource/ibm-plex-mono": "5.2.7",
+    "@fontsource/ibm-plex-sans": "5.2.7"
+  },
+  "scripts": {
+    "build": "tsdown && node --experimental-strip-types scripts/build-tokens.mjs && vite build --config ../../vite.css.config.ts"
+  },
+  "description": "Design tokens, semantic palettes, icons, i18n and timezone contracts for Platform UI.",
+  "license": "MIT",
+  "homepage": "https://artefactoo.github.io/platform-ui/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ArtefactoO/platform-ui.git",
+    "directory": "packages/core"
+  },
+  "bugs": {
+    "url": "https://github.com/ArtefactoO/platform-ui/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

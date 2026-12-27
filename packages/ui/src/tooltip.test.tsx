@@ -1,0 +1,190 @@
+import { act, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { Tooltip } from './tooltip'
+import type { TooltipSide } from './tooltip'
+
+describe('Tooltip', () => {
+  let anchor: DOMRect
+  let tooltip: DOMRect
+  let measuredWhileHidden: boolean
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+    vi.stubGlobal('innerWidth', 600)
+    vi.stubGlobal('innerHeight', 300)
+    anchor = new DOMRect(284, 134, 32, 32)
+    tooltip = new DOMRect(0, 0, 120, 24)
+    measuredWhileHidden = false
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      if (this.getAttribute('role') === 'tooltip') {
+        measuredWhileHidden ||= this.style.visibility === 'hidden'
+        return tooltip
+      }
+      return anchor
+    })
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+  })
+
+  function focusHint(side: TooltipSide = 'top', content = 'Подсказка') {
+    render(<Tooltip content={content} side={side}><button type="button">Действие</button></Tooltip>)
+    fireEvent.focus(screen.getByRole('button', { name: 'Действие' }))
+    return screen.getByRole('tooltip')
+  }
+
+  function expectInsideViewport(hint: HTMLElement) {
+    const left = Number.parseFloat(hint.style.left)
+    const top = Number.parseFloat(hint.style.top)
+    expect(left).toBeGreaterThanOrEqual(8)
+    expect(top).toBeGreaterThanOrEqual(8)
+    expect(left + tooltip.width).toBeLessThanOrEqual(window.innerWidth - 8)
+    expect(top + tooltip.height).toBeLessThanOrEqual(window.innerHeight - 8)
+  }
+
+  it('opens after the pointer delay and closes on Escape', () => {
+    render(
+      <Tooltip content="Синхронизировать">
+        <button type="button">Действие</button>
+      </Tooltip>,
+    )
+    const button = screen.getByRole('button', { name: 'Действие' })
+    fireEvent.pointerEnter(button)
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+
+    act(() => vi.advanceTimersByTime(350))
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Синхронизировать')
+
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+  })
+
+  it('opens immediately for keyboard focus', () => {
+    render(
+      <Tooltip content="Копировать">
+        <button type="button">Copy</button>
+      </Tooltip>,
+    )
+    fireEvent.focus(screen.getByRole('button', { name: 'Copy' }))
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Копировать')
+  })
+
+  it.each([
+    ['top', 240, 102],
+    ['bottom', 240, 174],
+    ['left', 156, 138],
+    ['right', 324, 138],
+  ] as const)('keeps the preferred %s side when it fits', (side, left, top) => {
+    const hint = focusHint(side)
+    expect(hint).toHaveAttribute('data-side', side)
+    expect(hint).toHaveStyle({ left: `${left}px`, top: `${top}px`, visibility: 'visible' })
+    expectInsideViewport(hint)
+  })
+
+  it.each([
+    ['top', 'bottom', 100, 2],
+    ['bottom', 'top', 100, 266],
+    ['left', 'right', 2, 100],
+    ['right', 'left', 566, 100],
+  ] as const)('flips %s to %s at the viewport boundary', (preferred, actual, left, top) => {
+    anchor = new DOMRect(left, top, 32, 32)
+    const hint = focusHint(preferred)
+    expect(hint).toHaveAttribute('data-side', actual)
+    expectInsideViewport(hint)
+  })
+
+  it.each([[0, 0], [568, 0], [0, 268], [568, 268]] as const)('clamps a corner hint at %s,%s', (left, top) => {
+    anchor = new DOMRect(left, top, 32, 32)
+    expectInsideViewport(focusHint())
+  })
+
+  it('measures a hidden first frame before making a header hint visible below its target', () => {
+    anchor = new DOMRect(560, 12, 32, 32)
+    const hint = focusHint()
+    expect(measuredWhileHidden).toBe(true)
+    expect(hint).toHaveAttribute('data-side', 'bottom')
+    expect(Number.parseFloat(hint.style.top)).toBeGreaterThanOrEqual(anchor.bottom)
+    expectInsideViewport(hint)
+  })
+
+  it('constrains long unbroken hints and remeasures changed content', () => {
+    vi.stubGlobal('innerWidth', 240)
+    vi.stubGlobal('innerHeight', 180)
+    anchor = new DOMRect(205, 12, 32, 32)
+    tooltip = new DOMRect(0, 0, 224, 64)
+    const { rerender } = render(<Tooltip content={'ДлиннаяПодсказка'.repeat(20)}><button type="button">Действие</button></Tooltip>)
+    fireEvent.focus(screen.getByRole('button', { name: 'Действие' }))
+    const hint = screen.getByRole('tooltip')
+    expect(hint.style.maxWidth).toBe('min(16rem, 224px)')
+    expect(hint.style.overflowWrap).toBe('anywhere')
+    expect(hint.style.pointerEvents).toBe('none')
+    expectInsideViewport(hint)
+    tooltip = new DOMRect(0, 0, 80, 24)
+    rerender(<Tooltip content="Короткая"><button type="button">Действие</button></Tooltip>)
+    expect(hint).toHaveTextContent('Короткая')
+    expectInsideViewport(hint)
+  })
+
+  it('clamps to the viewport when neither vertical side has enough room', () => {
+    vi.stubGlobal('innerHeight', 100)
+    anchor = new DOMRect(280, 40, 32, 24)
+    tooltip = new DOMRect(0, 0, 120, 80)
+    expectInsideViewport(focusHint())
+  })
+
+  it('uses the visible client area instead of placing a wide hint under viewport scrollbars', () => {
+    vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(583)
+    vi.spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(283)
+    anchor = new DOMRect(550, 12, 32, 32)
+    tooltip = new DOMRect(0, 0, 256, 64)
+    const hint = focusHint('top', 'ДлиннаяНепрерывнаяПодсказка'.repeat(20))
+    expect(Number.parseFloat(hint.style.left) + tooltip.width).toBeLessThanOrEqual(583 - 8)
+    expect(Number.parseFloat(hint.style.top) + tooltip.height).toBeLessThanOrEqual(283 - 8)
+    expect(hint.style.maxWidth).toBe('min(16rem, 567px)')
+    expect(hint.style.maxHeight).toBe('267px')
+    expect(hint).toHaveAttribute('data-side', 'bottom')
+  })
+
+  it.each(['scroll', 'resize'])('closes on %s instead of leaving a stale position', event => {
+    focusHint()
+    fireEvent(window, new Event(event))
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+  })
+
+  it('cancels a delayed hint when the pointer leaves', () => {
+    render(<Tooltip content="Не показывать"><button type="button">Действие</button></Tooltip>)
+    const button = screen.getByRole('button', { name: 'Действие' })
+    fireEvent.pointerEnter(button)
+    fireEvent.pointerLeave(button)
+    act(() => vi.advanceTimersByTime(350))
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+  })
+
+  it('keeps disabled-target explanations keyboard reachable and dismissible', () => {
+    render(<Tooltip content="Нет доступа" disabledTarget targetLabel="Недоступное действие"><button type="button" disabled>Действие</button></Tooltip>)
+    const wrapper = screen.getByLabelText('Недоступное действие')
+    expect(wrapper).toHaveAttribute('tabindex', '0')
+    fireEvent.focus(wrapper)
+    const hint = screen.getByRole('tooltip')
+    expect(wrapper).toHaveAttribute('aria-describedby', hint.id)
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+    expect(wrapper).not.toHaveAttribute('aria-describedby')
+  })
+
+  it('does not open a disabled tooltip or retain its timer after unmount', () => {
+    const { rerender, unmount } = render(<Tooltip content="Отключено" disabled><button type="button">Действие</button></Tooltip>)
+    const button = screen.getByRole('button', { name: 'Действие' })
+    fireEvent.focus(button)
+    fireEvent.pointerEnter(button)
+    act(() => vi.advanceTimersByTime(350))
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+    rerender(<Tooltip content="Ожидание"><button type="button">Действие</button></Tooltip>)
+    fireEvent.pointerEnter(button)
+    unmount()
+    act(() => vi.advanceTimersByTime(350))
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+  })
+})

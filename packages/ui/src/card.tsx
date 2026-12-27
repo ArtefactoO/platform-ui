@@ -1,0 +1,220 @@
+// Shared panels and stat tiles keep geometry stable while values update.
+import { useUIStrings } from '@artefactoo/platform-ui-core/i18n'
+import { lazy, Suspense, type ReactNode } from 'react'
+import { ArrowDown, ArrowRight, ArrowUp, Minus } from './icons'
+import { moveSpotlight } from './spotlight'
+import { cn } from './cn'
+
+const AnimatedNumber = /* @__PURE__ */ lazy(() => import('./animated-number').then(({ AnimatedNumber }) => ({ default: AnimatedNumber })))
+
+export interface CardProps {
+  children: ReactNode
+  className?: string
+  title?: ReactNode
+  icon?: ReactNode
+  action?: ReactNode
+  spotlight?: boolean
+  padded?: boolean
+}
+
+export function Card({
+  children, className, title, icon, action, spotlight = false,
+  padded = title != null || icon != null || action != null,
+}: CardProps) {
+  const hasHeader = title != null || icon != null || action != null
+  return (
+    <div
+      className={cn('min-w-0 rounded-[14px] border border-line bg-panel shadow-[var(--highlight-inset)]', spotlight && 'ui-spotlight', className)}
+      onPointerMove={spotlight ? moveSpotlight : undefined}
+    >
+      {hasHeader && (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3">
+          <div className="flex min-w-0 items-center gap-2">
+            {icon != null && (
+              <span aria-hidden="true" className="grid size-7 shrink-0 place-items-center rounded bg-accent-soft text-accent-text [&>svg]:size-4">
+                {icon}
+              </span>
+            )}
+            {title != null && <h2 className="min-w-0 text-sm font-semibold text-text [overflow-wrap:anywhere]">{title}</h2>}
+          </div>
+          {action}
+        </div>
+      )}
+      {padded ? <div className="min-w-0 p-4">{children}</div> : children}
+    </div>
+  )
+}
+
+export interface PageSurfaceHeaderProps {
+  title: ReactNode
+  icon: ReactNode
+  description?: ReactNode
+  actions?: ReactNode
+  ambient?: boolean
+  className?: string
+}
+
+/**
+ * Shared header for full-page product surfaces. The larger shell owns the
+ * 14px radius; controls and marks keep the compact 8px interaction radius.
+ */
+export function PageSurfaceHeader({
+  title,
+  icon,
+  description,
+  actions,
+  ambient = true,
+  className,
+}: PageSurfaceHeaderProps) {
+  return (
+    <header
+      className={cn(
+        'flex min-h-14 flex-wrap items-center justify-between gap-3 border-b border-line bg-panel2/45 px-4 py-3',
+        ambient && 'ui-header-ambient',
+        className,
+      )}
+    >
+      <div className="flex min-w-0 items-center gap-2.5">
+        <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-accent text-accent-ink shadow-[var(--highlight-inset)]">
+          {icon}
+        </span>
+        <span className="min-w-0">
+          <h1 className="text-sm font-semibold text-text">{title}</h1>
+          {description !== undefined && (
+            <p className="mt-0.5 text-xs text-muted">{description}</p>
+          )}
+        </span>
+      </div>
+      {actions !== undefined && (
+        <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
+          {actions}
+        </div>
+      )}
+    </header>
+  )
+}
+
+export type StatTone = 'default' | 'ok' | 'warn' | 'danger' | 'accent'
+
+const STAT_TONE_CLASSES: Record<StatTone, string> = {
+  default: 'text-text',
+  ok: 'text-ok',
+  warn: 'text-warn',
+  danger: 'text-danger',
+  accent: 'text-accent-text',
+}
+
+const STAT_ICON_BACKGROUNDS: Record<StatTone, string> = {
+  default: 'bg-panel2',
+  ok: 'bg-ok-soft',
+  warn: 'bg-warn-soft',
+  danger: 'bg-danger-soft',
+  accent: 'bg-accent-soft',
+}
+
+export interface StatTileProps {
+  label: string
+  value: number | null
+  /** Тон применяется только когда значение > 0 (нулевые метрики нейтральны). */
+  tone?: StatTone
+  hint?: string
+  note?: ReactNode
+  icon?: ReactNode
+  detail?: ReactNode
+  interactive?: boolean
+  animated?: boolean
+  delta?: {
+    value: ReactNode
+    tone?: 'ok' | 'warn' | 'danger' | 'neutral'
+    direction?: 'up' | 'down' | 'flat'
+  }
+  sparkline?: ReactNode
+  spotlight?: boolean
+}
+
+const DELTA_ICONS = { up: ArrowUp, down: ArrowDown, flat: Minus }
+const DELTA_TONES = {
+  ok: 'bg-ok-soft text-ok',
+  warn: 'bg-warn-soft text-warn',
+  danger: 'bg-danger-soft text-danger',
+  neutral: 'bg-panel2 text-muted',
+}
+
+/** Stat tile with a stable, immediately updated value. */
+export function StatTile({
+  label,
+  value,
+  tone = 'default',
+  hint,
+  note,
+  icon,
+  detail,
+  interactive = false,
+  animated = false,
+  delta,
+  sparkline,
+  spotlight = interactive,
+}: StatTileProps) {
+  const { t, locale } = useUIStrings()
+  const applied = value !== null && value > 0 ? tone : 'default'
+  const hasIcon = icon != null
+  const DeltaIcon = delta?.direction ? DELTA_ICONS[delta.direction] : null
+  const metric = (
+    <div className={cn('mt-1 text-2xl font-semibold tabular-nums', STAT_TONE_CLASSES[applied])}>
+      {value === null
+        ? <span className="text-sm font-normal text-muted" aria-label={t('noCurrentData')}>{t('noData')}</span>
+        : animated ? <Suspense fallback={value.toLocaleString(locale)}><AnimatedNumber value={value} animated /></Suspense> : value.toLocaleString(locale)}
+    </div>
+  )
+  return (
+    <div
+      className={cn(
+        'relative h-full rounded-lg border border-line bg-panel px-4 py-3',
+        spotlight && 'ui-spotlight',
+        interactive && 'ui-control-feedback hover:border-line-strong hover:bg-hover',
+      )}
+      title={hint}
+      onPointerMove={spotlight ? moveSpotlight : undefined}
+    >
+      <div className={cn(
+        'text-xs text-muted',
+        (!hasIcon || interactive) && 'pr-6',
+        hasIcon && 'flex items-center justify-between gap-2',
+      )}>
+        {label}
+        {hasIcon && (
+          <span
+            aria-hidden="true"
+            className={cn(
+              'grid size-8 shrink-0 place-items-center rounded-md [&>svg]:size-4',
+              STAT_ICON_BACKGROUNDS[applied],
+              STAT_TONE_CLASSES[applied],
+            )}
+          >
+            {icon}
+          </span>
+        )}
+      </div>
+      {delta == null && sparkline == null ? metric : (
+        <div className={cn('flex flex-wrap items-baseline gap-x-2', interactive && sparkline != null && 'pr-6')}>
+          {metric}
+          {delta && (
+            <span className={cn('inline-flex max-w-full items-center gap-1 rounded px-1.5 py-0.5 text-xs font-medium tabular-nums [overflow-wrap:anywhere]', DELTA_TONES[delta.tone ?? 'neutral'])}>
+              {DeltaIcon && <DeltaIcon className="size-3 shrink-0" aria-hidden="true" />}
+              {delta.value}
+            </span>
+          )}
+          {sparkline != null && <div className="ml-auto min-w-0 max-w-full self-center">{sparkline}</div>}
+        </div>
+      )}
+      {detail != null && <div className="mt-1 pr-6 text-xs text-muted [overflow-wrap:anywhere]">{detail}</div>}
+      {note !== undefined && <div className="mt-1 pr-6 text-[11px] text-muted">{note}</div>}
+      {interactive && (
+        <ArrowRight
+          className="absolute right-3 top-1/2 size-4 -translate-y-1/2 text-faint"
+          aria-hidden="true"
+        />
+      )}
+    </div>
+  )
+}

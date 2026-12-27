@@ -1,0 +1,58 @@
+import { writeFile } from 'node:fs/promises'
+import { MOTION_DURATION, motionTokens } from '../src/motion-tokens.ts'
+import { DEFAULT_CONTRAST, DEFAULT_PALETTE, palettes, themeContrasts, themeTokensByContrast } from '../src/tokens.ts'
+
+const blocks = []
+for (const { id } of palettes) {
+  for (const mode of ['dark', 'light']) {
+    const palette = id === DEFAULT_PALETTE ? '' : `[data-palette='${id}']`
+    const theme = mode === 'dark' ? '' : "[data-theme='light']"
+    for (const contrast of themeContrasts) {
+      const level = contrast === DEFAULT_CONTRAST ? '' : `[data-contrast='${contrast}']`
+      const colors = Object.entries(themeTokensByContrast[contrast][id][mode])
+      blocks.push([
+        `:root${palette}${theme}${level} {`,
+        ...colors.map(([name, value]) => `  --${name}: ${value};`),
+        ...colors.map(([name]) => `  --ui-${name}: var(--${name});`),
+        `  color-scheme: ${mode};`,
+        '}',
+      ].join('\n'))
+    }
+  }
+}
+
+blocks.push(`:root {
+  --ok-soft: color-mix(in srgb, var(--ok) 12%, transparent);
+  --warn-soft: color-mix(in srgb, var(--warn) 12%, transparent);
+  --danger-soft: color-mix(in srgb, var(--danger) 12%, transparent);
+  --unmg-soft: color-mix(in srgb, var(--unmg) 10%, transparent);
+  --accent-soft: color-mix(in srgb, var(--accent) 11%, transparent);
+  --selection-outline: color-mix(in srgb, var(--accent) 24%, var(--line));
+  --highlight-inset: inset 0 1px 0 color-mix(in srgb, var(--topline) 34%, transparent);
+  --elevation-0: none;
+  --elevation-1: 0 1px 2px color-mix(in srgb, var(--shadow-color) 36%, transparent), 0 2px 6px -2px color-mix(in srgb, var(--shadow-color) 42%, transparent);
+  --elevation-2: 0 1px 2px color-mix(in srgb, var(--shadow-color) 45%, transparent), 0 8px 18px -6px color-mix(in srgb, var(--shadow-color) 62%, transparent);
+  --elevation-3: 0 2px 4px color-mix(in srgb, var(--shadow-color) 45%, transparent), 0 14px 28px -8px color-mix(in srgb, var(--shadow-color) 68%, transparent);
+  --elevation-4: 0 4px 8px color-mix(in srgb, var(--shadow-color) 48%, transparent), 0 18px 36px -10px color-mix(in srgb, var(--shadow-color) 72%, transparent);
+  --shadow-floating: var(--elevation-2);
+  --motion-fast: ${motionTokens.fast}ms;
+  --motion-state: ${motionTokens.state}ms;
+  --motion-feedback: ${Math.round(MOTION_DURATION.feedback * 1_000)}ms;
+  --motion-panel: ${motionTokens.panel}ms;
+  --motion-popover: ${motionTokens.popover}ms;
+  --ease-popover: ${motionTokens.popoverEase};
+  --ease-feedback: ${motionTokens.ease};
+  --ui-font-sans: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI',
+    Roboto, Helvetica, Arial, sans-serif;
+  --ui-font-mono: 'IBM Plex Mono', 'JetBrains Mono', 'SF Mono', 'Cascadia Mono',
+    Menlo, Consolas, monospace;
+}`)
+
+blocks.push(`:root[data-theme='light'] {
+  --elevation-1: 0 1px 2px color-mix(in srgb, var(--shadow-color) 14%, transparent), 0 2px 6px -2px color-mix(in srgb, var(--shadow-color) 18%, transparent);
+  --elevation-2: 0 1px 2px color-mix(in srgb, var(--shadow-color) 16%, transparent), 0 8px 18px -6px color-mix(in srgb, var(--shadow-color) 26%, transparent);
+  --elevation-3: 0 2px 4px color-mix(in srgb, var(--shadow-color) 18%, transparent), 0 14px 28px -8px color-mix(in srgb, var(--shadow-color) 30%, transparent);
+  --elevation-4: 0 4px 8px color-mix(in srgb, var(--shadow-color) 20%, transparent), 0 18px 36px -10px color-mix(in srgb, var(--shadow-color) 34%, transparent);
+}`)
+
+await writeFile(new URL('../dist/tokens.css', import.meta.url), blocks.join('\n\n') + '\n')

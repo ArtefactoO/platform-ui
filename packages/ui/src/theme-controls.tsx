@@ -1,0 +1,139 @@
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { palettes, themeContrasts, themeTokensByContrast, type CustomTheme, type PaletteId, type ThemeContrast, type ThemePreference } from '@artefactoo/platform-ui-core'
+import { useUIStrings } from '@artefactoo/platform-ui-core/i18n'
+import { Button } from './button'
+import { CustomThemeEditor } from './custom-theme-editor'
+import { Dialog } from './dialog'
+import { DropdownMenu, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator } from './dropdown-menu'
+import { IconButton } from './icon-button'
+import { Check, Monitor, Moon, Palette, Sun } from './icons'
+import { Tabs } from './tabs'
+import { createThemeController, initTheme, runThemeTransition, type ThemeControllerOptions } from './theme'
+
+export interface ThemeControlsProps extends ThemeControllerOptions {}
+
+const schemeIcons = { light: Sun, dark: Moon, system: Monitor } as const
+const schemeLabels = { light: 'themeLight', dark: 'themeDark', system: 'themeSystem' } as const
+const schemes = ['light', 'dark', 'system'] as const
+const contrastLabels = { soft: 'themeContrastSoft', balanced: 'themeContrastBalanced', high: 'themeContrastHigh' } as const
+
+export function ThemeControls({ paletteStorageKey, themeStorageKey, defaultPalette, customThemeStorageKey, contrastStorageKey, cookieDomain }: ThemeControlsProps) {
+  const { t } = useUIStrings()
+  const contrastLabelId = useId()
+  const options = useMemo(
+    () => ({ paletteStorageKey, themeStorageKey, defaultPalette, customThemeStorageKey, contrastStorageKey, cookieDomain }),
+    [paletteStorageKey, themeStorageKey, defaultPalette, customThemeStorageKey, contrastStorageKey, cookieDomain],
+  )
+  const controller = useMemo(() => createThemeController(options), [options])
+  const [preferences, setPreferences] = useState(controller.readPreferences)
+  const [custom, setCustom] = useState(controller.readCustomTheme)
+  const [editor, setEditor] = useState<CustomTheme | null>(null)
+  const openEditor = useRef(false)
+
+  useEffect(() => {
+    const dispose = initTheme(options)
+    setPreferences(controller.readPreferences())
+    setCustom(controller.readCustomTheme())
+    return dispose
+  }, [controller, options])
+
+  const choosePreset = (palette: PaletteId, origin: HTMLElement | MouseEvent | null = document.activeElement instanceof HTMLElement ? document.activeElement : null) => {
+    runThemeTransition(() => {
+      controller.applyPalette(palette)
+      setCustom(null)
+      setPreferences((current) => ({ ...current, palette }))
+    }, origin)
+  }
+  const SchemeIcon = schemeIcons[preferences.theme]
+  return (
+    <div className="flex flex-wrap items-center gap-1">
+      <DropdownMenu
+        align="end"
+        onCloseAutoFocus={() => {
+          if (!openEditor.current) return
+          openEditor.current = false
+          queueMicrotask(() => setEditor(custom ?? { accent: themeTokensByContrast[preferences.contrast][preferences.palette].dark.accent }))
+        }}
+        trigger={<IconButton label={t('palette')} icon={<Palette aria-hidden="true" className="size-4" />} />}
+      >
+        <DropdownMenuRadioGroup aria-label={t('palette')} value={custom ? '' : preferences.palette} onValueChange={(value) => choosePreset(value as PaletteId)}>
+          {palettes.map(({ id, label }) => <DropdownMenuRadioItem key={id} value={id}>{label}</DropdownMenuRadioItem>)}
+        </DropdownMenuRadioGroup>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onSelect={() => { openEditor.current = true }}>
+          {t('customTheme')}
+          {custom && <Check aria-hidden="true" className="ml-auto size-4" />}
+        </DropdownMenuItem>
+      </DropdownMenu>
+      <DropdownMenu
+        align="end"
+        trigger={<IconButton label={t('themeMode')} icon={<SchemeIcon aria-hidden="true" className="size-4" />} />}
+      >
+        <DropdownMenuRadioGroup aria-label={t('themeMode')} value={preferences.theme} onValueChange={(value) => {
+          const theme = value as ThemePreference
+          runThemeTransition(() => {
+            controller.applyTheme(theme)
+            setPreferences((current) => ({ ...current, theme }))
+          }, document.activeElement instanceof HTMLElement ? document.activeElement : null)
+        }}>
+          {schemes.map((scheme) => (
+            <DropdownMenuRadioItem key={scheme} value={scheme}>{t(schemeLabels[scheme])}</DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+        <DropdownMenuSeparator />
+        <DropdownMenuLabel id={contrastLabelId}>{t('themeContrast')}</DropdownMenuLabel>
+        <DropdownMenuRadioGroup aria-labelledby={contrastLabelId} value={preferences.contrast} onValueChange={(value) => {
+          const contrast = value as ThemeContrast
+          runThemeTransition(() => {
+            controller.applyContrast(contrast)
+            setPreferences((current) => ({ ...current, contrast }))
+          }, document.activeElement instanceof HTMLElement ? document.activeElement : null)
+        }}>
+          {themeContrasts.map((contrast) => (
+            <DropdownMenuRadioItem key={contrast} value={contrast}>{t(contrastLabels[contrast])}</DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+      </DropdownMenu>
+      <Dialog
+        open={editor !== null}
+        title={t('customTheme')}
+        onClose={() => setEditor(null)}
+      >
+        {editor && <Tabs
+          label={t('palette')}
+          defaultValue="custom"
+          items={[{
+            value: 'presets',
+            label: t('themePresets'),
+            content: <div className="flex flex-wrap gap-2 pt-4">{palettes.map(({ id, label }) => (
+              <Button key={id} variant="outline" aria-pressed={!custom && preferences.palette === id} onClick={(event) => {
+                choosePreset(id, event.detail ? event.nativeEvent : event.currentTarget)
+                setEditor(null)
+              }}>{label}</Button>
+            ))}</div>,
+          }, {
+            value: 'custom',
+            label: t('customTheme'),
+            content: <div className="pt-4">
+              <CustomThemeEditor
+                initialTheme={editor}
+                contrast={preferences.contrast}
+                onApply={(theme) => {
+                  runThemeTransition(() => {
+                    controller.applyCustomTheme(theme)
+                    setCustom(theme)
+                    setEditor(null)
+                  }, document.activeElement instanceof HTMLElement ? document.activeElement : null)
+                }}
+                onReset={() => {
+                  choosePreset(preferences.palette)
+                  setEditor(null)
+                }}
+              />
+            </div>,
+          }]}
+        />}
+      </Dialog>
+    </div>
+  )
+}

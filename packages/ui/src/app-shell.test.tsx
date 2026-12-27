@@ -1,0 +1,396 @@
+import { useRef } from 'react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { AppShell, SidebarBrand, SidebarNav } from './app-shell'
+import { AccountMenu } from './account-menu'
+import { useToastTopOffset } from './use-toast-top-offset'
+
+afterEach(() => {
+  document.documentElement.style.removeProperty('--ui-toast-top')
+  vi.restoreAllMocks()
+  vi.unstubAllGlobals()
+})
+
+describe('AppShell', () => {
+  it('renders a skip link as the first focusable element targeting main', async () => {
+    const user = userEvent.setup()
+    render(
+      <AppShell
+        mainId="workspace-content"
+        topbar={<button type="button">Topbar action</button>}
+      >
+        <h1>Workspace</h1>
+      </AppShell>,
+    )
+
+    await user.tab()
+    const skip = screen.getByRole('link', { name: 'Перейти к содержимому' })
+    expect(skip).toHaveFocus()
+    expect(skip).toHaveAttribute('href', '#workspace-content')
+
+    const main = screen.getByRole('main')
+    expect(main).toHaveAttribute('id', 'workspace-content')
+    expect(main).toHaveAttribute('tabindex', '-1')
+
+    await user.click(skip)
+    expect(main).toHaveFocus()
+  })
+
+  it('hides the desktop header in sidebar-only mode and supports sidebar render props and footer', async () => {
+    const user = userEvent.setup()
+    const onEnvSwitch = vi.fn()
+    render(
+      <AppShell
+        navigationLabel="Menu"
+        mobileBrand={<span>Mobile Brand</span>}
+        mobileActions={<button type="button">Quick Action</button>}
+        sidebar={({ mobile, closeNavigation }) => (
+          <div>
+            {!mobile && <SidebarBrand title="Desktop Brand" href="#home" />}
+            <SidebarNav
+              activeId="overview"
+              items={[{ id: 'overview', label: 'Overview', href: '#overview' }]}
+            />
+            <button
+              type="button"
+              onClick={() => {
+                onEnvSwitch()
+                closeNavigation()
+              }}
+            >
+              Switch env
+            </button>
+          </div>
+        )}
+        sidebarFooter={({ mobile }) => (
+          <div data-testid={mobile ? 'mobile-footer' : 'desktop-footer'}>Profile Footer</div>
+        )}
+      >
+        <h1>Content</h1>
+      </AppShell>,
+    )
+
+    const header = document.querySelector('[data-slot="app-shell-header"]')
+    expect(header).toHaveClass('lg:hidden')
+    expect(header).toHaveClass('h-12')
+    expect(screen.getByText('Mobile Brand')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Quick Action' })).toBeVisible()
+    expect(screen.getByTestId('desktop-footer')).toBeInTheDocument()
+
+    const menuButton = screen.getByRole('button', { name: 'Открыть навигацию' })
+    expect(menuButton).toHaveAttribute('aria-expanded', 'false')
+    expect(menuButton).toHaveAttribute('aria-haspopup', 'dialog')
+
+    await user.click(menuButton)
+    expect(menuButton).toHaveAttribute('aria-expanded', 'true')
+    const dialog = await screen.findByRole('dialog', { name: 'Menu' })
+    expect(dialog).toBeInTheDocument()
+    expect(dialog).toHaveAttribute('data-side', 'left')
+    expect(dialog).toHaveClass('left-0')
+    expect(screen.getByTestId('mobile-footer')).toBeInTheDocument()
+    // Brand inside sidebar render prop was skipped for mobile drawer.
+    expect(dialog.querySelector('[data-slot="sidebar-brand"]')).toBeNull()
+
+    const envButtons = screen.getAllByRole('button', { name: 'Switch env' })
+    await user.click(envButtons[envButtons.length - 1])
+    expect(onEnvSwitch).toHaveBeenCalledOnce()
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Menu' })).not.toBeInTheDocument())
+  })
+
+  it('keeps the profile popover inside the mobile drawer and restores focus on Escape', async () => {
+    const user = userEvent.setup()
+    render(
+      <AppShell
+        navigationLabel="Menu"
+        sidebar={<nav>Sections</nav>}
+        sidebarFooter={<AccountMenu user={{ name: 'Jane Doe' }} placement="sidebar" about={() => {}} />}
+      >
+        <h1>Workspace</h1>
+      </AppShell>,
+    )
+
+    await user.click(screen.getByRole('button', { name: 'Открыть навигацию' }))
+    const drawer = await screen.findByRole('dialog', { name: 'Menu' })
+    const trigger = within(drawer).getByRole('button', { name: 'Jane Doe, Профиль и настройки' })
+    await user.click(trigger)
+    const popover = await within(drawer).findByRole('dialog', { name: 'Профиль и настройки' })
+    expect(within(popover).getByRole('button', { name: 'О системе' })).toBeVisible()
+
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(trigger).toHaveFocus())
+    expect(popover).not.toBeInTheDocument()
+    expect(drawer).toBeVisible()
+  })
+
+  it('tracks header bottom offset in --ui-toast-top and cleans up on unmount', () => {
+    const callbacks: ResizeObserverCallback[] = []
+    class MockResizeObserver {
+      constructor(cb: ResizeObserverCallback) { callbacks.push(cb) }
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    }
+    vi.stubGlobal('ResizeObserver', MockResizeObserver)
+
+    let currentBottom = 56
+    let currentHeight = 56
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      if (this.dataset.slot === 'app-shell-header') {
+        return {
+          top: 0, left: 0, right: 1200, width: 1200,
+          bottom: currentBottom, height: currentHeight,
+          x: 0, y: 0, toJSON: () => ({}),
+        }
+      }
+      return { top: 0, left: 0, right: 0, bottom: 0, width: 0, height: 0, x: 0, y: 0, toJSON: () => ({}) }
+    })
+
+    const { unmount } = render(
+      <AppShell topbar={<div>Horizontal Topbar</div>}>
+        <h1>Topbar page</h1>
+      </AppShell>,
+    )
+
+    expect(document.documentElement.style.getPropertyValue('--ui-toast-top')).toBe('max(1rem, 64px)')
+
+    currentBottom = 92
+    for (const cb of callbacks) cb([], {} as ResizeObserver)
+    expect(document.documentElement.style.getPropertyValue('--ui-toast-top')).toBe('max(1rem, 100px)')
+
+    currentBottom = 28
+    screen.getByRole('main').dispatchEvent(new Event('scroll'))
+    expect(document.documentElement.style.getPropertyValue('--ui-toast-top')).toBe('max(1rem, 36px)')
+
+    currentBottom = -4
+    window.dispatchEvent(new Event('scroll'))
+    expect(document.documentElement.style.getPropertyValue('--ui-toast-top')).toBe('1rem')
+
+    currentBottom = 44
+    window.dispatchEvent(new Event('resize'))
+    expect(document.documentElement.style.getPropertyValue('--ui-toast-top')).toBe('max(1rem, 52px)')
+
+    currentHeight = 0
+    for (const cb of callbacks) cb([], {} as ResizeObserver)
+    expect(document.documentElement.style.getPropertyValue('--ui-toast-top')).toBe('1rem')
+
+    unmount()
+    expect(document.documentElement.style.getPropertyValue('--ui-toast-top')).toBe('')
+  })
+
+  it('supports a custom header and restores the previous offset when disabled', () => {
+    const property = '--ui-toast-top'
+    const style = document.documentElement.style
+    style.setProperty(property, '5rem', 'important')
+    const bounds = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+      .mockReturnValue({ bottom: 60, height: 60 } as DOMRect)
+
+    function CustomHeader({ enabled }: { enabled: boolean }) {
+      const header = useRef<HTMLElement>(null)
+      useToastTopOffset(header, enabled)
+      return <header ref={header}>Custom header</header>
+    }
+
+    const { rerender } = render(<CustomHeader enabled={false} />)
+    expect(style.getPropertyValue(property)).toBe('5rem')
+    rerender(<CustomHeader enabled />)
+    expect(style.getPropertyValue(property)).toBe('max(1rem, 68px)')
+    rerender(<CustomHeader enabled={false} />)
+    expect(style.getPropertyValue(property)).toBe('5rem')
+    expect(style.getPropertyPriority(property)).toBe('important')
+    bounds.mockClear()
+    window.dispatchEvent(new Event('scroll'))
+    window.dispatchEvent(new Event('resize'))
+    expect(bounds).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['disable', 'short'],
+    ['disable', 'tall'],
+    ['unmount', 'short'],
+    ['unmount', 'tall'],
+  ] as const)('keeps the active header offset on %s of the %s header', (operation, first) => {
+    const property = '--ui-toast-top'
+    const style = document.documentElement.style
+    style.setProperty(property, '5rem', 'important')
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      const height = Number(this.dataset.height)
+      return { bottom: height, height } as DOMRect
+    })
+
+    function Header({ height, enabled }: { height: number; enabled: boolean }) {
+      const ref = useRef<HTMLElement>(null)
+      useToastTopOffset(ref, enabled)
+      return <header ref={ref} data-height={height} />
+    }
+
+    const headers = (short: boolean, tall: boolean) => <>
+      {(short || operation === 'disable') && <Header key="short" height={48} enabled={short} />}
+      {(tall || operation === 'disable') && <Header key="tall" height={96} enabled={tall} />}
+    </>
+    const { rerender } = render(headers(true, true))
+    expect(style.getPropertyValue(property)).toBe('max(1rem, 104px)')
+    rerender(headers(first !== 'short', first !== 'tall'))
+    expect(style.getPropertyValue(property)).toBe(first === 'short' ? 'max(1rem, 104px)' : 'max(1rem, 56px)')
+    rerender(headers(false, false))
+    expect(style.getPropertyValue(property)).toBe('5rem')
+    expect(style.getPropertyPriority(property)).toBe('important')
+  })
+
+  it('uses a rem floor even with a larger root font and a mostly scrolled header', () => {
+    const root = document.documentElement
+    const previousSize = root.style.fontSize
+    root.style.fontSize = '24px'
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ bottom: 12, height: 56 } as DOMRect)
+    try {
+      render(<AppShell topbar="Topbar"><p>Page</p></AppShell>)
+      expect(root.style.getPropertyValue('--ui-toast-top')).toBe('max(1rem, 20px)')
+    } finally {
+      root.style.fontSize = previousSize
+    }
+  })
+
+  it('supports legacy sidebar + topbar mode simultaneously', () => {
+    render(
+      <AppShell sidebar={<div>Nav</div>} topbar={<div>Legacy Topbar</div>}>
+        <h1>Legacy</h1>
+      </AppShell>,
+    )
+    const header = document.querySelector('[data-slot="app-shell-header"]')
+    expect(header).not.toHaveClass('lg:hidden')
+    expect(screen.getByText('Legacy Topbar')).toBeVisible()
+  })
+
+  it('auto-closes navigation drawer when viewport grows to >= 1024px', async () => {
+    const user = userEvent.setup()
+    let listener: ((event: { matches: boolean }) => void) | null = null
+    const mql = {
+      matches: false,
+      media: '(min-width: 1024px)',
+      addEventListener: vi.fn((event: string, cb: (ev: { matches: boolean }) => void) => {
+        if (event === 'change') listener = cb
+      }),
+      removeEventListener: vi.fn(),
+    }
+    vi.stubGlobal('matchMedia', vi.fn(() => mql))
+
+    render(
+      <AppShell
+        navigationLabel="Menu"
+        sidebar={
+          <SidebarNav
+            activeId="overview"
+            items={[{ id: 'overview', label: 'Overview', href: '#overview' }]}
+          />
+        }
+      >
+        <h1>Content</h1>
+      </AppShell>,
+    )
+
+    await user.click(screen.getByRole('button', { name: 'Открыть навигацию' }))
+    expect(await screen.findByRole('dialog', { name: 'Menu' })).toBeInTheDocument()
+
+    act(() => {
+      mql.matches = true
+      listener?.({ matches: true })
+    })
+
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Menu' })).not.toBeInTheDocument())
+    vi.unstubAllGlobals()
+  })
+
+  it('renders sticky sidebarHeader on desktop only and aligns active SidebarNav border', async () => {
+    const user = userEvent.setup()
+    render(
+      <AppShell
+        navigationLabel="Menu"
+        mobileBrand={<span>Mobile Brand</span>}
+        sidebarHeader={<SidebarBrand title="Sticky Desktop Brand" wrapTitle />}
+        sidebar={
+          <SidebarNav
+            activeId="overview"
+            items={[
+              { id: 'overview', label: 'Overview', href: '#overview' },
+              { id: 'services', label: 'Services', href: '#services' },
+            ]}
+          />
+        }
+      >
+        <h1>Content</h1>
+      </AppShell>,
+    )
+
+    const aside = document.querySelector('[data-slot="app-shell-sidebar"]')
+    const sidebarHeader = aside?.querySelector('[data-slot="app-shell-sidebar-header"]')
+    expect(sidebarHeader).toBeInTheDocument()
+    expect(sidebarHeader).toHaveClass('shrink-0', 'border-b', 'border-line', 'px-3', 'py-2')
+    expect(sidebarHeader).toHaveTextContent('Sticky Desktop Brand')
+    expect(sidebarHeader?.nextElementSibling).toHaveClass('overflow-y-auto')
+
+    const activeIndicator = aside?.querySelector('[data-slot="sidebar-nav-active"]')
+    expect(activeIndicator).toHaveClass('border', 'border-[color:var(--selection-outline)]', 'bg-selected')
+
+    // Mobile drawer must NOT duplicate desktop sidebarHeader
+    await user.click(screen.getByRole('button', { name: 'Открыть навигацию' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Menu' })
+    expect(dialog.querySelector('[data-slot="app-shell-sidebar-header"]')).toBeNull()
+    expect(dialog).not.toHaveTextContent('Sticky Desktop Brand')
+  })
+
+  it('preserves 15rem (240px) desktop sidebar width token', async () => {
+    const { readFileSync } = await import('node:fs')
+    const { resolve } = await import('node:path')
+    const css = readFileSync(resolve(__dirname, 'styles.css'), 'utf8')
+    expect(css).toMatch(/\[data-slot='app-shell'\]\[data-has-sidebar='true'\]\s*\{\s*--ui-sidebar-width:\s*15rem;/)
+
+    render(
+      <AppShell sidebar={<nav>Nav</nav>}>
+        <p>Main</p>
+      </AppShell>,
+    )
+    expect(document.querySelector('[data-slot="app-shell-sidebar"]')).toHaveClass('lg:w-(--ui-sidebar-width)')
+  })
+})
+
+describe('SidebarBrand', () => {
+  it('renders link, button, or static brand with separate action slot', async () => {
+    const user = userEvent.setup()
+    const onBrandClick = vi.fn()
+    const onRefresh = vi.fn()
+
+    const { rerender } = render(
+      <SidebarBrand
+        title="Console"
+        subtitle="Operations"
+        href="#home"
+        action={<button type="button" onClick={onRefresh}>Refresh</button>}
+      />,
+    )
+
+    const link = screen.getByRole('link', { name: /Console/ })
+    expect(link).toHaveAttribute('href', '#home')
+    const refresh = screen.getByRole('button', { name: 'Refresh' })
+    expect(link.contains(refresh)).toBe(false)
+    await user.click(refresh)
+    expect(onRefresh).toHaveBeenCalledOnce()
+
+    rerender(<SidebarBrand title="Console" onClick={onBrandClick} />)
+    await user.click(screen.getByRole('button', { name: 'Console' }))
+    expect(onBrandClick).toHaveBeenCalledOnce()
+  })
+
+  it('supports wrapTitle for 2-line wrapping without truncation hacks', () => {
+    const { rerender } = render(<SidebarBrand title="Long Console Title" />)
+    const defaultTitle = screen.getByText('Long Console Title')
+    expect(defaultTitle).toHaveClass('truncate')
+    expect(defaultTitle).not.toHaveClass('line-clamp-2')
+    expect(defaultTitle.closest('[data-slot="sidebar-brand"]')).toHaveClass('h-14')
+
+    rerender(<SidebarBrand title="Long Console Title" wrapTitle />)
+    const wrappedTitle = screen.getByText('Long Console Title')
+    expect(wrappedTitle).toHaveClass('line-clamp-2', 'whitespace-normal', 'leading-tight')
+    expect(wrappedTitle).not.toHaveClass('truncate')
+    expect(wrappedTitle.closest('[data-slot="sidebar-brand"]')).toHaveClass('min-h-14')
+  })
+})

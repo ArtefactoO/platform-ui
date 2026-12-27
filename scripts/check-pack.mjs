@@ -1,0 +1,57 @@
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { mkdir, readFile } from 'node:fs/promises'
+import { basename, dirname, posix, resolve } from 'node:path'
+
+const args = process.argv.slice(2)
+assert(args.length === 2 && args[0] === '--out-dir', 'Use pack:check --out-dir <directory>')
+const output = resolve(args[1])
+await mkdir(output, { recursive: true })
+
+const packages = ['core', 'ui']
+for (const name of packages) {
+  const cwd = resolve('packages', name)
+  const npm = (args) => execFileSync('npm', args, { cwd, encoding: 'utf8' })
+  const [dryRun] = JSON.parse(npm(['pack', '--dry-run', '--json', '--ignore-scripts']))
+  const packed = execFileSync('pnpm', ['pack', '--pack-destination', output], { cwd, encoding: 'utf8' })
+  const archive = packed.trim().split('\n').at(-1)
+  const members = execFileSync('tar', ['-tzf', archive], { encoding: 'utf8' }).trim().split('\n')
+  const files = new Set(members.map((member) => {
+    assert(member.startsWith('package/'), `Unexpected archive path: ${member}`)
+    return member.slice('package/'.length)
+  }))
+  const manifest = JSON.parse(execFileSync('tar', ['-xOzf', archive, 'package/package.json'], { encoding: 'utf8' }))
+
+  const packageName = name === 'ui' ? 'react' : name
+  assert.equal(manifest.name, `@artefactoo/platform-ui-${packageName}`)
+  assert.equal(basename(archive), `artefactoo-platform-ui-${packageName}-${manifest.version}.tgz`)
+  assert(!manifest.private)
+  assert.equal(manifest.type, 'module')
+  for (const [dependency, version] of Object.entries(manifest.dependencies ?? {})) {
+    assert(!/^(workspace|file|link|git[^:]*):/.test(version), `Non-portable dependency: ${dependency}`)
+  }
+  for (const member of files) {
+    assert(/^(dist\/[^.][\w./-]*|package\.json|README\.md|CHANGELOG\.md|LICENSE)$/.test(member)
+      && !/(^|\/)\.{1,2}(\/|$)/.test(member), `Unexpected archive member: ${member}`)
+  }
+  assert([...files].some((file) => file.endsWith('.woff2')), 'Bundled WOFF2 fonts are missing')
+  assert(![...files].some((file) => file.endsWith('.woff')), 'Legacy WOFF fonts were bundled')
+  assert.deepEqual([...files].sort(), dryRun.files.map(({ path }) => path).sort())
+
+  for (const entry of Object.values(manifest.exports)) {
+    const targets = typeof entry === 'string' ? [entry] : [entry.types, entry.import]
+    for (const target of targets) {
+      assert(target?.startsWith('./dist/') && files.has(target.slice(2)), `Missing export: ${target}`)
+    }
+    if (typeof entry === 'string' && entry.endsWith('.css')) {
+      const css = await readFile(resolve(cwd, entry), 'utf8')
+      assert(!/@(?:source|import)\b/.test(css), `Unresolved CSS dependency: ${entry}`)
+      for (const [, value] of css.matchAll(/url\(["']?([^)"']+)["']?\)/g)) {
+        const target = posix.join(dirname(entry), value)
+        assert(!value.startsWith('/') && files.has(target), `Missing CSS asset: ${value}`)
+      }
+    }
+  }
+
+  console.log(`${manifest.name}@${manifest.version}: ${files.size} files, ${dryRun.size} bytes`)
+}

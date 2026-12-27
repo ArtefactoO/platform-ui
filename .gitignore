@@ -1,0 +1,9 @@
+node_modules/
+dist/
+storybook-static/
+coverage/
+.artifacts/
+*.tgz
+*.tsbuildinfo
+.repokit-cache/
+gl-code-quality-report.json

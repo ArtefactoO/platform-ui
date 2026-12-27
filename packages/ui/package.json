@@ -1,0 +1,93 @@
+{
+  "name": "@artefactoo/platform-ui-react",
+  "version": "0.16.1",
+  "type": "module",
+  "files": [
+    "dist"
+  ],
+  "sideEffects": [
+    "**/*.css"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./icons": {
+      "types": "./dist/icons.d.ts",
+      "import": "./dist/icons.js"
+    },
+    "./motion": {
+      "types": "./dist/motion.d.ts",
+      "import": "./dist/motion.js"
+    },
+    "./i18n": {
+      "types": "./dist/i18n.d.ts",
+      "import": "./dist/i18n.js"
+    },
+    "./theme": {
+      "types": "./dist/theme.d.ts",
+      "import": "./dist/theme.js"
+    },
+    "./messages": {
+      "types": "./dist/messages.d.ts",
+      "import": "./dist/messages.js"
+    },
+    "./timezone": {
+      "types": "./dist/timezone.d.ts",
+      "import": "./dist/timezone.js"
+    },
+    "./data-table": {
+      "types": "./dist/data-table.d.ts",
+      "import": "./dist/data-table.js"
+    },
+    "./command-palette": {
+      "types": "./dist/command-palette.d.ts",
+      "import": "./dist/command-palette.js"
+    },
+    "./animated-number": {
+      "types": "./dist/animated-number.d.ts",
+      "import": "./dist/animated-number.js"
+    },
+    "./personal-api-keys": {
+      "types": "./dist/personal-api-keys.d.ts",
+      "import": "./dist/personal-api-keys.js"
+    },
+    "./styles.css": "./dist/styles.css",
+    "./tokens.css": "./dist/tokens.css",
+    "./tailwind-theme.css": "./dist/tailwind-theme.css"
+  },
+  "peerDependencies": {
+    "react": ">=18.3 <20",
+    "react-dom": ">=18.3 <20"
+  },
+  "dependencies": {
+    "@artefactoo/platform-ui-core": "workspace:^",
+    "radix-ui": "^1.8.4",
+    "cmdk": "^1.1.1",
+    "motion": "^12.42.2",
+    "class-variance-authority": "^0.7.1",
+    "tailwind-merge": "^3.5.0",
+    "tinykeys": "^3.0.0",
+    "@tanstack/react-table": "^8.21.3",
+    "@tanstack/react-virtual": "^3.14.10",
+    "@number-flow/react": "~0.5.0"
+  },
+  "scripts": {
+    "build": "tsdown && vite build --config ../../vite.css.config.ts && node scripts/copy-css.mjs"
+  },
+  "description": "Accessible React 18/19 operator-grade UI components built on Platform UI tokens.",
+  "license": "MIT",
+  "homepage": "https://artefactoo.github.io/platform-ui/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ArtefactoO/platform-ui.git",
+    "directory": "packages/ui"
+  },
+  "bugs": {
+    "url": "https://github.com/ArtefactoO/platform-ui/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

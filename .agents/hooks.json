@@ -1,0 +1,11 @@
+{
+  "repokit": {
+    "Stop": [
+      {
+        "type": "command",
+        "command": "../scripts/repokit hook-stop --format agy --sync",
+        "timeout": 15
+      }
+    ]
+  }
+}
