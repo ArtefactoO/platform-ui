@@ -1,10 +1,12 @@
 import { useId, type ReactNode } from 'react'
 import { useUIStrings } from '@sintezza/platform-ui-core/i18n'
+import { AppSwitcher, type AppSwitcherItem } from './app-switcher'
 
 export interface SessionStatePageProps {
   kind?: 'expired' | 'logged-out' | 'forbidden' | 'checking'
   appName: string
   brandIcon?: ReactNode
+  apps?: readonly AppSwitcherItem[]
   title?: string
   description?: ReactNode
   primaryAction: ReactNode
@@ -21,7 +23,7 @@ const stateCopy = {
 } as const
 
 export function SessionStatePage({
-  kind = 'expired', appName, brandIcon, title, description, primaryAction, secondaryAction, languageControl, meta,
+  kind = 'expired', appName, brandIcon, apps, title, description, primaryAction, secondaryAction, languageControl, meta,
 }: SessionStatePageProps) {
   const { t } = useUIStrings()
   const titleId = useId()
@@ -30,10 +32,14 @@ export function SessionStatePage({
   return (
     <div className="grid min-h-dvh grid-rows-[auto_1fr_auto] bg-bg px-4 py-4 text-text sm:px-8 sm:py-6">
       <header className="flex min-w-0 flex-wrap items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-2 text-sm font-semibold [overflow-wrap:anywhere]">
-          {brandIcon != null && <span aria-hidden="true" className="shrink-0 [&>svg]:size-6">{brandIcon}</span>}
-          {appName}
-        </div>
+        {apps && apps.length > 0 ? (
+          <AppSwitcher apps={apps} variant="header" brandIcon={brandIcon} brandTitle={appName} />
+        ) : (
+          <div className="flex min-w-0 items-center gap-2 text-sm font-semibold [overflow-wrap:anywhere]">
+            {brandIcon != null && <span aria-hidden="true" className="shrink-0 [&>svg]:size-6">{brandIcon}</span>}
+            {appName}
+          </div>
+        )}
         {languageControl}
       </header>
       <main aria-labelledby={titleId} className="grid place-items-center py-8">

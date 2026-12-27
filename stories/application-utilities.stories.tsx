@@ -24,7 +24,7 @@ const apps: readonly AppSwitcherItem[] = [
 ]
 
 const consoleMark = 'data:image/svg+xml,' + encodeURIComponent(
-  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect x="2" y="2" width="28" height="28" rx="6" fill="slategray"/><path d="m8 10 6 6-6 6m9 0h7" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  '<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 32 32"><rect x="2" y="2" width="28" height="28" rx="6" fill="slategray"/><path d="m8 10 6 6-6 6m9 0h7" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
 )
 const inventoryMark = 'data:image/svg+xml,' + encodeURIComponent(
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><rect x="1" y="1" width="18" height="18" rx="4" fill="dimgray"/><path d="M5 6h10v8H5zM8 9h4" fill="none" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
@@ -121,6 +121,38 @@ function SessionExample() {
 }
 
 export const SessionState: Story = { render: () => <SessionExample /> }
+
+const sessionApps: readonly AppSwitcherItem[] = [
+  { id: 'console', name: 'Console', href: '?id=templates-operations-console--default', current: true },
+  { id: 'analytics', name: 'Analytics', href: '?id=visual-enrichment--microvisualizations' },
+  { id: 'settings', name: 'Settings', href: '?id=visual-enrichment--configuration' },
+  { id: 'status', name: 'Status', href: '?id=components-states--status-tones' },
+]
+
+const sessionIcons = {
+  svg: <LayoutDashboard />,
+  image: <img src={consoleMark} alt="" />,
+  activeImage: undefined,
+  none: undefined,
+}
+
+const sessionAppsWithIcon = sessionApps.map(app => (
+  app.current ? { ...app, icon: sessionIcons.image } : app
+))
+
+export const SessionStateForbidden: StoryObj<{ appName: string; icon: keyof typeof sessionIcons }> = {
+  args: { appName: 'Console', icon: 'svg' },
+  argTypes: { icon: { control: 'select', options: Object.keys(sessionIcons) } },
+  render: ({ appName, icon }) => (
+    <SessionStatePage
+      kind="forbidden"
+      appName={appName}
+      brandIcon={sessionIcons[icon]}
+      apps={icon === 'activeImage' ? sessionAppsWithIcon : sessionApps}
+      primaryAction={null}
+    />
+  ),
+}
 
 function ActivitySection({ unavailable }: { unavailable: boolean }) {
   if (unavailable) throw new Error('Demo activity section')
