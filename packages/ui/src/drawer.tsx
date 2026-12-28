@@ -147,7 +147,8 @@ export function Drawer({
               )}
               <DrawerFooterContext.Provider value={footerTarget}>
                 {beforeBody}
-                <div data-slot="drawer-body" className="min-h-0 flex-1 overflow-y-auto scrollbar-gutter-stable p-4">{children}</div>
+                {/* Keep the scroll offset while an open Select makes this panel inert. */}
+                <div data-slot="drawer-body" className="min-h-0 flex-1 overflow-y-auto scrollbar-gutter-stable p-4 inert:overflow-y-hidden">{children}</div>
               </DrawerFooterContext.Provider>
               <div ref={setFooterTarget} data-slot="drawer-footer" className="shrink-0 border-t border-line bg-panel p-4 empty:hidden">
                 {footer}

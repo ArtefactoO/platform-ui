@@ -13,7 +13,7 @@ export function useModalPopoverPortal<T extends HTMLElement = HTMLButtonElement>
 
 function findOverlayLandmark(element: HTMLElement | null | undefined) {
   return element?.closest<HTMLElement>(
-    'main, header, nav, aside, footer, [role="main"], [role="navigation"], [role="banner"], [role="contentinfo"], [role="complementary"], [role="region"]',
+    'main, header, nav, aside, footer, [role="main"], [role="navigation"], [role="banner"], [role="contentinfo"], [role="complementary"], [role="region"], [role="dialog"], [role="alertdialog"], dialog',
   )
 }
 
@@ -54,7 +54,7 @@ export function useOverlayLandmark(anchor: HTMLElement | null, open: boolean) {
       return
     }
     const host = landmark.ownerDocument.createElement('div')
-    // Keep the popup in its landmark in the DOM while the browser paints it above clipping ancestors.
+    // Keep the popup inside its semantic container while painting it above clipping ancestors.
     if (typeof host.showPopover !== 'function') {
       setPlacement({ landmark, container: landmark.ownerDocument.body, ready: true })
       return

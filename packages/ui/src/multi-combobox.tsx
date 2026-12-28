@@ -26,6 +26,8 @@ export interface MultiComboboxProps {
   options: readonly MultiComboboxOption[]
   onChange: (selected: ReadonlySet<string>) => void
   label: string
+  /** Accessible name of the open dialog. Defaults to the control label. */
+  contentAriaLabel?: string
   placeholder?: string
   searchPlaceholder?: string
   emptyText?: string
@@ -45,6 +47,7 @@ export function MultiCombobox({
   options,
   onChange,
   label,
+  contentAriaLabel,
   placeholder,
   searchPlaceholder,
   emptyText,
@@ -54,6 +57,7 @@ export function MultiCombobox({
   allOption,
 }: MultiComboboxProps) {
   const { t } = useUIStrings()
+  const name = label?.trim() || placeholder?.trim() || t('chooseValues')
   const allOptionsLabel = allLabel ?? t('all')
   const { trigger, triggerRef, container } = useModalPopoverPortal()
   const surfaceExit = usePopoverSurfaceExit(trigger)
@@ -110,7 +114,7 @@ export function MultiCombobox({
           ref={triggerRef}
           variant="outline"
           role="combobox"
-          aria-label={label}
+          aria-label={name}
           aria-expanded={open}
           disabled={disabled}
           className={cn('w-full justify-between font-normal', className)}
@@ -131,6 +135,7 @@ export function MultiCombobox({
           {...surfaceExit}
           data-modal-popover=""
           data-slot="multi-combobox-content"
+          aria-label={contentAriaLabel?.trim() || name}
           align="start"
           sideOffset={4}
           className={cn(
@@ -138,18 +143,18 @@ export function MultiCombobox({
             'z-[60] w-[var(--radix-popover-trigger-width)] min-w-56 overflow-hidden rounded-md border border-line bg-panel shadow-[var(--shadow-floating)] focus:outline-none',
           )}
         >
-          <Command label={t('searchFor', { label })} className="flex max-h-[min(20rem,var(--radix-popover-content-available-height))] min-h-0 flex-col bg-panel text-text">
+          <Command label={t('searchFor', { label: name })} className="flex max-h-[min(20rem,var(--radix-popover-content-available-height))] min-h-0 flex-col bg-panel text-text">
             <div className="flex h-9 shrink-0 items-center gap-2 border-b border-line px-3">
               <Search aria-hidden="true" className="size-3.5 shrink-0 text-faint" />
               <Command.Input
                 value={query}
                 onValueChange={setQuery}
-                aria-label={t('searchFor', { label })}
+                aria-label={t('searchFor', { label: name })}
                 placeholder={searchPlaceholder ?? t('search')}
                 className="h-full min-w-0 flex-1 bg-transparent text-sm text-text outline-none placeholder:text-faint"
               />
             </div>
-            <Command.List label={label} className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-1">
+            <Command.List label={name} className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-1">
               <Command.Empty className="px-3 py-6 text-center text-sm text-muted">
                 {emptyText ?? t('noMatches')}
               </Command.Empty>

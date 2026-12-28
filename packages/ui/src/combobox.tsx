@@ -3,7 +3,7 @@
 import { useUIStrings } from '@sintezza/platform-ui-core/i18n'
 import { useModalPopoverPortal } from './modal-popover-portal'
 import { useMemo, useState } from 'react'
-import type { ReactNode } from 'react'
+import type { JSX, ReactNode } from 'react'
 import { Popover } from 'radix-ui'
 import { Command } from 'cmdk'
 import { Check, ChevronsUpDown, Search } from './icons'
@@ -28,6 +28,8 @@ export interface ComboboxProps {
   options: ComboboxOption[]
   onValueChange: (value: string) => void
   label: string
+  /** Accessible name of the open dialog. Defaults to the control label. */
+  contentAriaLabel?: string
   searchLabel?: string
   placeholder?: string
   searchPlaceholder?: string
@@ -37,17 +39,23 @@ export interface ComboboxProps {
   contentClassName?: string
 }
 
+type ComboboxInputProps = Omit<ComboboxProps, 'label'> & { label?: string }
+
 // Сентинел для option со значением '': cmdk выводит пустой value из текста
 // пункта, и onSelect вернул бы текст вместо ''. Наружу сентинел не выходит.
 const EMPTY_OPTION_VALUE = '__combobox-empty__'
 const encodeValue = (value: string) => (value === '' ? EMPTY_OPTION_VALUE : value)
 const decodeValue = (value: string) => (value === EMPTY_OPTION_VALUE ? '' : value)
 
+// ComponentProps<typeof Combobox> uses the last overload.
+export function Combobox(props: ComboboxInputProps): JSX.Element
+export function Combobox(props: ComboboxProps): JSX.Element
 export function Combobox({
   value,
   options,
   onValueChange,
   label,
+  contentAriaLabel,
   searchLabel,
   placeholder,
   searchPlaceholder,
@@ -55,9 +63,10 @@ export function Combobox({
   disabled = false,
   className,
   contentClassName,
-}: ComboboxProps) {
+}: ComboboxInputProps) {
   const { t } = useUIStrings()
-  const searchName = searchLabel ?? t('searchFor', { label })
+  const name = label?.trim() || placeholder?.trim() || t('chooseValue')
+  const searchName = searchLabel ?? t('searchFor', { label: name })
   const { trigger, triggerRef, container } = useModalPopoverPortal()
   const surfaceExit = usePopoverSurfaceExit(trigger)
   const popoverMotion = usePopoverSurfaceMotion()
@@ -82,7 +91,7 @@ export function Combobox({
           ref={triggerRef}
           variant="outline"
           role="combobox"
-          aria-label={label}
+          aria-label={name}
           aria-expanded={open}
           disabled={disabled}
           className={cn('w-full justify-between font-normal', className)}
@@ -98,6 +107,7 @@ export function Combobox({
           {...surfaceExit}
           data-modal-popover=""
           data-slot="combobox-content"
+          aria-label={contentAriaLabel?.trim() || name}
           align="start"
           sideOffset={4}
           className={cn(
@@ -121,7 +131,7 @@ export function Combobox({
               />
             </div>
             <Command.List
-              label={label}
+              label={name}
               className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-1"
             >
               <Command.Empty className="px-3 py-6 text-center text-sm text-muted">

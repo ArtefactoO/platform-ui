@@ -187,6 +187,37 @@ describe('operator controls', () => {
     expect(container).not.toHaveAttribute('aria-hidden')
   })
 
+  it('suspends the drawer scroll area while select owns focus and restores its trigger', async () => {
+    const user = userEvent.setup()
+    const changed = vi.fn()
+    render(<Drawer open title="Details" onClose={vi.fn()}>
+      <Select aria-label="State" defaultValue="open" options={[
+        { value: 'open', label: 'Open' },
+        { value: 'closed', label: 'Closed' },
+      ]} onValueChange={changed} />
+      <div style={{ height: 1100 }}>Details</div>
+    </Drawer>)
+    const trigger = screen.getByRole('combobox', { name: 'State' })
+    const body = trigger.closest('[data-slot="drawer-body"]')!
+    expect(body).toHaveClass('overflow-y-auto', 'inert:overflow-y-hidden')
+    expect(body.closest('[inert]')).toBeNull()
+
+    trigger.focus()
+    await user.keyboard('{ArrowDown}')
+    expect(screen.getByRole('option', { name: 'Open' })).toHaveFocus()
+    expect(body.closest('[inert]')).toHaveAttribute('data-slot', 'drawer-panel')
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(trigger).toHaveFocus())
+    expect(body.closest('[inert]')).toBeNull()
+
+    await user.keyboard('{ArrowDown}{ArrowDown}')
+    await waitFor(() => expect(screen.getByRole('option', { name: 'Closed' })).toHaveFocus())
+    await user.keyboard('{Enter}')
+    expect(changed).toHaveBeenCalledExactlyOnceWith('closed')
+    await waitFor(() => expect(trigger).toHaveFocus())
+    expect(body.closest('[inert]')).toBeNull()
+  })
+
   it('uses native keyboard and form behavior for switches and mixed checkboxes', async () => {
     const user = userEvent.setup()
     render(<form aria-label="Options">
