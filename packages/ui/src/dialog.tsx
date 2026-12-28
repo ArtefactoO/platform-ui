@@ -133,7 +133,7 @@ export function Dialog({
                 data-slot="dialog-body"
                 className={bodyLayout === 'contained'
                   ? 'flex min-h-0 min-w-0 flex-1 overflow-hidden'
-                  : 'min-h-0 flex-1 overflow-y-auto overscroll-contain p-4'}
+                  : 'min-h-0 flex-1 overflow-y-auto scrollbar-gutter-stable overscroll-contain p-4'}
               >
                 {description != null && descriptionVisible && (
                   <DialogPrimitive.Description asChild>

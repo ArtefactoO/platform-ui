@@ -1,9 +1,10 @@
-import { useRef, useState, type ReactNode } from 'react'
+import { useMemo, useRef, type ReactNode } from 'react'
 import {
   flexRender,
   aggregationFns,
   columnFilteringFeature,
   columnGroupingFeature,
+  columnResizingFeature,
   columnSizingFeature,
   columnVisibilityFeature,
   createExpandedRowModel,
@@ -27,6 +28,7 @@ import { useVirtualizer } from '@tanstack/react-virtual'
 import { useUIStrings } from '@sintezza/platform-ui-core/i18n'
 import { Button } from './button'
 import { cn } from './cn'
+import { useTablePreferences, type ColumnWidthLimits } from './data-table-preferences'
 import { ErrorState } from './empty-state'
 import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, ChevronsUpDown } from './icons'
 import { Skeleton } from './skeleton'
@@ -35,6 +37,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '.
 const features = tableFeatures({
   columnFilteringFeature,
   columnGroupingFeature,
+  columnResizingFeature,
   columnSizingFeature,
   columnVisibilityFeature,
   rowAggregationFeature,
@@ -66,6 +69,8 @@ export interface DataTableProps<T extends RowData> {
   empty?: ReactNode
   onRowClick?: (row: T) => void
   selectedRowId?: string
+  persistKey?: string
+  enableColumnResizing?: boolean
   defaultSorting?: SortingState
   sorting?: SortingState
   onSortingChange?: OnChangeFn<SortingState>
@@ -78,6 +83,35 @@ export interface DataTableProps<T extends RowData> {
   virtual?: { rowHeight: number; height: number }
 }
 
+function columnId<T extends RowData>(column: ColumnDef<T>) {
+  return column.id ?? ('accessorKey' in column && column.accessorKey != null
+    ? String(column.accessorKey).replaceAll('.', '_')
+    : typeof column.header === 'string' ? column.header : undefined)
+}
+
+function leafIds<T extends RowData>(columns: readonly ColumnDef<T>[]): string[] {
+  return columns.flatMap(column => {
+    if ('columns' in column && column.columns?.length) return leafIds(column.columns)
+    const id = columnId(column)
+    return id === undefined ? [] : [id]
+  })
+}
+
+function sizeColumns<T extends RowData>(columns: readonly ColumnDef<T>[], limits: Map<string, ColumnWidthLimits>): ColumnDef<T>[] {
+  return columns.map(column => {
+    if ('columns' in column && column.columns?.length) return { ...column, columns: sizeColumns(column.columns, limits) }
+    const sortable = column.enableSorting !== false && ('accessorKey' in column || 'accessorFn' in column)
+    // Fit two 44 px touch controls and leave room for the header label.
+    const floor = column.enableResizing === false ? (sortable ? 44 : 0) : 96
+    const minSize = Math.max(column.minSize ?? 20, floor)
+    const maxSize = Math.max(column.maxSize ?? Number.MAX_SAFE_INTEGER, minSize)
+    const id = columnId(column)
+    if (id !== undefined) limits.set(id, { minSize, maxSize })
+    return { ...column, minSize, maxSize }
+  })
+}
+
+const unsorted: SortingState = []
 const ungrouped: GroupingState = []
 
 export function DataTable<T extends RowData>({
@@ -89,7 +123,9 @@ export function DataTable<T extends RowData>({
   empty,
   onRowClick,
   selectedRowId,
-  defaultSorting,
+  persistKey,
+  enableColumnResizing = false,
+  defaultSorting = unsorted,
   sorting,
   onSortingChange,
   grouping = ungrouped,
@@ -99,17 +135,25 @@ export function DataTable<T extends RowData>({
   sticky = false,
 }: DataTableProps<T>) {
   const { t } = useUIStrings()
-  const [localSorting, setLocalSorting] = useState<SortingState>(() => defaultSorting ?? [])
+  const persistedIds = useMemo(() => persistKey ? new Set(leafIds(columns)) : undefined, [columns, persistKey])
+  const sizing = useMemo(() => {
+    if (!enableColumnResizing) return
+    const limits = new Map<string, ColumnWidthLimits>()
+    return { columns: sizeColumns(columns, limits), limits }
+  }, [columns, enableColumnResizing])
+  const preferences = useTablePreferences(persistedIds, persistKey, defaultSorting, sorting, sizing?.limits)
   const cellSizing = density === 'comfortable' ? 'h-12 px-4' : undefined
   const scrollRef = useRef<HTMLDivElement>(null)
   const table = useTable({
     features,
     data: rows,
-    columns,
+    columns: sizing?.columns ?? columns,
     getRowId,
-    state: { sorting: sorting ?? localSorting, grouping },
+    state: { sorting: preferences.sorting, grouping, columnSizing: preferences.columnSizing },
+    enableColumnResizing,
+    onColumnSizingChange: preferences.setColumnSizing,
     onSortingChange: (update) => {
-      if (sorting === undefined) setLocalSorting(update)
+      if (sorting === undefined) preferences.setLocalSorting(update)
       onSortingChange?.(update)
     },
     autoResetExpanded: false,
@@ -162,10 +206,17 @@ export function DataTable<T extends RowData>({
       style={virtualEnabled ? { height: virtual.height } : undefined}
     >
       <Table
+        className={enableColumnResizing ? 'min-w-0 table-fixed' : undefined}
+        style={enableColumnResizing ? { width: table.getTotalSize() } : undefined}
         aria-label={label}
         aria-busy={state.kind === 'loading'}
         aria-rowcount={virtualEnabled ? visibleRows.length + headers.length : undefined}
       >
+        {enableColumnResizing && (
+          <colgroup>{table.getVisibleLeafColumns().map(column => (
+            <col key={column.id} style={{ width: column.getSize() }} />
+          ))}</colgroup>
+        )}
         <TableHeader className={virtualEnabled || sticky ? 'sticky top-0 z-10 bg-panel/90 backdrop-blur-sm' : undefined}>
           {headers.map((group) => (
             <TableRow key={group.id}>
@@ -173,19 +224,50 @@ export function DataTable<T extends RowData>({
                 const sort = header.column.getIsSorted()
                 const label = flexRender(header.column.columnDef.header, header.getContext())
                 const SortIcon = sort === 'asc' ? ArrowUp : sort === 'desc' ? ArrowDown : ChevronsUpDown
+                const resizable = enableColumnResizing && !header.isPlaceholder && header.subHeaders.length === 0 && header.column.getCanResize()
+                const minWidth = header.column.columnDef.minSize ?? 20
+                const maxWidth = header.column.columnDef.maxSize ?? Number.MAX_SAFE_INTEGER
+                const heading = header.isPlaceholder ? null : header.column.getCanSort() ? (
+                  <Button variant="ghost" size="sm" onClick={() => header.column.toggleSorting()}
+                    className={enableColumnResizing ? 'min-w-[24px] flex-1 justify-start gap-1 px-1 focus-visible:-outline-offset-2' : undefined}>
+                    {enableColumnResizing ? <span className="truncate" title={typeof label === 'string' ? label : undefined}>{label}</span> : label}
+                    <SortIcon className="size-3.5 shrink-0" aria-hidden="true" />
+                  </Button>
+                ) : enableColumnResizing ? <span className="min-w-0 flex-1 truncate px-1">{label}</span> : label
                 return (
                   <TableHead
                     key={header.id}
-                    className={density === 'comfortable' ? 'h-11 px-4' : undefined}
+                    className={cn(density === 'comfortable' && 'h-11 px-4', enableColumnResizing && 'p-0')}
                     colSpan={header.colSpan}
                     scope={header.colSpan > 1 ? 'colgroup' : 'col'}
                     aria-sort={sort === 'asc' ? 'ascending' : sort === 'desc' ? 'descending' : undefined}
                   >
-                    {header.isPlaceholder ? null : header.column.getCanSort() ? (
-                      <Button variant="ghost" size="sm" onClick={() => header.column.toggleSorting()}>
-                        {label}<SortIcon className="size-3.5" aria-hidden="true" />
-                      </Button>
-                    ) : label}
+                    {enableColumnResizing ? (
+                      <div className="flex min-w-0 items-center">
+                        {heading}
+                        {resizable && (
+                          <div
+                            role="separator" aria-orientation="vertical" tabIndex={0}
+                            aria-label={t('resizeColumn', { column: typeof label === 'string' ? label : header.column.id })}
+                            aria-valuemin={minWidth} aria-valuemax={maxWidth} aria-valuenow={header.getSize()}
+                            className="ui-table-resize-handle grid min-h-6 w-6 shrink-0 cursor-col-resize touch-none place-items-center focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
+                            onMouseDown={header.getResizeHandler()}
+                            onTouchStart={header.getResizeHandler()}
+                            onKeyDown={event => {
+                              if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+                              event.preventDefault()
+                              const direction = getComputedStyle(event.currentTarget).direction === 'rtl' ? -1 : 1
+                              const delta = (event.key === 'ArrowLeft' ? -8 : 8) * direction
+                              const width = Math.min(maxWidth, Math.max(minWidth, header.column.getSize() + delta))
+                              table.setColumnSizing(previous => ({ ...previous, [header.column.id]: width }))
+                            }}
+                            onDoubleClick={() => header.column.resetSize()}
+                          >
+                            <span className="h-4 w-0.5 rounded bg-line-strong" />
+                          </div>
+                        )}
+                      </div>
+                    ) : heading}
                   </TableHead>
                 )
               })}
@@ -238,7 +320,7 @@ export function DataTable<T extends RowData>({
                     ) : row.getVisibleCells().map((cell) => (
                       <TableCell
                         key={cell.id}
-                        className={cellSizing}
+                        className={cn(cellSizing, enableColumnResizing && 'overflow-hidden')}
                         overflow={virtualEnabled ? 'nowrap' : 'wrap'}
                         style={rowStyle}
                       >

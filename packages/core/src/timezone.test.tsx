@@ -1,5 +1,5 @@
 // @vitest-environment-options {"url":"https://app.example.org/account"}
-import { act, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it } from 'vitest'
 import { createI18n, useUILanguageControl } from './i18n'
@@ -171,4 +171,25 @@ it.each([
   expect(screen.getByRole('status')).toHaveTextContent(expected)
   expect(localStorage.getItem(STORAGE_KEY)).toBe(storage)
   if (cookie) expect(document.cookie).toContain(`${STORAGE_KEY}=${encodeURIComponent(cookie)}`)
+})
+
+it.each(['focus', 'visibilitychange'])('refreshes a missed same-value write on %s and keeps the draft', trigger => {
+  function Probe() {
+    return <><output>{useTimezone().timeZone}</output><input aria-label="Draft" defaultValue="unsaved" /></>
+  }
+
+  localStorage.setItem(STORAGE_KEY, 'UTC')
+  render(<TimezoneProvider storageKey={STORAGE_KEY}><Probe /></TimezoneProvider>)
+  const draft = screen.getByRole('textbox', { name: 'Draft' })
+  fireEvent.change(draft, { target: { value: 'typing…' } })
+  expect(screen.getByRole('status')).toHaveTextContent('UTC')
+
+  localStorage.setItem(STORAGE_KEY, 'Asia/Tokyo')
+  localStorage.setItem(STORAGE_KEY, 'Asia/Tokyo')
+  expect(screen.getByRole('status')).toHaveTextContent('UTC')
+  act(() => (trigger === 'focus' ? window : document).dispatchEvent(new Event(trigger)))
+
+  expect(screen.getByRole('status')).toHaveTextContent('Asia/Tokyo')
+  expect(screen.getByRole('textbox', { name: 'Draft' })).toBe(draft)
+  expect(draft).toHaveValue('typing…')
 })

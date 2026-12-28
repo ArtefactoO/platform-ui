@@ -7,6 +7,41 @@ import { useModalPopoverPortal } from './modal-popover-portal'
 import { usePopoverSurfaceExit } from './popover-motion'
 import { usePointerFocusVisibility } from './pointer-focus-visibility'
 
+const radixHidden = '[data-aria-hidden][aria-hidden="true"]'
+
+function useInertSelectBackground(trigger: HTMLElement | null, open: boolean) {
+  useEffect(() => {
+    if (!trigger || !open) return
+    const { ownerDocument: doc } = trigger
+    const owned = new Set<HTMLElement>()
+    const sync = () => {
+      for (const element of owned) {
+        if (!element.matches(radixHidden)) {
+          element.removeAttribute('inert')
+          owned.delete(element)
+        }
+      }
+      for (const element of doc.querySelectorAll<HTMLElement>(radixHidden)) {
+        if (element.hasAttribute('inert') || element.contains(doc.activeElement)) continue
+        element.setAttribute('inert', '')
+        owned.add(element)
+      }
+    }
+
+    // Radix excludes its background from the accessibility tree. Keep the same
+    // nodes out of sequential focus until the listbox closes.
+    const observer = new MutationObserver(sync)
+    observer.observe(doc.body, { subtree: true, attributes: true, attributeFilter: ['aria-hidden', 'data-aria-hidden'] })
+    doc.addEventListener('focusin', sync)
+    sync()
+    return () => {
+      observer.disconnect()
+      doc.removeEventListener('focusin', sync)
+      for (const element of owned) element.removeAttribute('inert')
+    }
+  }, [trigger, open])
+}
+
 export interface SelectOption {
   value: string
   label: string
@@ -35,6 +70,7 @@ export function Select({
   const surfaceExit = usePopoverSurfaceExit(trigger)
   const focus = usePointerFocusVisibility()
   const [open, setOpen] = useState(false)
+  useInertSelectBackground(trigger, open && !disabled)
 
   useEffect(() => {
     if (disabled) setOpen(false)
@@ -89,9 +125,19 @@ export function Select({
         <Primitive.Icon asChild><ChevronDown aria-hidden="true" className="size-4 shrink-0" /></Primitive.Icon>
       </Primitive.Trigger>
       <Primitive.Portal container={container}>
-        {portalLabel ? (
+        {container ? (portalLabel ? (
           <section className="relative z-[70]" aria-label={open && !disabled ? portalLabel : undefined}>{content}</section>
-        ) : content}
+        ) : content) : (
+          <div
+            role={open && !disabled ? 'dialog' : undefined}
+            aria-modal={open && !disabled ? true : undefined}
+            aria-labelledby={open && !disabled && !portalLabel ? aria['aria-labelledby'] : undefined}
+            aria-label={open && !disabled ? portalLabel ?? aria['aria-label'] ?? placeholder ?? t('selectPlaceholder') : undefined}
+            className="pointer-events-none fixed inset-0 z-[60]"
+          >
+            {content}
+          </div>
+        )}
       </Primitive.Portal>
     </Primitive.Root>
   )

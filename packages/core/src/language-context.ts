@@ -1,4 +1,4 @@
-import { createContext, useContext } from 'react'
+import { createContext, useCallback, useContext } from 'react'
 import { localeName, translateMessage, type Language, type LanguageCode, type MessageValues } from './messages.mjs'
 import { uiMessages } from './ui-messages'
 
@@ -30,12 +30,10 @@ export function useUIStrings(requestedLanguage?: LanguageCode) {
   const currentLanguage = useUILanguage<LanguageCode>()
   const control = useUILanguageControl<LanguageCode>()
   const language = requestedLanguage ?? currentLanguage
-  return {
-    locale: localeName(language, control?.locales),
-    t: (key: UIMessageKey, values?: MessageValues) => {
-      const override = control?.uiMessages?.[key]
-      const catalog = override ? { [key]: { ...uiMessages[key], ...override } } : uiMessages
-      return translateMessage<string>(catalog, language, key, values, control?.fallbackLanguage)
-    },
-  }
+  const t = useCallback((key: UIMessageKey, values?: MessageValues) => {
+    const override = control?.uiMessages?.[key]
+    const catalog = override ? { [key]: { ...uiMessages[key], ...override } } : uiMessages
+    return translateMessage<string>(catalog, language, key, values, control?.fallbackLanguage)
+  }, [control, language])
+  return { locale: localeName(language, control?.locales), t }
 }

@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import { useEffect, useMemo, useState, type ComponentProps } from 'react'
 import {
   Button, Checkbox, DataTable, Drawer, DropdownMenu, DropdownMenuItem, IconButton,
-  Kbd, Popover, SegmentedControl, SplitButton, Switch, Tabs, ThemeControls, TimeRangePicker, Timeline, useHotkeys,
+  Kbd, Popover, SegmentedControl, SplitButton, Switch, Tabs, ThemeControls, TimeRangePicker, Timeline, Tooltip, useHotkeys,
   type TimeRangeValue,
 } from '@sintezza/platform-ui-react'
 import { customThemeSwatches, serializeTheme, type ThemeContrast, type ThemeMode } from '@sintezza/platform-ui-core'
@@ -182,3 +182,24 @@ export const CustomTheme: StoryObj = {
     </Provider>
   ),
 }
+
+function OverlayPortalsExample() {
+  const [selected, setSelected] = useState(false)
+  return (
+    <main aria-label="Overlay examples" style={{ margin: '80px 0 0 48px', width: 240, height: 92, overflow: 'hidden' }}>
+      <div className="flex h-11 items-center">
+        <Tooltip content="UTC" delay={0}>
+          {description => <Button {...description}>Timestamp</Button>}
+        </Tooltip>
+      </div>
+      <div className="flex h-11 items-center">
+        <DropdownMenu trigger={<Button>Open options</Button>}>
+          <DropdownMenuItem onSelect={() => setSelected(true)}>Alternate</DropdownMenuItem>
+        </DropdownMenu>
+      </div>
+      <output className="sr-only">{selected ? 'Alternate selected' : ''}</output>
+    </main>
+  )
+}
+
+export const OverlayPortals: StoryObj = { render: () => <OverlayPortalsExample /> }

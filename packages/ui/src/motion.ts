@@ -1,7 +1,8 @@
 import { MOTION_DURATION, MOTION_EASE } from '@sintezza/platform-ui-core'
 
 export { MOTION_DURATION, MOTION_EASE } from '@sintezza/platform-ui-core'
-export { AnimatePresence, MotionConfig } from 'motion/react'
+export { AnimatePresence, MotionConfig, motion, useIsPresent, useReducedMotion } from 'motion/react'
+export type { HTMLMotionProps, MotionProps } from 'motion/react'
 
 export const MOTION_TRANSITION = {
   overlay: { duration: MOTION_DURATION.state, ease: MOTION_EASE.feedback },

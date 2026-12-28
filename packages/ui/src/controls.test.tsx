@@ -66,6 +66,33 @@ describe('operator controls', () => {
     }
   })
 
+  it('ignores a previous menu’s deferred close autofocus after reopening', async () => {
+    const onCloseAutoFocus = vi.fn()
+    const menu = (open: boolean) => (
+      <DropdownMenu open={open} onCloseAutoFocus={onCloseAutoFocus} trigger={<Button>Open options</Button>}>
+        <DropdownMenuItem>Alternate</DropdownMenuItem>
+      </DropdownMenu>
+    )
+
+    vi.useFakeTimers()
+    try {
+      const { rerender } = render(menu(true))
+      expect(screen.getByRole('menuitem', { name: 'Alternate' })).toBeVisible()
+      rerender(menu(false))
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+      rerender(menu(true))
+      await act(() => vi.runOnlyPendingTimersAsync())
+      expect(screen.getByRole('menuitem', { name: 'Alternate' })).toBeVisible()
+      expect(onCloseAutoFocus).not.toHaveBeenCalled()
+
+      rerender(menu(false))
+      await act(() => vi.runOnlyPendingTimersAsync())
+      expect(onCloseAutoFocus).toHaveBeenCalledOnce()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('navigates tabs and selects a segment from the keyboard', async () => {
     const user = userEvent.setup()
     const { container } = render(<main>
@@ -137,6 +164,27 @@ describe('operator controls', () => {
     expect(actions).toHaveAttribute('data-ui-pointer-focus')
     await user.keyboard('{ArrowDown}')
     expect(actions).not.toHaveAttribute('data-ui-pointer-focus')
+  })
+
+  it('makes the Radix-hidden background inert while a nested select is open', async () => {
+    const user = userEvent.setup()
+    const { container } = render(<>
+      <button>Background</button>
+      <Popover label="Filters" trigger={<Button>Open filters</Button>}>
+        <Select aria-label="State" defaultValue="open" options={[{ value: 'open', label: 'Open' }]} />
+      </Popover>
+    </>)
+    await user.click(screen.getByRole('button', { name: 'Open filters' }))
+    const trigger = screen.getByRole('combobox', { name: 'State' })
+    trigger.focus()
+    await user.keyboard('{ArrowDown}')
+    expect(screen.getByRole('option', { name: 'Open' })).toHaveFocus()
+    await waitFor(() => expect(container).toHaveAttribute('inert'))
+    expect(container).toHaveAttribute('aria-hidden', 'true')
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(trigger).toHaveFocus())
+    expect(container).not.toHaveAttribute('inert')
+    expect(container).not.toHaveAttribute('aria-hidden')
   })
 
   it('uses native keyboard and form behavior for switches and mixed checkboxes', async () => {
