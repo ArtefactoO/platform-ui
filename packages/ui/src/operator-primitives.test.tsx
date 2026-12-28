@@ -21,6 +21,40 @@ afterEach(() => {
 })
 
 describe('DateTimeInput', () => {
+  it('reports draft validity transitions while preserving the committed value', async () => {
+    const user = userEvent.setup()
+    const changed = vi.fn()
+    const validity = vi.fn()
+    function Fixture() {
+      const [value, setValue] = useState('')
+      return <DateTimeInput label="Срок" value={value}
+        min="2032-02-28T09:00"
+        onChange={next => { changed(next); setValue(next) }}
+        onDraftValidityChange={valid => validity(valid)}
+      />
+    }
+    render(<Fixture />)
+    const field = screen.getByRole('textbox', { name: 'Срок' })
+    const type = (value: string) => fireEvent.change(field, { target: { value } })
+
+    expect(validity).not.toHaveBeenCalled()
+    type('29.02.')
+    type('31.02.2032 10:00')
+    type('28.02.2032 08:00')
+    expect(validity.mock.calls).toEqual([[false]])
+    expect(changed).not.toHaveBeenCalled()
+    type('29.02.2032 10:00')
+    expect(changed).toHaveBeenLastCalledWith('2032-02-29T10:00')
+    type('29.02.')
+    type('')
+    expect(changed).toHaveBeenLastCalledWith('')
+    type('broken')
+    await user.click(screen.getByRole('button', { name: 'Открыть календарь' }))
+    await user.click(screen.getByRole('button', { name: 'Очистить' }))
+    expect(changed).toHaveBeenLastCalledWith('')
+    expect(validity.mock.calls).toEqual([[false], [true], [false], [true], [false], [true]])
+  })
+
   it('navigates days and months, applies a time and restores focus inside a dialog', async () => {
     const user = userEvent.setup()
     const changed = vi.fn()

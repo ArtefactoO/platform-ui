@@ -284,6 +284,36 @@ describe('AccountMenu', () => {
     expect(popover).toBeInTheDocument()
   })
 
+  it('keeps the selected time zone tooltip inside the account dialog', async () => {
+    const user = userEvent.setup()
+    function showPopover(this: HTMLElement) {
+      this.style.display = 'block'
+    }
+    const original = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'showPopover')
+    Object.defineProperty(HTMLElement.prototype, 'showPopover', { configurable: true, value: showPopover })
+    try {
+      render(<main>
+        <TimezoneProvider storageKey={KEYS.tz}>
+          <AccountMenu user={{ name: 'Jane Doe' }} />
+        </TimezoneProvider>
+      </main>)
+      await user.click(screen.getByRole('button', { name: 'Jane Doe, Профиль и настройки' }))
+      const popover = screen.getByRole('dialog', { name: 'Профиль и настройки' })
+      await user.click(within(popover).getByRole('button', { name: /Часовой пояс/ }))
+      await user.type(within(popover).getByRole('combobox'), 'Asia/Tokyo')
+      await user.click(within(popover).getByRole('option', { name: /Asia\/Tokyo/ }))
+
+      const target = within(popover).getByRole('button', { name: /Asia\/Tokyo/ })
+      await user.hover(target)
+      const hint = await within(popover).findByRole('tooltip')
+      expect(hint).toHaveTextContent('Asia/Tokyo')
+      expect((await axe(document.body, { runOnly: ['region'] })).violations).toEqual([])
+    } finally {
+      if (original) Object.defineProperty(HTMLElement.prototype, 'showPopover', original)
+      else Reflect.deleteProperty(HTMLElement.prototype, 'showPopover')
+    }
+  })
+
   it('supports keyboard navigation via aria-activedescendant while keeping focus in search input and passes axe', async () => {
     const user = userEvent.setup()
     render(

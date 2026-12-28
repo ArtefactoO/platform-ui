@@ -1,9 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="96" height="20" viewBox="0 0 96 20" role="img" aria-label="npm: v0.17.1">
-  <title>npm: v0.17.1</title>
+<svg xmlns="http://www.w3.org/2000/svg" width="96" height="20" viewBox="0 0 96 20" role="img" aria-label="npm: v0.17.2">
+  <title>npm: v0.17.2</title>
   <rect width="38" height="20" fill="#29323c"/>
   <rect x="38" width="58" height="20" fill="#d98b52"/>
   <g font-family="Verdana,Geneva,DejaVu Sans,sans-serif" text-rendering="geometricPrecision" font-size="11" text-anchor="middle">
     <text x="19" y="14" fill="#eef3f8">npm</text>
-    <text x="67" y="14" fill="#181e25" font-weight="600">v0.17.1</text>
+    <text x="67" y="14" fill="#181e25" font-weight="600">v0.17.2</text>
   </g>
 </svg>

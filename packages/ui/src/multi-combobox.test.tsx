@@ -6,11 +6,12 @@ import { MultiCombobox } from './multi-combobox'
 import { Dialog } from './dialog'
 import { Drawer } from './drawer'
 
-function Example() {
+function Example({ contentAriaLabel }: { contentAriaLabel?: string }) {
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
   return (
     <MultiCombobox
       label="Роли подключения"
+      contentAriaLabel={contentAriaLabel}
       selected={selected}
       onChange={setSelected}
       options={[
@@ -22,6 +23,16 @@ function Example() {
 }
 
 describe('MultiCombobox', () => {
+  it.each([
+    [undefined, 'Роли подключения'],
+    ['Выбор ролей', 'Выбор ролей'],
+  ])('names the dialog when contentAriaLabel is %s', async (contentAriaLabel, name) => {
+    const user = userEvent.setup()
+    render(<Example contentAriaLabel={contentAriaLabel} />)
+    await user.click(screen.getByRole('combobox', { name: 'Роли подключения' }))
+    expect(screen.getByRole('dialog', { name })).toHaveAttribute('data-slot', 'multi-combobox-content')
+  })
+
   it.each([
     ['dialog', true], ['drawer', true], ['dialog', false], ['drawer', false],
   ] as const)('dismisses only the picker inside %s and preserves overlay-close=%s', async (kind, closeOnOverlayClick) => {

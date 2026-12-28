@@ -12,6 +12,8 @@ export interface DateTimeInputProps {
   /** Wall-clock date and time in YYYY-MM-DDTHH:mm format, or an empty string. */
   value: string
   onChange: (value: string) => void
+  /** Reports transitions in text validity. Empty drafts are valid. */
+  onDraftValidityChange?: (valid: boolean) => void
   label: string
   id?: string
   min?: string
@@ -70,7 +72,7 @@ function currentValue(timeZone: string | undefined, now = new Date()): string {
 }
 
 export function DateTimeInput({
-  value, onChange, label, id, min, max, timeZone, timeZoneLabel = timeZone,
+  value, onChange, onDraftValidityChange, label, id, min, max, timeZone, timeZoneLabel = timeZone,
   disabled, invalid, required, describedBy, placeholder, className,
 }: DateTimeInputProps) {
   const { t } = useUIStrings()
@@ -97,13 +99,22 @@ export function DateTimeInput({
     : minimum ? t('dateTimeRangeMin', { min: toText(minimum, language) })
       : maximum ? t('dateTimeRangeMax', { max: toText(maximum, language) })
         : t('dateTimeOutOfRange')
-  const inputError = inputCandidate && (!dateTimeParts(inputCandidate)
-    ? t('dateTimeInvalid', { format: t('timeRangeInputFormat') }) : !inRange(inputCandidate) ? rangeError : '')
+  const invalidDate = inputCandidate !== '' && !dateTimeParts(inputCandidate)
+  const outOfRange = inputCandidate !== '' && !inRange(inputCandidate)
+  const draftValid = !invalidDate && !outOfRange
+  const previousDraftValid = useRef(draftValid)
+  const inputError = invalidDate ? t('dateTimeInvalid', { format: t('timeRangeInputFormat') }) : outOfRange ? rangeError : ''
   const visibleError = touched && !disabled && inputError
 
   useLayoutEffect(() => {
     inputRef.current?.setCustomValidity(inputError || '')
   }, [inputError])
+
+  useLayoutEffect(() => {
+    if (previousDraftValid.current === draftValid) return
+    previousDraftValid.current = draftValid
+    onDraftValidityChange?.(draftValid)
+  }, [draftValid, onDraftValidityChange])
 
   function changeText(next: string) {
     const candidate = fromText(next)

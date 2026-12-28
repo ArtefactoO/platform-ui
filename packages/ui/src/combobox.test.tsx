@@ -51,6 +51,20 @@ describe('Combobox', () => {
     expect(search).toHaveFocus()
   })
 
+  it.each([
+    [{ label: 'Движок', contentAriaLabel: 'Выбор движка' }, 'Движок', 'Выбор движка'],
+    [{ label: 'Движок' }, 'Движок', 'Движок'],
+    [{ placeholder: 'Движок', contentAriaLabel: ' ' }, 'Движок', 'Движок'],
+    [{}, 'Выберите значение…', 'Выберите значение…'],
+  ] as const)('names the open dialog with explicit and fallback labels (%j)', async (props, triggerName, dialogName) => {
+    const user = userEvent.setup()
+    render(<Combobox {...props} options={options} onValueChange={vi.fn()} />)
+
+    await user.click(screen.getByRole('combobox', { name: triggerName }))
+    const dialog = screen.getByRole('dialog', { name: dialogName })
+    expect(dialog).toHaveAttribute('data-slot', 'combobox-content')
+  })
+
   it('filters options from the search input', async () => {
     const user = userEvent.setup()
     render(<ControlledCombobox />)
