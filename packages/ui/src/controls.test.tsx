@@ -272,16 +272,16 @@ describe('operator controls', () => {
     }
     const { rerender } = render(<Example enabled />)
     for (const name of ['Input', 'Text', 'Select']) {
-      fireEvent.keyDown(screen.getByLabelText(name), { key: 'r' })
+      fireEvent.keyDown(screen.getByLabelText(name), { key: 'r', code: 'KeyR' })
     }
-    fireEvent.keyDown(screen.getByText('Editable'), { key: 'r' })
+    fireEvent.keyDown(screen.getByText('Editable'), { key: 'r', code: 'KeyR' })
     const action = screen.getByRole('button', { name: 'Action' })
-    fireEvent.keyDown(action, { key: 'r', isComposing: true })
+    fireEvent.keyDown(action, { key: 'r', code: 'KeyR', isComposing: true })
     expect(run).not.toHaveBeenCalled()
-    fireEvent.keyDown(action, { key: 'r' })
+    fireEvent.keyDown(action, { key: 'r', code: 'KeyR' })
     expect(run).toHaveBeenCalledOnce()
     rerender(<Example enabled={false} />)
-    fireEvent.keyDown(action, { key: 'r' })
+    fireEvent.keyDown(action, { key: 'r', code: 'KeyR' })
     expect(run).toHaveBeenCalledOnce()
   })
 })

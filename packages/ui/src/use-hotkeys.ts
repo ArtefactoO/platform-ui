@@ -25,7 +25,7 @@ export interface UseHotkeysOptions {
 export function useHotkeys(bindings: HotkeyBindings, { enabled = true, ignoreInDialog = true, allowInDialog = false, scopeRef }: UseHotkeysOptions = {}) {
   useEffect(() => {
     if (!enabled) return
-    const handleBindings = createKeybindingsHandler(bindings)
+    const handleBindings = createKeybindingsHandler(bindings, { ignore: () => false })
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.isComposing || event.repeat || isEditable(event)) return
       const scope = scopeRef?.current

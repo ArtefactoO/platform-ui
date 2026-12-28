@@ -1,8 +1,7 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import type { ColumnDef, SortingState } from '@tanstack/react-table'
 import { describe, expect, it, vi } from 'vitest'
-import { DataTable } from './data-table'
+import { DataTable, type ColumnDef, type SortingState } from './data-table'
 
 const rows = [
   { id: 'a', name: 'Queue latency', group: 'Queue' },
@@ -45,7 +44,7 @@ describe('data table controls', () => {
       {...base} columns={withAction} grouping={['group']} selectedRowId="a"
       onRowClick={select} density="comfortable"
     />)
-    const expand = screen.getByRole('button', { name: 'Развернуть группу Queue' })
+    const expand = screen.getByRole('button', { name: /Queue\s*2/, expanded: false })
     expect(expand).toHaveAttribute('aria-expanded', 'false')
     expect(screen.queryByText('Queue latency')).not.toBeInTheDocument()
     await user.click(expand)
@@ -59,8 +58,21 @@ describe('data table controls', () => {
     await user.click(within(row).getByRole('button'))
     expect(link).toHaveBeenCalledOnce()
     expect(select).toHaveBeenCalledOnce()
-    await user.click(screen.getByRole('button', { name: 'Свернуть группу Queue' }))
+    await user.click(screen.getByRole('button', { name: /Queue\s*2/, expanded: true }))
     expect(row).not.toBeInTheDocument()
+  })
+
+  it('uses filtered rows supplied by the caller when grouping and sorting', async () => {
+    const { rerender } = render(<DataTable {...base} defaultSorting={[{ id: 'name', desc: true }]} />)
+    const filteredRows = rows.filter(row => row.group === 'Queue')
+    rerender(<DataTable {...base} rows={filteredRows} grouping={['group']}
+      defaultSorting={[{ id: 'name', desc: true }]} />)
+    await userEvent.click(screen.getByRole('button', { name: /Queue\s*2/, expanded: false }))
+
+    expect(screen.getAllByRole('cell').map(cell => cell.textContent)).toEqual([
+      'Queue2', 'Queue throughput', 'Queue', 'Queue latency', 'Queue',
+    ])
+    expect(screen.queryByText('Worker unavailable')).not.toBeInTheDocument()
   })
 
   it('keeps virtual headers sticky and reports full row count', () => {

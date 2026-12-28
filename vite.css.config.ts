@@ -51,7 +51,7 @@ export default defineConfig({
   build: {
     emptyOutDir: false,
     assetsInlineLimit: 0,
-    rollupOptions: {
+    rolldownOptions: {
       input: { [entry]: resolve(`src/${entry}.css`) },
       output: {
         assetFileNames: ({ names }) => names.some((name) => name.endsWith('.css'))

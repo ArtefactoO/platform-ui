@@ -5,7 +5,7 @@ import { useUIStrings } from '@sintezza/platform-ui-core/i18n'
 import { cn } from './cn'
 import { Check, Info } from './icons'
 import type { ReactNode } from 'react'
-import { moveSpotlight } from './spotlight'
+import { spotlightHandlers } from './spotlight'
 import { Tooltip } from './tooltip'
 import { selectionSurfaceClassName } from './selection-state'
 
@@ -34,7 +34,7 @@ export function RadioOptionCard({
   const { t } = useUIStrings()
   return (
     <label
-      onPointerMove={spotlight ? moveSpotlight : undefined}
+      {...(spotlight ? spotlightHandlers : undefined)}
       className={cn(
         'ui-control-feedback group flex min-h-16 w-full cursor-pointer items-center gap-3 rounded-lg border border-line/80 px-3.5 py-3',
         spotlight && 'ui-spotlight',

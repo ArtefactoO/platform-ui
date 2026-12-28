@@ -1,5 +1,11 @@
 # @sintezza/platform-ui-react
 
+## 0.17.0
+
+- Обновлены Motion до 15.0, Tinykeys до 4.0, TanStack Table до 9.3 и NumberFlow до 0.6.
+- Для `DataTable` импортируйте `ColumnDef<Row>` и типы состояния из `@sintezza/platform-ui-react/data-table` или корня пакета. В колонках с явным алгоритмом сортировки замените `sortingFn` на `sortFn`. Пользовательским колонкам доступны `column.getCanFilter()`, `column.getSize()` и `row.getIsSelected()`.
+- Spotlight поддерживает мышь и стилус на гибридных устройствах. Публичные `spotlightHandlers`, `moveSpotlight` и `clearSpotlight` подключают эффект к своим карточкам с классом `ui-spotlight`. Касание и уход указателя скрывают градиент.
+
 ## 0.16.7
 
 - Фиксирует высоту шапки сайдбара на 56 px. Добавляет слот `sidebarSearch`, кнопку `SidebarSearchTrigger` и соответствующий вариант триггера `CommandPalette`.

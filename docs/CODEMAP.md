@@ -16,7 +16,7 @@
 | Module | Files | Key Exported Symbols / Notes |
 |---|---:|---|
 | `packages/core/src` | 13 | Общий пакет токенов, иконок, локализации и часовых поясов. — `AdaptivePollOptions` (iface), `AdaptivePollStage` (iface), `CustomTheme` (iface), `FormatDateTimeInTimeZoneOptions` (iface), `I18nOptions` (iface), `RelativeTimeOptions` (iface), `SmartDateTimeOptions` (iface), `TimeFormatOptions` (iface), `TimeZoneOption` (iface), `TimezoneContextValue` (iface) (+55) |
-| `packages/ui/src` | 93 | React-компоненты на токенах и контрактах @sintezza/platform-ui-core. — `AboutDialogEntry` (iface), `AboutDialogProps` (iface), `AccountMenuAction` (iface), `AccountMenuProps` (iface), `AccountMenuUser` (iface), `AccountTriggerProps` (iface), `ActionPreviewProps` (iface), `AnimatedNumberProps` (iface), `AppShellProps` (iface), `AppShellSidebarContext` (iface) (+287) |
+| `packages/ui/src` | 93 | React-компоненты на токенах @sintezza/platform-ui-core. Для своих карточек используйте класс `ui-spotlight` и публичные обработчики `spotlightHandlers` из `@sintezza/platform-ui-react`. — `AboutDialogEntry` (iface), `AboutDialogProps` (iface), `AccountMenuAction` (iface), `AccountMenuProps` (iface), `AccountMenuUser` (iface), `AccountTriggerProps` (iface), `ActionPreviewProps` (iface), `AnimatedNumberProps` (iface), `AppShellProps` (iface), `AppShellSidebarContext` (iface) (+290) |
 
 ## Frontend
 
@@ -24,12 +24,13 @@
 
 - `packages/ui/src/button.tsx`: `Button`, `ButtonProps`, `ButtonSize`, `ButtonVariant`, `buttonClassName`
 - `packages/ui/src/card.tsx`: `Card`, `CardProps`, `PageSurfaceHeader`, `PageSurfaceHeaderProps`, `StatTile`, `StatTileProps`, `StatTone`
+- `packages/ui/src/spotlight.ts`: `clearSpotlight`, `moveSpotlight`, `spotlightHandlers`
 - `packages/ui/src/dialog.tsx`: `Dialog`, `DialogProps`
 - `packages/ui/src/app-shell.tsx`: `AppShell`, `AppShellProps`, `AppShellSidebarContext`, `AppShellSidebarSlot`, `SidebarBrand`, `SidebarBrandProps`, `SidebarNav`, `SidebarNavItem`, `SidebarNavProps`
 - `packages/ui/src/sidebar-search-trigger.tsx`: `SidebarSearchTrigger`, `SidebarSearchTriggerProps`
 - `packages/ui/src/tooltip.tsx`: `Tooltip`, `TooltipProps`, `TooltipSide`
 - `packages/ui/src/table.tsx`: `Table`, `TableBody`, `TableCell`, `TableCellProps`, `TableContainer`, `TableContentOverflow`, `TableHead`, `TableHeadProps`, `TableHeader`, `TableRow`, `TableRowDivider`, `TableRowInteraction`, `TableRowProps`
-- `packages/ui/src/data-table.tsx`: `DataTable`, `DataTableProps`, `DataTableState`
+- `packages/ui/src/data-table.tsx`: `ColumnDef`, `DataTable`, `DataTableProps`, `DataTableState`
 - `packages/ui/src/save-bar.tsx`: `SaveBar`, `SaveBarGroup`, `SaveBarProps`, `SaveBarReason`
 - `packages/ui/src/empty-state.tsx`: `EmptyState`, `EmptyStateProps`, `ErrorState`, `ErrorStateProps`
 - `packages/ui/src/status-badge.tsx`: `StatusBadge`, `StatusBadgeProps`, `StatusTone`

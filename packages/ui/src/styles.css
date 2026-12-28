@@ -302,9 +302,9 @@ body:has([data-slot='app-shell-header'] [aria-haspopup]:not([aria-haspopup='fals
   background-attachment: local, local, scroll, scroll;
 }
 
-@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
-  .ui-spotlight:hover {
-    background-image: radial-gradient(160px circle at var(--ui-spot-x, 50%) var(--ui-spot-y, 50%), color-mix(in srgb, var(--accent) 12%, transparent), transparent);
+@media (any-hover: hover) and (any-pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .ui-spotlight[data-spotlight='active'] {
+    background-image: radial-gradient(160px circle at var(--ui-spot-x) var(--ui-spot-y), color-mix(in srgb, var(--accent) 12%, transparent), transparent);
   }
 }
 

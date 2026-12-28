@@ -45,7 +45,7 @@ function Metrics() {
           spotlight />
         <StatTile label="Ready replicas" value={11} tone="ok" icon={<Server />} detail="Across three workloads" />
       </div>
-      <Card title="Health checks" icon={<ListChecks />} action={
+      <Card title="Health checks" icon={<ListChecks />} spotlight action={
         <Button size="sm" variant="outline" onClick={() => setSample(!sample)}>Refresh sample</Button>
       }>
         <StatusStrip label="Health checks from 09:00 to 09:57 UTC" segments={history} />

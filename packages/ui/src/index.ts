@@ -1,6 +1,7 @@
 export * from './button'
 export * from './icon-button'
 export * from './card'
+export { clearSpotlight, moveSpotlight, spotlightHandlers } from './spotlight'
 export * from './input'
 export * from './search-input'
 export * from './table'

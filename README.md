@@ -4,14 +4,14 @@
 
 <p align="center">
   <a href="https://github.com/ArtefactoO/platform-ui/actions/workflows/ci.yml"><img src="https://github.com/ArtefactoO/platform-ui/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status"></a>
-  <a href="https://www.npmjs.com/package/@sintezza/platform-ui-react"><img src="./assets/readme/badge-npm.svg" alt="npm version v0.16.7"></a>
+  <a href="https://www.npmjs.com/package/@sintezza/platform-ui-react"><img src="./assets/readme/badge-npm.svg" alt="npm version v0.17.0"></a>
   <a href="https://artefactoo.github.io/platform-ui/"><img src="./assets/readme/badge-storybook.svg" alt="Storybook live"></a>
   <a href="LICENSE"><img src="./assets/readme/badge-license.svg" alt="MIT License"></a>
 </p>
 
 Дизайн-система и набор React-компонентов для плотных операторских интерфейсов: админок, консолей доступа, дашбордов доставки и мониторинга. Пять встроенных палитр (`signal`, `cobalt`, `orange`, `emerald`, `violet`), светлый и темный режимы, три уровня контраста (`soft`, `balanced`, `high`), расширяемая локализация со встроенными переводами RU/EN и встроенные гарантии доступности.
 
-**Версия пакетов 0.16.7.** Журналы изменений [@sintezza/platform-ui-react](packages/ui/CHANGELOG.md#0167) и [@sintezza/platform-ui-core](packages/core/CHANGELOG.md#0167). Интерактивная витрина: [Storybook](https://artefactoo.github.io/platform-ui/).
+**Версия пакетов 0.17.0.** Журналы изменений [@sintezza/platform-ui-react](packages/ui/CHANGELOG.md#0170) и [@sintezza/platform-ui-core](packages/core/CHANGELOG.md#0170). Интерактивная витрина: [Storybook](https://artefactoo.github.io/platform-ui/).
 
 ## Что внутри
 
@@ -103,14 +103,14 @@ createRoot(document.getElementById('root')!).render(
 | `@sintezza/platform-ui-react/data-table` | Изолированный subpath для `DataTable` |
 | `@sintezza/platform-ui-react/command-palette` | Изолированный subpath для `CommandPalette` |
 | `@sintezza/platform-ui-react/personal-api-keys` | Изолированный subpath для `PersonalApiKeysDialog` |
-| `@sintezza/platform-ui-react/icons` | Реэкспорт `lucide-react` |
+| `@sintezza/platform-ui-react/icons` | Выбранные иконки Lucide с публичными именами пакета |
 | `@sintezza/platform-ui-react/messages` | Встроенные русские и английские строки |
 | `@sintezza/platform-ui-core` | Палитры, `themeTokens`, генерация и сериализация тем, поллинг, типы |
 | `@sintezza/platform-ui-core/tokens.css`, `/fonts.css` | Токены и шрифты IBM Plex Sans / Mono отдельно от React |
 
 ## Разработка и релизы
 
-Требуются Node.js 22.18+ или 24.11+ и Corepack (`pnpm` закреплен в `package.json`).
+Требуются Node.js 22.22.2+ из ветки 22.x или 24.15.0+ из ветки 24.x и Corepack (`pnpm` закреплен в `package.json`).
 
 ```sh
 corepack enable
