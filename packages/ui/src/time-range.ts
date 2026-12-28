@@ -1,6 +1,6 @@
 import { addDays, startOfDay } from './calendar-date'
 export { addDays, startOfDay, startOfMonth } from './calendar-date'
-import { dateFormatter, type Language } from '@sintezza/platform-ui-core/messages'
+import { dateFormatter, type LanguageCode } from '@sintezza/platform-ui-core/messages'
 
 const MINUTE = 60_000
 export const DAY = 24 * 60 * MINUTE
@@ -36,8 +36,8 @@ export type TimeRangeValue = RelativeRange
   | { kind: 'absolute'; from: string | Date; to: string | Date }
 
 export type TimeRangePreset =
-  | { id: BuiltInPreset; label?: string | Readonly<Record<Language, string>>; durationMs?: never }
-  | { id: string; label: string | Readonly<Record<Language, string>>; durationMs: number }
+  | { id: BuiltInPreset; label?: string | Readonly<Record<LanguageCode, string>>; durationMs?: never }
+  | { id: string; label: string | Readonly<Record<LanguageCode, string>>; durationMs: number }
 
 export const defaultTimeRangePresets: readonly TimeRangePreset[] =
   (Object.keys(presetMessages) as BuiltInPreset[]).map(id => ({ id }))
@@ -105,7 +105,7 @@ export function stepForwardAvailableAt({ from, to }: ResolvedRange) {
   return to.getTime() + Math.min(MINUTE, span / 2)
 }
 
-export function formatInput(date: Date, language: Language): string {
+export function formatInput(date: Date, language: LanguageCode): string {
   if (!isValidDate(date)) return ''
   const year = String(date.getFullYear()).padStart(4, '0')
   const [month, day, hours, minutes] =
@@ -128,23 +128,23 @@ export function parseInput(text: string): Date {
   return formatInput(date, iso ? 'en' : 'ru') === value ? date : new Date(NaN)
 }
 
-export function formatRange({ from, to }: ResolvedRange, now: Date, language: Language): string {
+export function formatRange({ from, to }: ResolvedRange, now: Date, language: LanguageCode, locales?: Readonly<Record<string, string>>): string {
   if (!isValidDate(from) || !isValidDate(to)) return ''
   const sameDay = startOfDay(from).getTime() === startOfDay(to).getTime()
   const date = dateFormatter(language, {
     day: 'numeric', month: 'short',
     year: from.getFullYear() === now.getFullYear() && to.getFullYear() === now.getFullYear() ? undefined : 'numeric',
-  })
-  const time = dateFormatter(language, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+  }, locales)
+  const time = dateFormatter(language, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }, locales)
   return `${date.format(from)}, ${time.format(from)} – ${sameDay ? '' : date.format(to) + ', '}${time.format(to)}`
 }
 
-export function formatTimeZone(now: Date, language: Language): string {
-  const offset = dateFormatter(language, { timeZoneName: 'longOffset' })
+export function formatTimeZone(now: Date, language: LanguageCode, locales?: Readonly<Record<string, string>>): string {
+  const offset = dateFormatter(language, { timeZoneName: 'longOffset' }, locales)
     .formatToParts(now).find(part => part.type === 'timeZoneName')?.value
-  const zone = dateFormatter(language, { timeZoneName: 'short' })
+  const zone = dateFormatter(language, { timeZoneName: 'short' }, locales)
     .formatToParts(now).find(part => part.type === 'timeZoneName')?.value
   const utc = !offset || /^(GMT|UTC)$/.test(offset) ? 'UTC+00:00' : offset.replace(/^(GMT|UTC)/, 'UTC')
-  const name = zone && !/^(?:GMT|UTC)/.test(zone) ? zone : dateFormatter(language, {}).resolvedOptions().timeZone
+  const name = zone && !/^(?:GMT|UTC)/.test(zone) ? zone : dateFormatter(language, {}, locales).resolvedOptions().timeZone
   return name === 'UTC' ? utc : `${name} · ${utc}`
 }

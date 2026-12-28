@@ -102,7 +102,7 @@ export function AppSwitcher({
           className={cn(
             'min-w-0 max-w-full justify-start',
             variant !== 'outline'
-              ? 'h-auto min-h-10 gap-2.5 border-transparent bg-transparent px-2 py-1.5 text-sm font-semibold text-text hover:border-line hover:bg-hover focus-visible:outline-focus data-[state=open]:border-line-strong data-[state=open]:bg-selected'
+              ? 'h-auto min-h-10 gap-2.5 border-transparent bg-transparent px-2 py-1 text-sm font-semibold text-text hover:border-line hover:bg-hover focus-visible:outline-focus data-[state=open]:border-line-strong data-[state=open]:bg-selected'
               : (wrapTitle || brandIcon != null) && 'h-auto min-h-7 py-1',
             className,
           )}
@@ -125,7 +125,7 @@ export function AppSwitcher({
             id={hasRichTitle ? titleId : undefined}
             className={cn(
               'min-w-0 flex-1 text-left',
-              wrapTitle ? 'line-clamp-2 whitespace-normal leading-tight [overflow-wrap:anywhere]' : 'truncate',
+              wrapTitle ? 'line-clamp-2 whitespace-normal leading-[1.15] [overflow-wrap:anywhere]' : 'truncate',
             )}
           >
             {triggerTitle}

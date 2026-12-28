@@ -15,8 +15,8 @@
 
 | Module | Files | Key Exported Symbols / Notes |
 |---|---:|---|
-| `packages/core/src` | 13 | Общий пакет токенов, иконок, локализации и часовых поясов. — `AdaptivePollOptions` (iface), `AdaptivePollStage` (iface), `CustomTheme` (iface), `FormatDateTimeInTimeZoneOptions` (iface), `I18nOptions` (iface), `RelativeTimeOptions` (iface), `SmartDateTimeOptions` (iface), `TimeFormatOptions` (iface), `TimeZoneOption` (iface), `TimezoneContextValue` (iface) (+52) |
-| `packages/ui/src` | 91 | React-компоненты на токенах и контрактах @sintezza/platform-ui-core. — `AboutDialogEntry` (iface), `AboutDialogProps` (iface), `AccountMenuAction` (iface), `AccountMenuProps` (iface), `AccountMenuUser` (iface), `AccountTriggerProps` (iface), `ActionPreviewProps` (iface), `AnimatedNumberProps` (iface), `AppShellProps` (iface), `AppShellSidebarContext` (iface) (+284) |
+| `packages/core/src` | 13 | Общий пакет токенов, иконок, локализации и часовых поясов. — `AdaptivePollOptions` (iface), `AdaptivePollStage` (iface), `CustomTheme` (iface), `FormatDateTimeInTimeZoneOptions` (iface), `I18nOptions` (iface), `RelativeTimeOptions` (iface), `SmartDateTimeOptions` (iface), `TimeFormatOptions` (iface), `TimeZoneOption` (iface), `TimezoneContextValue` (iface) (+55) |
+| `packages/ui/src` | 93 | React-компоненты на токенах и контрактах @sintezza/platform-ui-core. — `AboutDialogEntry` (iface), `AboutDialogProps` (iface), `AccountMenuAction` (iface), `AccountMenuProps` (iface), `AccountMenuUser` (iface), `AccountTriggerProps` (iface), `ActionPreviewProps` (iface), `AnimatedNumberProps` (iface), `AppShellProps` (iface), `AppShellSidebarContext` (iface) (+287) |
 
 ## Frontend
 
@@ -25,6 +25,8 @@
 - `packages/ui/src/button.tsx`: `Button`, `ButtonProps`, `ButtonSize`, `ButtonVariant`, `buttonClassName`
 - `packages/ui/src/card.tsx`: `Card`, `CardProps`, `PageSurfaceHeader`, `PageSurfaceHeaderProps`, `StatTile`, `StatTileProps`, `StatTone`
 - `packages/ui/src/dialog.tsx`: `Dialog`, `DialogProps`
+- `packages/ui/src/app-shell.tsx`: `AppShell`, `AppShellProps`, `AppShellSidebarContext`, `AppShellSidebarSlot`, `SidebarBrand`, `SidebarBrandProps`, `SidebarNav`, `SidebarNavItem`, `SidebarNavProps`
+- `packages/ui/src/sidebar-search-trigger.tsx`: `SidebarSearchTrigger`, `SidebarSearchTriggerProps`
 - `packages/ui/src/tooltip.tsx`: `Tooltip`, `TooltipProps`, `TooltipSide`
 - `packages/ui/src/table.tsx`: `Table`, `TableBody`, `TableCell`, `TableCellProps`, `TableContainer`, `TableContentOverflow`, `TableHead`, `TableHeadProps`, `TableHeader`, `TableRow`, `TableRowDivider`, `TableRowInteraction`, `TableRowProps`
 - `packages/ui/src/data-table.tsx`: `DataTable`, `DataTableProps`, `DataTableState`
@@ -44,4 +46,4 @@
 
 ## Runtime Env & Scripts
 
-- **Scripts (`package.json`):** `build`, `build:storybook`, `changeset`, `hygiene:check`, `pack:check`, `storybook`, `test`, `typecheck`, `version:packages`
+- **Scripts (`package.json`):** `build`, `build:storybook`, `changeset`, `check:consumer-types`, `hygiene:check`, `pack:check`, `storybook`, `test`, `typecheck`, `version:packages`

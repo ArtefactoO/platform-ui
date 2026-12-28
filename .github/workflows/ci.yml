@@ -43,6 +43,9 @@ jobs:
       - name: Build packages
         run: pnpm build
 
+      - name: Consumer typecheck
+        run: pnpm check:consumer-types
+
       - name: Unit & accessibility tests
         run: pnpm test
 

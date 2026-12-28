@@ -123,13 +123,16 @@ function PersonalApiKeysContent({
   const [expiry, setExpiry] = useState<{ local: string; presetExpiresAtMs?: number }>({ local: '' })
   const [busy, setBusy] = useState(true)
   const [revision, setRevision] = useState(0)
-  const [revalidatingOwner, setRevalidatingOwner] = useState(false)
+  const [ownerCheck, setOwnerCheck] = useState<'idle' | 'pending' | 'unverified'>('idle')
+  const [mutating, setMutating] = useState(false)
   const [ownerChanged, setOwnerChanged] = useState(false)
   const [listError, setListError] = useState(false)
   const [actionError, setActionError] = useState<ActionError | null>(null)
   const [confirm, setConfirm] = useState<Confirmation | null>(null)
   const confirmRef = useRef<Confirmation | null>(null)
   const pendingRevalidateRef = useRef(false)
+  // Keep the write guard active until a fresh list confirms the known owner.
+  const needsOwnerConfirmation = useRef(false)
   const formRef = useRef<HTMLFormElement>(null)
   const revalidationFocusRef = useRef<HTMLElement | null>(null)
   const noticeRef = useRef<HTMLDivElement>(null)
@@ -146,9 +149,11 @@ function PersonalApiKeysContent({
   const maxDayBound = Number.isFinite(maximum) ? `${asLocalInput(maximum)?.slice(0, 10)}T23:59` : undefined
   const maxTtlMs = maximum - openedAt
   const durations = [...new Set(durationDays)].filter(days => Number.isInteger(days) && days > 0 && days * dayMs <= maxTtlMs)
-  const blocked = busy || ownerChanged
+  const listBlocked = busy || ownerChanged
+  const blocked = listBlocked || ownerCheck !== 'idle'
+  const draftDisabled = ownerChanged || mutating || (busy && ownerCheck === 'idle')
   const issuedSecret = secret === 'unverified' ? null : secret
-  const secretLocked = issuedSecret !== null && (!issuedSecret.verified || revalidatingOwner)
+  const secretLocked = issuedSecret !== null && (!issuedSecret.verified || ownerCheck !== 'idle')
 
   useLayoutEffect(() => { adapterRef.current = adapter }, [adapter])
   useLayoutEffect(() => { confirmRef.current = confirm }, [confirm])
@@ -188,12 +193,14 @@ function PersonalApiKeysContent({
     if (request.current || ownerInvalid.current) return false
     const controller = new AbortController()
     request.current = controller
+    const requestedOwner = expectedOwner.current
+    if (pendingRevalidateRef.current && requestedOwner !== undefined) needsOwnerConfirmation.current = true
     pendingRevalidateRef.current = false
     setBusy(true)
     setListError(false)
     if (!background) setKeys(null)
     try {
-      const result = asList(await adapterRef.current.list(expectedOwner.current ?? '', controller.signal))
+      const result = asList(await adapterRef.current.list(requestedOwner ?? '', controller.signal))
       if (controller.signal.aborted) return false
       if (!validateOwner(result.ownerId) || result.keys.some(key => !validateOwner(key.ownerId))) return false
       const snapshot = confirmRef.current
@@ -206,18 +213,27 @@ function PersonalApiKeysContent({
         return false
       }
       const verifiedOwner = result.ownerId ?? result.keys.find(key => key.ownerId)?.ownerId
+      if (needsOwnerConfirmation.current && verifiedOwner !== expectedOwner.current) {
+        setOwnerCheck('unverified')
+        setKeys(null)
+        setSecret(current => current === null ? null : 'unverified')
+        setConfirm(null)
+        return false
+      }
+      needsOwnerConfirmation.current = false
       setSecret(current => {
         if (!current || current === 'unverified') return current
         return verifiedOwner && current.ownerId === verifiedOwner ? { ...current, verified: true } : 'unverified'
       })
       setLimits({ allowedRoles: result.allowedRoles?.slice(), maxExpiresAt: result.maxExpiresAt })
       setKeys(result.keys)
-      setRevalidatingOwner(false)
+      setOwnerCheck('idle')
       return true
     } catch {
       if (controller.signal.aborted) return false
       setSecret(current => current === null ? null : 'unverified')
       if (!pendingRevalidateRef.current) {
+        setOwnerCheck(needsOwnerConfirmation.current ? 'unverified' : 'idle')
         setListError(true)
         setKeys(null)
         setConfirm(null)
@@ -247,7 +263,7 @@ function PersonalApiKeysContent({
         revalidationFocusRef.current = active
       }
       pendingRevalidateRef.current = true
-      setRevalidatingOwner(true)
+      setOwnerCheck('pending')
       if (!request.current) scheduleList()
     }
     window.addEventListener('focus', revalidate)
@@ -259,22 +275,23 @@ function PersonalApiKeysContent({
   }, [scheduleList, revalidateOnFocus])
 
   useLayoutEffect(() => {
-    if (blocked && !ownerChanged) return
+    if (listBlocked && !ownerChanged) return
     const saved = revalidationFocusRef.current
     revalidationFocusRef.current = null
     if (!ownerChanged && document.activeElement === document.body && saved?.isConnected && !saved.matches(':disabled')) {
       saved.focus({ preventScroll: true })
     }
-  }, [blocked, ownerChanged])
+  }, [listBlocked, ownerChanged])
 
   useLayoutEffect(() => {
     if (actionError) noticeRef.current?.scrollIntoView?.({ block: 'nearest' })
   }, [actionError])
 
   const run = async (operation: (owner: string, signal: AbortSignal) => Promise<IssuedPersonalApiKey | void>, issue = false) => {
-    if (request.current || ownerInvalid.current) return false
+    if (request.current || ownerInvalid.current || needsOwnerConfirmation.current || pendingRevalidateRef.current) return false
     const controller = new AbortController()
     request.current = controller
+    setMutating(true)
     setBusy(true)
     setActionError(null)
     let refresh = false
@@ -298,6 +315,7 @@ function PersonalApiKeysContent({
       }
       return false
     } finally {
+      if (!controller.signal.aborted) setMutating(false)
       finishRequest(controller, refresh)
     }
   }
@@ -354,7 +372,7 @@ function PersonalApiKeysContent({
     <div ref={noticeRef} className="space-y-2">
       <p role="alert" className={'text-sm ' + (actionError === 'apiKeyIssueUncertain' ? 'text-warn' : 'text-[var(--danger-text)]')}>{t(actionError)}</p>
       {actionError === 'apiKeyIssueUncertain' && (
-        <Button variant="outline" size="sm" disabled={blocked} onClick={async () => {
+        <Button variant="outline" size="sm" disabled={listBlocked} onClick={async () => {
           if (await reloadKeys()) setActionError(null)
         }}>{t('apiKeysCheckList')}</Button>
       )}
@@ -367,10 +385,12 @@ function PersonalApiKeysContent({
         <div className="space-y-4">
           {ownerChanged && <p role="alert" className="text-sm text-[var(--danger-text)]">{t('apiKeysOwnerChanged')}</p>}
           {secret === 'unverified' && !listError && <p role="alert" className="text-sm text-warn">{t('apiKeyOwnerUnverified')}</p>}
-          {listError && (
+          {(listError || ownerCheck === 'unverified') && (
             <div className="flex flex-wrap items-center gap-2 text-sm">
-              <p role="alert" className="text-[var(--danger-text)]">{t('apiKeysLoadFailed')}</p>
-              <Button variant="outline" size="sm" disabled={blocked} onClick={() => void reloadKeys()}>{t('retry')}</Button>
+              <p role="alert" className="text-[var(--danger-text)]">
+                {t(listError ? 'apiKeysLoadFailed' : 'apiKeysOwnerUnverified')}
+              </p>
+              <Button variant="outline" size="sm" disabled={listBlocked} onClick={() => void reloadKeys()}>{t('retry')}</Button>
             </div>
           )}
           {!createNotice && actionNotice}
@@ -435,7 +455,7 @@ function PersonalApiKeysContent({
             <fieldset className="space-y-3">
               <legend id={formId} className="mb-3 text-sm font-semibold">{t('apiKeyCreate')}</legend>
               <Field label={t('apiKeyName')} required>
-                <Input name="name" disabled={ownerChanged || (busy && !revalidatingOwner)} value={name} onChange={event => {
+                <Input name="name" disabled={draftDisabled} value={name} onChange={event => {
                   setName(event.target.value)
                   if (actionError === 'apiKeyNameTooLong') setActionError(null)
                 }} />
@@ -443,9 +463,9 @@ function PersonalApiKeysContent({
               <div className="grid gap-3 sm:grid-cols-2">
                 <Field label={t('apiKeyRole')} className="min-w-0" required>
                   <Select name="role" options={allowedRoles} value={activeRole} onValueChange={next => {
-                    if (!blocked) setSelectedRole(next)
+                    if (!listBlocked) setSelectedRole(next)
                   }}
-                    disabled={blocked || allowedRoles.length === 0} required />
+                    disabled={listBlocked || allowedRoles.length === 0} required />
                 </Field>
                 <div className="min-w-0">
                   <label htmlFor={expiresId} className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-muted">
@@ -456,14 +476,14 @@ function PersonalApiKeysContent({
                     value={expiry.local} onChange={local => {
                       setExpiry({ local })
                       if (actionError === 'apiKeyInvalidExpiration') setActionError(null)
-                    }} disabled={blocked} required invalid={actionError === 'apiKeyInvalidExpiration'}
+                    }} disabled={draftDisabled} required invalid={actionError === 'apiKeyInvalidExpiration'}
                     min={minDayBound} max={maxDayBound} />
                 </div>
               </div>
               {durations.length > 0 && (
                 <div role="group" aria-label={t('apiKeyDurationPresets')} className="flex flex-wrap gap-1">
                   {durations.map(days => (
-                    <Button key={days} size="sm" variant="outline" disabled={blocked} onClick={() => {
+                    <Button key={days} size="sm" variant="outline" disabled={listBlocked} onClick={() => {
                       const presetExpiresAtMs = floorToMinute(Math.min(Date.now() + days * dayMs, maximum))
                       setExpiry({ local: asLocalInput(presetExpiresAtMs) ?? '', presetExpiresAtMs })
                       setExpiryInputKey(key => key + 1)

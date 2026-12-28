@@ -7,6 +7,7 @@ import { Dialog as DialogPrimitive } from 'radix-ui'
 import { motion, useReducedMotion } from 'motion/react'
 import { X } from './icons'
 import { motionTransition, MOTION_VARIANTS } from './motion'
+import { cn } from './cn'
 import { IconButton } from './icon-button'
 import { focusModalContent } from './modal-focus'
 import { ModalExit, useModalLifecycle } from './modal-lifecycle'
@@ -25,6 +26,7 @@ export interface DialogProps {
   onClose: () => void
   title: string
   children: ReactNode
+  headerActions?: ReactNode
   footer?: ReactNode
   description?: ReactNode
   descriptionVisible?: boolean
@@ -41,6 +43,7 @@ export function Dialog({
   onClose,
   title,
   children,
+  headerActions,
   footer,
   description,
   descriptionVisible = false,
@@ -103,18 +106,23 @@ export function Dialog({
               variants={MOTION_VARIANTS.dialog}
               transition={motionTransition('dialog', reducedMotion)}
             >
-              <div className="flex h-12 shrink-0 items-center justify-between border-b border-line px-4">
-                <DialogPrimitive.Title data-slot="modal-title" className="text-sm font-semibold text-text">
+              <div className={cn('flex min-h-12 shrink-0 items-center justify-between border-b border-line px-4', headerActions != null && 'gap-2')}>
+                <DialogPrimitive.Title data-slot="modal-title" className={headerActions == null
+                  ? 'min-w-0 break-words py-0.5 text-sm font-semibold text-text'
+                  : 'min-w-0 truncate text-sm font-semibold text-text'}>
                   {title}
                 </DialogPrimitive.Title>
-                <DialogPrimitive.Close asChild>
-                  <IconButton
-                    data-modal-close
-                    disabled={closeDisabled}
-                    label={t('close')}
-                    icon={<X aria-hidden="true" className="size-4" />}
-                  />
-                </DialogPrimitive.Close>
+                <div className="flex shrink-0 items-center gap-1.5">
+                  {headerActions}
+                  <DialogPrimitive.Close asChild>
+                    <IconButton
+                      data-modal-close
+                      disabled={closeDisabled}
+                      label={t('close')}
+                      icon={<X aria-hidden="true" className="size-4" />}
+                    />
+                  </DialogPrimitive.Close>
+                </div>
               </div>
               {description != null && !descriptionVisible && (
                 <DialogPrimitive.Description asChild>

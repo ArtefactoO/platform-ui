@@ -32,6 +32,8 @@ primitives_files = [
   "packages/ui/src/button.tsx",
   "packages/ui/src/card.tsx",
   "packages/ui/src/dialog.tsx",
+  "packages/ui/src/app-shell.tsx",
+  "packages/ui/src/sidebar-search-trigger.tsx",
   "packages/ui/src/tooltip.tsx",
   "packages/ui/src/table.tsx",
   "packages/ui/src/data-table.tsx",

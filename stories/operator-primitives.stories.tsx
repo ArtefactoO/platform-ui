@@ -1,11 +1,12 @@
 import { useId, useState } from 'react'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import {
-  AboutDialog, ActionPreview, Button, ConfirmDialog, DangerConfirm, DateTimeInput, OperationProgressBanner,
+  AboutDialog, ActionPreview, Button, ConfirmDialog, DangerConfirm, DateTimeInput, Dialog, IconButton, OperationProgressBanner,
   PersonalApiKeysDialog, SecretRevealDialog, SelectionChipGroup, StatusBadge,
   type PersonalApiKey, type PersonalApiKeysAdapter,
 } from '@sintezza/platform-ui-react'
 import { createI18n } from '@sintezza/platform-ui-react/i18n'
+import { RefreshCw } from '@sintezza/platform-ui-react/icons'
 import './showcase.css'
 
 const { Provider } = createI18n({}, { storageKey: 'operator-primitives-demo-language' })
@@ -172,4 +173,35 @@ function ApiKeysExample() {
 
 export const PersonalKeys: Story = {
   render: () => <Surface><ApiKeysExample /></Surface>,
+}
+
+function HeaderActionsPreview() {
+  const [open, setOpen] = useState(true)
+  const [refreshed, setRefreshed] = useState(false)
+
+  return (
+    <main className="min-h-dvh bg-bg p-4 text-text">
+      <Button onClick={() => setOpen(true)}>Открыть журнал</Button>
+      <Dialog
+        open={open}
+        onClose={() => setOpen(false)}
+        title="Журнал последних операций по расписанию"
+        headerActions={<IconButton label="Обновить журнал" icon={<RefreshCw aria-hidden="true" />} onClick={() => setRefreshed(true)} />}
+      >
+        <p role="status">{refreshed ? 'Журнал обновлен.' : 'Нет новых событий.'}</p>
+      </Dialog>
+    </main>
+  )
+}
+
+export const DialogHeaderActions: Story = { render: () => <HeaderActionsPreview /> }
+
+export const DialogLongTitle: Story = {
+  render: () => (
+    <main>
+      <Dialog open onClose={() => {}} title="Review scheduled infrastructure changes during the upcoming maintenance window">
+        Проверьте перечень изменений перед началом работ.
+      </Dialog>
+    </main>
+  ),
 }

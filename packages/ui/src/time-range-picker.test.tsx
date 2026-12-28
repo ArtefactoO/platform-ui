@@ -225,3 +225,15 @@ describe('TimeRangePicker', () => {
     expect(within(openPicker()).queryByRole('region', { name: 'Недавние' })).not.toBeInTheDocument()
   })
 })
+
+it('uses the provider fallback for a custom preset in the trigger and the list', () => {
+  const { Provider: Uzbek } = createI18n({}, {
+    storageKey: 'range-fallback-language', languages: ['ru', 'en', 'uz'],
+    defaultLanguage: 'uz', fallbackLanguage: 'ru',
+  })
+  render(<Uzbek><Fixture value={{ kind: 'preset', preset: 'custom', durationMs: 9000 }}
+    presets={[{ id: 'custom', durationMs: 9000, label: { ru: 'Русский', en: 'English' } }]} /></Uzbek>)
+  const picker = openPicker('Русский')
+  expect(within(picker).getByRole('button', { name: 'Русский' })).toBeVisible()
+  expect(within(picker).queryByText('English')).not.toBeInTheDocument()
+})

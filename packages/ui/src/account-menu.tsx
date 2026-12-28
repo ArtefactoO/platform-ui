@@ -7,7 +7,7 @@ import {
   type ButtonHTMLAttributes,
   type ReactNode,
 } from 'react'
-import { Popover as PopoverPrimitive, RadioGroup } from 'radix-ui'
+import { Popover as PopoverPrimitive } from 'radix-ui'
 import {
   generateTheme,
   getTimeZoneBadgeLabel,
@@ -17,16 +17,18 @@ import {
   useOptionalTimezone,
   type CustomTheme,
   type Language,
+  type LanguageCode,
   type PaletteId,
   type ThemeContrast,
   type ThemePreference,
   type TimezonePreference,
 } from '@sintezza/platform-ui-core'
-import { languages as defaultLanguages, useUILanguage, useUILanguageControl, useUIStrings } from '@sintezza/platform-ui-core/i18n'
+import { languageNames as defaultLanguageNames, languages as defaultLanguages, useUILanguage, useUILanguageControl, useUIStrings } from '@sintezza/platform-ui-core/i18n'
 import { AboutDialog, type AboutDialogProps } from './about-dialog'
 import { TimezonePicker, TimezoneTrigger } from './account-timezone-selector'
 import { Button } from './button'
 import { cn } from './cn'
+import { InlineRadioGroup } from './inline-radio-group'
 import { CustomThemeEditor } from './custom-theme-editor'
 import { Dialog } from './dialog'
 import { IconButton } from './icon-button'
@@ -73,13 +75,13 @@ export interface AccountTriggerProps extends Omit<ButtonHTMLAttributes<HTMLButto
   open?: boolean
 }
 
-export interface AccountMenuProps {
+export interface AccountMenuProps<L extends string = Language> {
   user: AccountMenuUser
   placement?: AccountMenuPlacement
   themeOptions?: ThemeControllerOptions
-  language?: Language
-  languages?: readonly Language[]
-  onLanguageChange?: (language: Language) => void
+  language?: NoInfer<L>
+  languages?: readonly L[]
+  onLanguageChange?: (language: NoInfer<L>) => void
   timezone?: TimezonePreference
   onTimezoneChange?: (preference: TimezonePreference) => void
   showTimezone?: boolean
@@ -179,57 +181,18 @@ const CONTRAST_OPTIONS = [
   { value: 'high', labelKey: 'themeContrastHigh' },
 ] as const satisfies readonly { value: ThemeContrast; labelKey: 'themeContrastSoft' | 'accountContrastBalanced' | 'themeContrastHigh' }[]
 
-function InlineRadioGroup<T extends string>({
-  label,
-  value,
-  onValueChange,
-  items,
-  compact = false,
-  className,
-}: {
-  label: string
-  value: T
-  onValueChange: (next: T) => void
-  items: readonly { value: T; label: ReactNode; icon?: ReactNode }[]
-  compact?: boolean
-  className?: string
-}) {
-  return (
-    <RadioGroup.Root
-      aria-label={label}
-      value={value}
-      onValueChange={(next) => onValueChange(next as T)}
-      className={cn('grid auto-cols-fr grid-flow-col gap-0.5 rounded-md bg-bg p-0.5', className)}
-    >
-      {items.map((item) => (
-        <RadioGroup.Item
-          key={item.value}
-          value={item.value}
-          className={cn(
-            'ui-touch-target ui-control-feedback inline-flex min-w-0 items-center justify-center gap-1 rounded border border-transparent px-1.5 font-medium text-muted hover:bg-hover hover:text-text focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus data-[state=checked]:border-line data-[state=checked]:bg-panel data-[state=checked]:font-semibold data-[state=checked]:text-text [html[data-theme=dark]_&]:data-[state=checked]:bg-panel2',
-            compact ? 'min-h-6 py-0.5 text-[11px]' : 'min-h-7 py-1 text-xs',
-          )}
-        >
-          {item.icon}
-          <span className="truncate">{item.label}</span>
-        </RadioGroup.Item>
-      ))}
-    </RadioGroup.Root>
-  )
-}
-
 const preferenceRowClassName = 'flex min-h-7 items-center justify-between gap-2'
 const preferenceLabelClassName = 'shrink-0 text-xs font-medium text-muted'
 const swatchButtonClassName = 'ui-touch-target ui-control-feedback inline-flex size-[24px] items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus'
 
 const preferenceSelectClassName = 'ui-touch-target ui-control-feedback h-8 gap-2 border-line bg-bg px-2.5 text-xs text-text hover:bg-hover'
 
-export function AccountMenu({
+export function AccountMenu<L extends string = Language>({
   user,
   placement = 'topbar',
   themeOptions,
   language: explicitLanguage,
-  languages = defaultLanguages,
+  languages: explicitLanguages,
   onLanguageChange,
   timezone: explicitTimezone,
   onTimezoneChange,
@@ -244,10 +207,10 @@ export function AccountMenu({
   onOpenChange,
   triggerClassName,
   contentClassName,
-}: AccountMenuProps) {
+}: AccountMenuProps<L>) {
   const { t } = useUIStrings()
-  const uiLanguage = useUILanguage()
-  const languageControl = useUILanguageControl()
+  const uiLanguage = useUILanguage<LanguageCode>()
+  const languageControl = useUILanguageControl<LanguageCode>()
   const timezoneContext = useOptionalTimezone()
   const { trigger, triggerRef, container } = useModalPopoverPortal()
   const surfaceExit = usePopoverSurfaceExit(trigger)
@@ -317,10 +280,16 @@ export function AccountMenu({
     }
   }, [open, controller])
 
-  const activeLanguage: Language = explicitLanguage ?? languageControl?.language ?? uiLanguage
-  const changeLanguage = onLanguageChange ?? languageControl?.setLanguage ?? null
-  const languageItems = languages.map((value) => ({ value, label: value.toUpperCase() }))
-  const hasLanguageControl = changeLanguage !== null && languageItems.length > 0
+  const activeLanguage = explicitLanguage ?? languageControl?.language ?? uiLanguage
+  const changeLanguage = onLanguageChange ? (next: string) => onLanguageChange(next as L) : languageControl?.setLanguage ?? null
+  const languages = explicitLanguages ?? languageControl?.languages ?? defaultLanguages
+  const languageNames: Readonly<Record<string, string>> = languageControl?.languageNames ?? defaultLanguageNames
+  const languageItems = languages.map(value => {
+    const code = value.toUpperCase()
+    const name = Object.hasOwn(languageNames, value) ? languageNames[value] : undefined
+    return { value, label: code, name: name ?? code, ariaLabel: name && name !== code ? `${code}, ${name}` : code }
+  })
+  const hasLanguageControl = changeLanguage !== null && languageItems.length > 1
 
   const activeTimezone = explicitTimezone ?? timezoneContext?.preference ?? null
   const changeTimezone = onTimezoneChange ?? timezoneContext?.setPreference ?? null
@@ -515,7 +484,7 @@ export function AccountMenu({
 
                         <div className={cn(preferenceRowClassName, 'max-sm:flex-wrap [@media(pointer:coarse)]:flex-wrap')}>
                           <span className={preferenceLabelClassName}>{t('accountPalette')}</span>
-                          <div className="flex flex-wrap items-center justify-end" role="group" aria-label={t('palette')}>
+                          <div className="flex min-w-0 flex-wrap items-center justify-end" role="group" aria-label={t('palette')}>
                             {palettes.map(({ id, label }) => {
                               const active = !customTheme && preferences.palette === id
                               const swatch = themeTokensByContrast[preferences.contrast][id][resolvedThemeMode]
@@ -621,7 +590,7 @@ export function AccountMenu({
                     {hasLanguageControl && (
                       <div className={preferenceRowClassName}>
                         <span className={preferenceLabelClassName}>{t('accountLanguage')}</span>
-                        <div className={languageItems.length === 3 ? 'w-36' : 'w-24'}>
+                        <div className={languageItems.length === 2 ? 'w-24' : 'min-w-0 w-36'}>
                           {languageItems.length <= 3 ? (
                             <InlineRadioGroup
                               compact
@@ -633,9 +602,10 @@ export function AccountMenu({
                           ) : (
                             <Select
                               aria-label={t('language')}
+                              portalLabel={t('language')}
                               value={activeLanguage}
-                              onValueChange={(next) => changeLanguage(next as Language)}
-                              options={languageItems}
+                              onValueChange={changeLanguage}
+                              options={languageItems.map(({ value, name }) => ({ value, label: name }))}
                               className={preferenceSelectClassName}
                             />
                           )}

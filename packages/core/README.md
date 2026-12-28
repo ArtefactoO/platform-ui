@@ -2,7 +2,9 @@
 
 Основной импорт содержит палитры, параметры движения, форматирование сообщений и типы. Импорт `@sintezza/platform-ui-core/tokens.css` экспортирует те же палитры как CSS-переменные. `@sintezza/platform-ui-core/fonts.css` содержит IBM Plex Sans и Mono с поддержкой латиницы и кириллицы.
 
-React интеграции доступны в `@sintezza/platform-ui-core/icons`, `@sintezza/platform-ui-core/i18n` и `@sintezza/platform-ui-core/timezone`. Фабрика `createI18n(messages, { storageKey, defaultLanguage, cookieDomain })` возвращает `Provider` и `useI18n`. Внутри `Provider` доступен хук `useUILanguageControl()`, который возвращает `{ language, setLanguage } | null` и позволяет встроенным компонентам (например, `AccountMenu`) переключать язык без ручной передачи колбэков. UI-пакеты добавляют собственный `LanguageSelect`. Словарь содержит `ru` и `en` для каждого ключа; параметры передаются как `t('key', { name })`.
+React-интеграции доступны в `@sintezza/platform-ui-core/icons`, `@sintezza/platform-ui-core/i18n` и `@sintezza/platform-ui-core/timezone`. Фабрика `createI18n(messages, options)` возвращает `Provider` и `useI18n`. Внутри провайдера `useUILanguageControl()` дает компонентам выбранный язык, список языков и `setLanguage`. UI-пакеты также предоставляют `LanguageSelect`.
+
+По умолчанию доступны `ru` и `en`. Этот набор задает тип `Language` и результат `useUILanguage()` без параметра типа. Для расширенного набора укажите его в `useUILanguage<Lang>()` или используйте типизированный `useI18n()` из своей фабрики. Передайте `languages` и `defaultLanguage`, чтобы задать языки приложения. `languageNames` задает подписи в переключателях, `locales` задает локали для форматирования. `uiMessages` дополняет встроенные переводы компонентов. Если перевод отсутствует, используется `fallbackLanguage`, затем английская, русская или первая доступная строка. Параметры передаются как `t('key', { name })`.
 
 ## Настройки между поддоменами
 
@@ -13,13 +15,13 @@ React интеграции доступны в `@sintezza/platform-ui-core/icons
 Модуль `@sintezza/platform-ui-core/timezone` (также реэкспортируется из `@sintezza/platform-ui-core`, `@sintezza/platform-ui-react` и `@sintezza/platform-ui-react/timezone`) задает единый контракт отображения времени:
 
 - `BROWSER_TIMEZONE` (`'browser'`) используется по умолчанию и определяет часовой пояс через `Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'`.
-- `TimezoneProvider` принимает `storageKey`, а также необязательные `defaultTimeZone` и `cookieDomain`, сохраняет выбор в `localStorage` и синхронизирует его между вкладками по событию `storage`.
+- `TimezoneProvider` принимает `storageKey`, а также необязательные `defaultTimeZone` и `cookieDomain`, сохраняет выбор в `localStorage` и синхронизирует его между вкладками по событию `storage` и при возврате на вкладку. При настроенном `cookieDomain` допустимое значение из cookie имеет приоритет.
 - `useTimezone()` возвращает `preference`, `timeZone`, `isBrowser`, `browserTimeZone`, `badgeLabel`, `setPreference`, `formatDateTime` и `formatTime`.
 - Хелперы `getBrowserTimeZone`, `resolveTimeZone`, `formatTimeZoneOffset`, `getTimeZoneBadgeLabel`, `listAvailableTimeZones` и `formatDateTimeInTimeZone` доступны вне React.
 
 ## Уровни контраста
 
-`themeTokens[palette][mode]` возвращает токены уровня `balanced` по умолчанию. Все варианты доступны через `themeTokensByContrast[contrast][palette][mode]`. `ThemeContrast` принимает `soft`, `balanced` или `high`. Для CSS задайте `data-contrast` на `html`. Для текста ошибки используйте `--danger-text`, для цветного индикатора и заливки используйте `--danger`. Во всех 24 комбинациях палитры, режима и контраста `--line-strong` и `--focus` выдерживают минимум 3.0:1 относительно `--panel` (WCAG 1.4.11).
+`themeTokens[palette][mode]` возвращает токены уровня `balanced` по умолчанию. Все варианты доступны через `themeTokensByContrast[contrast][palette][mode]`. `ThemeContrast` принимает `soft`, `balanced` или `high`. Для CSS задайте `data-contrast` на `html`. Для текста ошибки используйте `--danger-text`, для цветного индикатора и заливки используйте `--danger`. Во всех 30 комбинациях палитры, режима и контраста `--line-strong` и `--focus` выдерживают минимум 3.0:1 относительно `--panel` (WCAG 1.4.11).
 
 ## Пользовательская тема
 

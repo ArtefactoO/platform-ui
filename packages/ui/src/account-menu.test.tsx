@@ -188,7 +188,7 @@ describe('AccountMenu', () => {
     await waitFor(() => expect(within(popover).getByRole('button', { name: /Asia\/Tashkent.*Часовой пояс/ })).toHaveFocus())
 
     // Switch language -> EN via createI18n's automatic useUILanguageControl
-    await user.click(within(popover).getByRole('radio', { name: 'EN' }))
+    await user.click(within(popover).getByRole('radio', { name: 'EN, English' }))
     expect(document.documentElement.lang).toBe('en')
     expect(within(popover).getByText('Sign out')).toBeVisible()
 
@@ -270,7 +270,7 @@ describe('AccountMenu', () => {
 
     const popover = await screen.findByRole('dialog', { name: 'Профиль и настройки' })
     const select = within(popover).getByRole('combobox', { name: 'Язык интерфейса' })
-    expect(select).toHaveTextContent('EN')
+    expect(select).toHaveTextContent('English')
     expect(within(popover).queryByRole('radiogroup')).not.toBeInTheDocument()
     select.focus()
     await user.keyboard('{Enter}')
@@ -496,4 +496,44 @@ it('refreshes recents on open and removes the active custom theme without closin
   const reopened = await openEditor()
   expect(reopened.getByRole('textbox', { name: 'Цвет акцента в HEX' })).toHaveValue('#E08A4B')
   expect(reopened.queryByRole('button', { name: '#E08A4B с тонированием' })).not.toBeInTheDocument()
+})
+
+it.each([1, 3, 4])('chooses a language control for %i configured languages', async count => {
+  const user = userEvent.setup()
+  const supported = (['ru', 'en', 'uz', 'de'] as const).slice(0, count)
+  const { Provider } = createI18n({}, {
+    storageKey: KEYS.lang, languages: supported, languageNames: { uz: 'Oʻzbekcha' }, fallbackLanguage: 'en',
+    uiMessages: { accountLanguage: { uz: 'Til' } },
+  })
+  render(<Provider><AccountMenu user={{ name: 'Alex Morgan' }} defaultOpen onLogout={() => {}} /></Provider>)
+
+  if (count === 1) {
+    expect(screen.queryByText('Язык')).not.toBeInTheDocument()
+    return
+  }
+
+  if (count === 3) {
+    const group = screen.getByRole('radiogroup', { name: 'Язык интерфейса' })
+    expect(within(group).getAllByRole('radio').map(item => item.textContent)).toEqual(['RU', 'EN', 'UZ'])
+    await user.click(within(group).getByRole('radio', { name: 'UZ, Oʻzbekcha' }))
+  } else {
+    screen.getByRole('combobox', { name: 'Язык интерфейса' }).focus()
+    await user.keyboard('{Enter}')
+    const options = within(screen.getByRole('listbox'))
+    expect(options.getAllByRole('option')).toHaveLength(4)
+    expect(options.getByRole('option', { name: 'DE' })).toBeInTheDocument()
+    await user.keyboard('{End}{ArrowUp}{Enter}')
+  }
+
+  expect(document.documentElement.lang).toBe('uz')
+  expect(localStorage.getItem(KEYS.lang)).toBe('uz')
+  expect(screen.getByText('Til')).toBeVisible()
+  expect(screen.getByRole('button', { name: 'Sign out' })).toBeVisible()
+})
+
+it('uses the explicit language list before the provider list', () => {
+  const { Provider } = createI18n({}, { storageKey: KEYS.lang, languages: ['ru', 'en', 'uz', 'de'] })
+  render(<Provider><AccountMenu user={{ name: 'Alex Morgan' }} defaultOpen languages={['ru', 'en']} /></Provider>)
+  const group = screen.getByRole('radiogroup', { name: 'Язык интерфейса' })
+  expect(within(group).getAllByRole('radio').map(item => item.textContent)).toEqual(['RU', 'EN'])
 })

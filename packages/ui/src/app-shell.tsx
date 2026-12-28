@@ -152,6 +152,7 @@ export interface AppShellProps {
   sidebar?: AppShellSidebarSlot
   sidebarHeader?: AppShellSidebarSlot
   sidebarHeaderAction?: AppShellSidebarSlot
+  sidebarSearch?: AppShellSidebarSlot
   appSwitcher?: AppSwitcherProps
   sidebarFooter?: AppShellSidebarSlot
   topbar?: ReactNode
@@ -169,6 +170,7 @@ export function AppShell({
   sidebar,
   sidebarHeader,
   sidebarHeaderAction,
+  sidebarSearch,
   appSwitcher,
   sidebarFooter,
   topbar,
@@ -229,6 +231,13 @@ export function AppShell({
       )}
     />
   ) : null
+  const sidebarSearchContent = (ctx: AppShellSidebarContext) => {
+    const content = resolveSidebarSlot(sidebarSearch, ctx)
+    return content == null ? null : (
+      <div data-slot="app-shell-sidebar-search" className="shrink-0 px-3 pt-3 pb-1">{content}</div>
+    )
+  }
+  const mobileSearch = hasSidebar ? sidebarSearchContent(mobileCtx) : null
   const desktopFooter = resolveSidebarSlot(sidebarFooter, desktopCtx)
   const mobileFooter = resolveSidebarSlot(sidebarFooter, mobileCtx)
 
@@ -253,25 +262,22 @@ export function AppShell({
           data-slot="app-shell-sidebar"
           className="hidden lg:sticky lg:top-0 lg:flex lg:h-dvh lg:w-(--ui-sidebar-width) lg:shrink-0 lg:flex-col lg:border-r lg:border-line lg:bg-panel"
         >
-          {(sidebarHeaderContent != null || sidebarSwitcher != null || sidebarHeaderActionContent != null) && (
+          {(sidebarHeaderContent != null || combineSidebarHeader || sidebarHeaderActionContent != null) && (
             <div
               data-slot="app-shell-sidebar-header"
-              className={cn('shrink-0 border-b border-line py-2', combineSidebarHeader ? 'px-2' : 'px-3')}
+              className="flex h-14 shrink-0 items-center gap-1.5 border-b border-line px-2.5"
             >
-              {combineSidebarHeader || sidebarHeaderActionContent != null ? (
-                <div className="flex items-center justify-between gap-1.5">
-                  {combineSidebarHeader ? sidebarSwitcher : sidebarHeaderContent}
-                  {sidebarHeaderActionContent != null && (
-                    <div className="ml-auto flex shrink-0 items-center gap-1">{sidebarHeaderActionContent}</div>
-                  )}
-                </div>
-              ) : sidebarHeaderContent}
-              {!combineSidebarHeader && sidebarSwitcher != null && (
-                <div className={sidebarHeaderContent != null || sidebarHeaderActionContent != null ? 'mt-2' : undefined}>
-                  {sidebarSwitcher}
-                </div>
+              <div className="flex min-w-0 flex-1 items-center [&>[data-slot=sidebar-brand]]:w-full">
+                {combineSidebarHeader ? sidebarSwitcher : sidebarHeaderContent}
+              </div>
+              {sidebarHeaderActionContent != null && (
+                <div className="flex shrink-0 items-center gap-1">{sidebarHeaderActionContent}</div>
               )}
             </div>
+          )}
+          {sidebarSearchContent(desktopCtx)}
+          {!combineSidebarHeader && sidebarSwitcher != null && (
+            <div className="shrink-0 px-3 py-2">{sidebarSwitcher}</div>
           )}
           <div className="min-h-0 flex-1 overflow-y-auto px-3 py-2">
             {resolveSidebarSlot(sidebar, desktopCtx)}
@@ -334,6 +340,8 @@ export function AppShell({
           onClose={closeNavigation}
           side="left"
           title={navigationLabel ?? t('navigation')}
+          headerClassName={mobileSearch ? 'h-14 px-2.5' : undefined}
+          beforeBody={mobileSearch}
           footer={mobileFooter}
         >
           <div onClick={(event) => {

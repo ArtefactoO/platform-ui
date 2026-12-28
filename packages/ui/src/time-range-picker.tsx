@@ -1,6 +1,6 @@
 import { useEffect, useId, useState, type KeyboardEvent } from 'react'
-import { useUILanguage, useUIStrings } from '@sintezza/platform-ui-core/i18n'
-import type { Language } from '@sintezza/platform-ui-core/messages'
+import { useUILanguage, useUILanguageControl, useUIStrings } from '@sintezza/platform-ui-core/i18n'
+import { translateMessage, type LanguageCode } from '@sintezza/platform-ui-core/messages'
 import { Button } from './button'
 import { cn } from './cn'
 import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Clock3 } from './icons'
@@ -31,9 +31,9 @@ type Draft = { text: string; date?: Date }
 
 const outline = 'border-[color:color-mix(in_srgb,var(--line-strong),var(--muted)_65%)]'
 
-function presetLabel(id: string, label: TimeRangePreset['label'], language: Language, t: Translate) {
+function presetLabel(id: string, label: TimeRangePreset['label'], language: LanguageCode, t: Translate, fallbackLanguage?: LanguageCode) {
   if (typeof label === 'string') return label
-  if (label) return label[language]
+  if (label) return translateMessage({ [id]: label }, language, id, undefined, fallbackLanguage)
   return isBuiltInPreset(id) ? t(presetMessages[id]) : id
 }
 
@@ -68,7 +68,8 @@ export function TimeRangePicker({
   value, onChange, presets = defaultTimeRangePresets, allowFuture = false, retentionDays, maxSpanDays,
   showStepButtons = true, recentStorageKey, align = 'start', disabled = false,
 }: TimeRangePickerProps) {
-  const language = useUILanguage()
+  const language = useUILanguage<LanguageCode>()
+  const { locales, fallbackLanguage } = useUILanguageControl<LanguageCode>() ?? {}
   const { t } = useUIStrings()
   const [open, setOpen] = useState(false)
   const [clock, refreshClock] = useState(0)
@@ -76,8 +77,8 @@ export function TimeRangePicker({
   const range = resolveTimeRange(value, now)
   const preset = value.kind === 'preset' ? presets.find(item => item.id === value.preset) : undefined
   const label = value.kind === 'preset'
-    ? presetLabel(value.preset, preset?.label, language, t)
-    : formatRange(range, now, language) || t('timeRange')
+    ? presetLabel(value.preset, preset?.label, language, t, fallbackLanguage)
+    : formatRange(range, now, language, locales) || t('timeRange')
 
   useEffect(() => {
     if (disabled) setOpen(false)
@@ -154,7 +155,8 @@ type EditorProps = Pick<TimeRangePickerProps, 'value' | 'onChange' | 'retentionD
   & { presets: readonly TimeRangePreset[]; allowFuture: boolean }
 
 function TimeRangeEditor({ value, onChange, presets, allowFuture, retentionDays, maxSpanDays, recentStorageKey }: EditorProps) {
-  const language = useUILanguage()
+  const language = useUILanguage<LanguageCode>()
+  const { locales, fallbackLanguage } = useUILanguageControl<LanguageCode>() ?? {}
   const { t } = useUIStrings()
   const now = new Date()
   const id = useId()
@@ -228,7 +230,7 @@ function TimeRangeEditor({ value, onChange, presets, allowFuture, retentionDays,
           )}
           onClick={() => onChange(next)}
         >
-          {presetLabel(preset.id, preset.label, language, t)}
+          {presetLabel(preset.id, preset.label, language, t, fallbackLanguage)}
         </Button>
       )
     })
@@ -300,7 +302,7 @@ function TimeRangeEditor({ value, onChange, presets, allowFuture, retentionDays,
                   className="h-auto min-h-7 w-full cursor-pointer justify-start whitespace-normal py-1 text-left text-text tabular-nums"
                   disabled={rangeIssue(item, now, allowFuture, maxSpanDays) !== null}
                   onClick={() => onChange(absoluteValue(item))}>
-                  {formatRange(item, now, language)}
+                  {formatRange(item, now, language, locales)}
                 </Button>
               ))}
             </section>
@@ -320,7 +322,7 @@ function TimeRangeEditor({ value, onChange, presets, allowFuture, retentionDays,
         )}
       </div>
       <div className="sticky bottom-0 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 border-t border-line bg-panel px-3 py-2 text-xs text-muted tabular-nums">
-        <span>{formatTimeZone(now, language)}</span>
+        <span>{formatTimeZone(now, language, locales)}</span>
         {retentionDays !== undefined && (
           <span role="status" className={cn(oldRange && 'text-warn')}>
             {t(oldRange ? 'timeRangePastRetention' : 'timeRangeRetention', { days: retentionDays })}

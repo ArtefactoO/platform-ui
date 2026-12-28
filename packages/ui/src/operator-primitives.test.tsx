@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -60,6 +60,28 @@ describe('DateTimeInput', () => {
     expect(close).not.toHaveBeenCalled()
   })
 
+  it('uses the same bounds in the field and the calendar', async () => {
+    const user = userEvent.setup()
+    const changed = vi.fn()
+    render(<DateTimeInput label="Срок" value="2032-02-28T10:00" onChange={changed}
+      min="2032-02-28T09:00" max="2032-02-28T20:00" />)
+
+    const field = screen.getByRole('textbox', { name: 'Срок' })
+    fireEvent.change(field, { target: { value: '28.02.2032 21:00' } })
+    fireEvent.blur(field)
+    const message = 'Укажите дату и время от 28.02.2032 09:00 до 28.02.2032 20:00.'
+    expect(screen.getByRole('alert')).toHaveTextContent(message)
+
+    await user.click(screen.getByRole('button', { name: 'Открыть календарь' }))
+    const calendar = within(screen.getByRole('dialog', { name: 'Выбрать дату и время' }))
+    const hours = calendar.getByRole('textbox', { name: 'Часы' })
+    await user.clear(hours)
+    await user.type(hours, '08')
+    expect(calendar.getByRole('alert')).toHaveTextContent(message)
+    expect(calendar.getByRole('button', { name: 'Применить' })).toBeDisabled()
+    expect(changed).not.toHaveBeenCalled()
+  })
+
   it('validates manual entries, keeps the ISO contract and inherits language in a drawer', async () => {
     const user = userEvent.setup()
     const changed = vi.fn()
@@ -83,7 +105,9 @@ describe('DateTimeInput', () => {
     await user.tab()
     expect(changed).not.toHaveBeenCalled()
     expect(field).toBeInvalid()
-    expect(screen.getByRole('alert')).toHaveTextContent('outside the allowed range')
+    expect(screen.getByRole('alert')).toHaveTextContent('Enter a date and time from 2032-02-28 09:00 to 2032-03-31 23:59.')
+    fireEvent.focus(window)
+    expect(field).toHaveValue('2032-02-28 08:00')
     await user.clear(field)
     await user.type(field, '29.02.2032 12:31')
     expect(changed).toHaveBeenLastCalledWith('2032-02-29T12:31')
@@ -349,4 +373,23 @@ describe('AboutDialog', () => {
     rerender(<AboutDialog {...defaults} emptyMessage="Новых записей нет" />)
     expect(screen.getByText('Новых записей нет')).toBeInTheDocument()
   })
+})
+
+it('places interactive dialog header actions after the title and before the close button', async () => {
+  const user = userEvent.setup()
+  const action = vi.fn()
+  const close = vi.fn()
+  render(
+    <Dialog open onClose={close} title="Длинный заголовок диалога" headerActions={<button onClick={action}>Обновить</button>}>
+      Содержимое
+    </Dialog>,
+  )
+  const dialog = within(screen.getByRole('dialog', { name: 'Длинный заголовок диалога' }))
+  expect(dialog.getByRole('heading')).toHaveClass('min-w-0')
+  expect(dialog.getAllByRole('button')).toEqual([dialog.getByRole('button', { name: 'Обновить' }), dialog.getByRole('button', { name: 'Закрыть' })])
+  await user.click(dialog.getByRole('button', { name: 'Обновить' }))
+  expect(action).toHaveBeenCalledOnce()
+  expect(close).not.toHaveBeenCalled()
+  await user.click(dialog.getByRole('button', { name: 'Закрыть' }))
+  expect(close).toHaveBeenCalledOnce()
 })
