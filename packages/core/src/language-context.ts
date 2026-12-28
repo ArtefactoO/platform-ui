@@ -1,27 +1,41 @@
 import { createContext, useContext } from 'react'
-import { localeName, translateMessage, type Language, type MessageValues } from './messages.mjs'
+import { localeName, translateMessage, type Language, type LanguageCode, type MessageValues } from './messages.mjs'
 import { uiMessages } from './ui-messages'
 
-export interface UILanguageControl {
-  language: Language
-  setLanguage: (language: Language) => void
+type UIMessageKey = keyof typeof uiMessages
+export type UIMessageOverrides<Lang extends string = LanguageCode> = Partial<Record<UIMessageKey, Partial<Record<Lang, string>>>>
+
+export interface UILanguageControl<L extends string = Language> {
+  language: L
+  setLanguage(language: L): void
+  languages?: readonly L[]
+  languageNames?: Readonly<Record<string, string>>
+  locales?: Readonly<Record<string, string>>
+  uiMessages?: UIMessageOverrides
+  fallbackLanguage?: L
 }
 
-export const UILanguageContext = createContext<Language>('ru')
-export const UILanguageControlContext = createContext<UILanguageControl | null>(null)
+export const UILanguageContext = createContext<LanguageCode>('ru')
+export const UILanguageControlContext = createContext<UILanguageControl<LanguageCode> | null>(null)
 
-export function useUILanguage(): Language {
-  return useContext(UILanguageContext)
+export function useUILanguage<L extends string = Language>(): L {
+  return useContext(UILanguageContext) as L
 }
 
-export function useUILanguageControl(): UILanguageControl | null {
-  return useContext(UILanguageControlContext)
+export function useUILanguageControl<L extends string = Language>(): UILanguageControl<L> | null {
+  return useContext(UILanguageControlContext) as UILanguageControl<L> | null
 }
 
-export function useUIStrings() {
-  const language = useUILanguage()
+export function useUIStrings(requestedLanguage?: LanguageCode) {
+  const currentLanguage = useUILanguage<LanguageCode>()
+  const control = useUILanguageControl<LanguageCode>()
+  const language = requestedLanguage ?? currentLanguage
   return {
-    locale: localeName(language),
-    t: (key: keyof typeof uiMessages, values?: MessageValues) => translateMessage(uiMessages, language, key, values),
+    locale: localeName(language, control?.locales),
+    t: (key: UIMessageKey, values?: MessageValues) => {
+      const override = control?.uiMessages?.[key]
+      const catalog = override ? { [key]: { ...uiMessages[key], ...override } } : uiMessages
+      return translateMessage<string>(catalog, language, key, values, control?.fallbackLanguage)
+    },
   }
 }

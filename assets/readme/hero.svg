@@ -2,7 +2,7 @@
      width="1200" height="380" viewBox="0 0 1200 380"
      role="img" aria-labelledby="hero-title hero-desc">
   <title id="hero-title">Platform UI — дизайн-система и React-компоненты для операторских интерфейсов</title>
-  <desc id="hero-desc">Титульная карточка Platform UI с четырьмя встроенными палитрами (Signal, Cobalt, Orange, Emerald) и образцом операторской панели с Command Palette, метриками, статусами и SaveBar.</desc>
+  <desc id="hero-desc">Титульная карточка Platform UI с пятью встроенными палитрами (Signal, Cobalt, Orange, Emerald, Violet) и образцом операторской панели с Command Palette, метриками, статусами и SaveBar.</desc>
 
   <defs>
     <linearGradient id="bg-grad" x1="0" y1="0" x2="1" y2="1">
@@ -25,7 +25,8 @@
     <rect x="34" y="0" width="28" height="6" rx="3" fill="#7594d0"/>
     <rect x="68" y="0" width="28" height="6" rx="3" fill="#d98b52"/>
     <rect x="102" y="0" width="28" height="6" rx="3" fill="#72e0ba"/>
-    <text x="148" y="8" fill="#a6b2bf"
+    <rect x="136" y="0" width="28" height="6" rx="3" fill="#b394e8"/>
+    <text x="182" y="8" fill="#a6b2bf"
           font-family="ui-monospace, SFMono-Regular, Menlo, monospace"
           font-size="18" font-weight="600" letter-spacing="1.2">REACT 18/19 · TAILWIND V4 · RADIX</text>
   </g>
@@ -43,30 +44,34 @@
           font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif"
           font-size="22" font-weight="400">плотных операторских консолей и админок.</text>
 
-    <!-- 4 Real Palette Swatches -->
+    <!-- 5 Real Palette Swatches -->
     <g id="palettes" transform="translate(0 110)">
-      <rect x="0" y="0" width="116" height="38" rx="10" fill="#23272b" stroke="#3c444d" stroke-width="1.5"/>
+      <rect x="0" y="0" width="96" height="38" rx="10" fill="#23272b" stroke="#3c444d" stroke-width="1.5"/>
       <circle cx="20" cy="19" r="6.5" fill="#bcc3c9"/>
       <text x="36" y="25" fill="#d5dce2" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="18" font-weight="600">Signal</text>
 
-      <rect x="128" y="0" width="122" height="38" rx="10" fill="#232a32" stroke="#7594d0" stroke-width="1.5"/>
-      <circle cx="148" cy="19" r="6.5" fill="#7594d0"/>
-      <text x="164" y="25" fill="#eef3f8" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="18" font-weight="600">Cobalt</text>
+      <rect x="102" y="0" width="100" height="38" rx="10" fill="#232a32" stroke="#7594d0" stroke-width="1.5"/>
+      <circle cx="122" cy="19" r="6.5" fill="#7594d0"/>
+      <text x="138" y="25" fill="#eef3f8" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="18" font-weight="600">Cobalt</text>
 
-      <rect x="262" y="0" width="126" height="38" rx="10" fill="#242626" stroke="#5c4637" stroke-width="1.5"/>
-      <circle cx="282" cy="19" r="6.5" fill="#d98b52"/>
-      <text x="298" y="25" fill="#e6dcd2" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="18" font-weight="600">Orange</text>
+      <rect x="208" y="0" width="108" height="38" rx="10" fill="#242626" stroke="#5c4637" stroke-width="1.5"/>
+      <circle cx="228" cy="19" r="6.5" fill="#d98b52"/>
+      <text x="244" y="25" fill="#e6dcd2" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="18" font-weight="600">Orange</text>
 
-      <rect x="400" y="0" width="136" height="38" rx="10" fill="#222e3a" stroke="#36625a" stroke-width="1.5"/>
-      <circle cx="420" cy="19" r="6.5" fill="#72e0ba"/>
-      <text x="436" y="25" fill="#d8ece6" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="18" font-weight="600">Emerald</text>
+      <rect x="322" y="0" width="118" height="38" rx="10" fill="#222e3a" stroke="#36625a" stroke-width="1.5"/>
+      <circle cx="342" cy="19" r="6.5" fill="#72e0ba"/>
+      <text x="358" y="25" fill="#d8ece6" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="18" font-weight="600">Emerald</text>
+
+      <rect x="446" y="0" width="96" height="38" rx="10" fill="#221e2e" stroke="#7e6d91" stroke-width="1.5"/>
+      <circle cx="466" cy="19" r="6.5" fill="#b394e8"/>
+      <text x="482" y="25" fill="#e9e1f3" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="18" font-weight="600">Violet</text>
     </g>
 
     <!-- Metadata row -->
     <g id="metadata" transform="translate(0 176)">
       <text x="0" y="22" fill="#8b99a8"
             font-family="ui-monospace, SFMono-Regular, Menlo, monospace"
-            font-size="18" font-weight="500">v0.16.2  ·  3 контраста  ·  RU / EN  ·  615 тестов  ·  MIT</text>
+            font-size="18" font-weight="500">v0.16.7  ·  3 контраста  ·  RU / EN  ·  MIT</text>
     </g>
   </g>
 

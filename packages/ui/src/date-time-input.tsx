@@ -1,6 +1,6 @@
 import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
-import { useUILanguage, useUIStrings } from '@sintezza/platform-ui-core/i18n'
-import { dateFormatter } from '@sintezza/platform-ui-core/messages'
+import { useUILanguage, useUILanguageControl, useUIStrings } from '@sintezza/platform-ui-core/i18n'
+import { dateFormatter, type LanguageCode } from '@sintezza/platform-ui-core/messages'
 import { Button } from './button'
 import { addDays, calendarMonth, calendarWeekOffset, startOfMonth } from './calendar-date'
 import { cn } from './cn'
@@ -74,7 +74,8 @@ export function DateTimeInput({
   disabled, invalid, required, describedBy, placeholder, className,
 }: DateTimeInputProps) {
   const { t } = useUIStrings()
-  const language = useUILanguage()
+  const language = useUILanguage<LanguageCode>()
+  const locales = useUILanguageControl<LanguageCode>()?.locales
   const inputRef = useRef<HTMLInputElement>(null)
   const fieldId = useId()
   const monthId = useId()
@@ -91,8 +92,13 @@ export function DateTimeInput({
   const text = draftText?.value === value ? draftText.text : toText(value, language)
   const inputCandidate = fromText(text)
   const inRange = (candidate: string) => (!minimum || candidate >= minimum) && (!maximum || candidate <= maximum)
+  const rangeError = minimum && maximum
+    ? t('dateTimeRange', { min: toText(minimum, language), max: toText(maximum, language) })
+    : minimum ? t('dateTimeRangeMin', { min: toText(minimum, language) })
+      : maximum ? t('dateTimeRangeMax', { max: toText(maximum, language) })
+        : t('dateTimeOutOfRange')
   const inputError = inputCandidate && (!dateTimeParts(inputCandidate)
-    ? t('dateTimeInvalid', { format: t('timeRangeInputFormat') }) : !inRange(inputCandidate) ? t('dateTimeOutOfRange') : '')
+    ? t('dateTimeInvalid', { format: t('timeRangeInputFormat') }) : !inRange(inputCandidate) ? rangeError : '')
   const visibleError = touched && !disabled && inputError
 
   useLayoutEffect(() => {
@@ -136,10 +142,10 @@ export function DateTimeInput({
 
   const firstWeekday = 1
   const calendar = draft && calendarMonth(draft.cursor, firstWeekday, 'utc')
-  const dayFormat = dateFormatter(language, { dateStyle: 'full', timeZone: 'UTC' })
-  const monthFormat = dateFormatter(language, { month: 'long', year: 'numeric', timeZone: 'UTC' })
-  const weekdayFormat = dateFormatter(language, { weekday: 'short', timeZone: 'UTC' })
-  const weekdayName = dateFormatter(language, { weekday: 'long', timeZone: 'UTC' })
+  const dayFormat = dateFormatter(language, { dateStyle: 'full', timeZone: 'UTC' }, locales)
+  const monthFormat = dateFormatter(language, { month: 'long', year: 'numeric', timeZone: 'UTC' }, locales)
+  const weekdayFormat = dateFormatter(language, { weekday: 'short', timeZone: 'UTC' }, locales)
+  const weekdayName = dateFormatter(language, { weekday: 'long', timeZone: 'UTC' }, locales)
   const candidate = draft ? `${dayValue(draft.day)}T${draft.hours.padStart(2, '0')}:${draft.minutes.padStart(2, '0')}` : ''
   const invalidTime = draft !== null && (Number(draft.hours) > 23 || Number(draft.minutes) > 59)
   const completeTime = Boolean(draft?.hours && draft.minutes && !invalidTime)
@@ -275,7 +281,7 @@ export function DateTimeInput({
                 ))}
               </div>
               {(invalidTime || (completeTime && !canApply)) && (
-                <p className="px-2 text-sm text-danger" role="alert">{t(invalidTime ? 'dateTimeInvalidTime' : 'dateTimeOutOfRange')}</p>
+                <p className="px-2 text-sm text-danger" role="alert">{invalidTime ? t('dateTimeInvalidTime') : rangeError}</p>
               )}
               <div className="flex flex-wrap items-center justify-between gap-1 p-2 pt-1">
                 <div className="flex flex-wrap gap-1">

@@ -193,7 +193,7 @@ function KeysExample() {
     <main className="min-h-dvh bg-bg p-4 text-text sm:p-6">
       <h1 className="mb-3 text-lg font-semibold">Account access</h1>
       <Button variant="outline" onClick={() => setOpen(true)}><KeyRound aria-hidden="true" className="size-4" /> Manage keys</Button>
-      <PersonalApiKeysDialog open={open} onClose={() => setOpen(false)} ownerId="example-user" adapter={adapter} roles={roles} maxExpiresAt="2030-01-01T12:00:00Z" />
+      <PersonalApiKeysDialog open={open} onClose={() => setOpen(false)} ownerId="example-user" adapter={adapter} roles={roles} maxExpiresAt="2030-01-01T12:00:00Z" revalidateOnFocus />
     </main>
   )
 }

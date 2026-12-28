@@ -199,6 +199,24 @@ const softThemeTokens = {
       topline: '#fafcfb',
     },
   },
+  violet: {
+    dark: {
+      bg: '#22202a', panel: '#2a2634', panel2: '#322d3d', hover: '#393245', selected: '#41384f',
+      line: '#373042', 'line-strong': '#80728f', topline: '#3e354e',
+      text: '#d3ccdd', muted: '#bcb1c9', faint: '#b5a9c5',
+      accent: '#a88bd9', 'accent-text': '#cab4ee', 'accent-hover': '#b79ae5', 'accent-ink': '#241a35',
+      focus: '#baa0ea', ok: '#97d4b7', warn: '#e0c081', danger: '#f7b2ab', 'danger-text': '#f7b2ab', unmg: '#c4b8cf',
+      'shadow-color': '#000000',
+    },
+    light: {
+      bg: '#e8e3ee', panel: '#f7f4fa', panel2: '#efeaf5', hover: '#ece6f3', selected: '#e5dcee',
+      line: '#d7cce3', 'line-strong': '#8c7b9d', topline: '#fdfafc',
+      text: '#443a50', muted: '#554963', faint: '#635571',
+      accent: '#62369a', 'accent-text': '#542986', 'accent-hover': '#512b81', 'accent-ink': '#faf6ff',
+      focus: '#6b419e', ok: '#195b3e', warn: '#68440c', danger: '#862820', 'danger-text': '#862820', unmg: '#554963',
+      'shadow-color': '#7b6e89',
+    },
+  },
 } as const
 
 const balancedLight = { bg: '#f4f3f0', panel: '#fdfdfc' } as const
@@ -265,6 +283,21 @@ export const themeTokens = {
       text: '#24352f', muted: '#40554c', faint: '#4d6458',
     },
   },
+  violet: {
+    dark: {
+      ...softThemeTokens.violet.dark,
+      bg: '#191623', panel: '#221e2e', panel2: '#2b2538', hover: '#332b43', selected: '#3a304c',
+      line: '#322b3e', 'line-strong': '#7e6d91', topline: '#3a3149',
+      text: '#e9e1f3', muted: '#c4b6d2', faint: '#b2a1c5',
+      accent: '#b394e8', 'accent-text': '#d2bdf7', 'accent-hover': '#c1a6f1',
+      ok: '#80cda7', warn: '#e3b76d', danger: '#e78386', 'danger-text': '#f6a0a4',
+    },
+    light: {
+      ...softThemeTokens.violet.light,
+      bg: '#f3eff7', panel: '#fcfaff', panel2: '#f0eaf7', hover: '#ebe4f4', selected: '#e1d7ed',
+      text: '#312640', muted: '#4d3e61', faint: '#604f73',
+    },
+  },
 } as const
 
 const highThemeTokens = {
@@ -328,6 +361,21 @@ const highThemeTokens = {
       text: '#13241b', muted: '#354b3f', faint: '#486153', accent: '#064634', 'accent-hover': '#053829',
     },
   },
+  violet: {
+    dark: {
+      ...themeTokens.violet.dark,
+      bg: '#120f1a', panel: '#191423', panel2: '#241b32', hover: '#2b203d', selected: '#342648',
+      line: '#2a2037', 'line-strong': '#876e9f', topline: '#3d2c52',
+      text: '#f6efff', muted: '#d6c6e8', faint: '#bda9d1',
+      accent: '#c3a5f8', 'accent-text': '#decbff', 'accent-hover': '#d0b9fc',
+      focus: '#cfb5fc', ok: '#82d4ac', warn: '#f4c56a', danger: '#f5848a', 'danger-text': '#fa999f',
+    },
+    light: {
+      ...themeTokens.violet.light,
+      bg: '#f6f2fa', panel: '#ffffff', panel2: '#f0e9f8', hover: '#e9e0f4', selected: '#ded1ed', 'line-strong': '#857391',
+      text: '#20152d', muted: '#443454', faint: '#554467', accent: '#50247f', 'accent-hover': '#3e1a65',
+    },
+  },
 } as const
 
 export const themeContrasts = ['soft', 'balanced', 'high'] as const
@@ -351,4 +399,5 @@ export const palettes: readonly { id: PaletteId; label: string }[] = [
   { id: 'cobalt', label: 'Cobalt' },
   { id: 'orange', label: 'Orange' },
   { id: 'emerald', label: 'Emerald' },
+  { id: 'violet', label: 'Violet' },
 ]

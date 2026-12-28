@@ -24,6 +24,8 @@ export interface DrawerProps {
   side?: 'left' | 'right'
   breadcrumb?: ReactNode
   headerActions?: ReactNode
+  headerClassName?: string
+  beforeBody?: ReactNode
   footer?: ReactNode
   modal?: boolean
   closeLabel?: string
@@ -43,6 +45,8 @@ export function Drawer({
   side = 'right',
   breadcrumb,
   headerActions,
+  headerClassName,
+  beforeBody,
   footer,
   modal = true,
   closeLabel,
@@ -115,7 +119,10 @@ export function Drawer({
               variants={MOTION_VARIANTS[kind]}
               transition={motionTransition('drawer', reducedMotion)}
             >
-              <div className="sticky top-0 z-10 flex min-h-12 shrink-0 items-center justify-between gap-2 border-b border-line bg-panel px-4 py-1">
+              <div
+                data-slot="drawer-header"
+                className={cn('sticky top-0 z-10 flex min-h-12 shrink-0 items-center justify-between gap-2 border-b border-line bg-panel px-4 py-1', headerClassName)}
+              >
                 <div className="min-w-0">
                   {breadcrumb}
                   <DialogPrimitive.Title data-slot="modal-title" className="break-words text-sm font-semibold text-text">
@@ -139,6 +146,7 @@ export function Drawer({
                 </DialogPrimitive.Description>
               )}
               <DrawerFooterContext.Provider value={footerTarget}>
+                {beforeBody}
                 <div data-slot="drawer-body" className="min-h-0 flex-1 overflow-y-auto p-4">{children}</div>
               </DrawerFooterContext.Provider>
               <div ref={setFooterTarget} data-slot="drawer-footer" className="shrink-0 border-t border-line bg-panel p-4 empty:hidden">

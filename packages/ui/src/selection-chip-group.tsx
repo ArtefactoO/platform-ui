@@ -1,6 +1,5 @@
 import { useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from 'react'
-import { useUILanguage, useUIStrings } from '@sintezza/platform-ui-core/i18n'
-import { localeName } from '@sintezza/platform-ui-core/messages'
+import { useUIStrings } from '@sintezza/platform-ui-core/i18n'
 import { Button } from './button'
 import { cn } from './cn'
 import { Check, ChevronDown, Minus } from './icons'
@@ -50,8 +49,7 @@ function subscribeToNarrow(callback: () => void) {
 const desktopSnapshot = () => false
 
 export function SelectionChipGroup<T extends string>(props: SelectionChipGroupProps<T>) {
-  const { t } = useUIStrings()
-  const language = useUILanguage()
+  const { t, locale } = useUIStrings()
   const { accessibleLabel, options, responsive = true, className } = props
   const narrow = useSyncExternalStore(subscribeToNarrow, isNarrow, desktopSnapshot)
   const [open, setOpen] = useState(false)
@@ -63,7 +61,7 @@ export function SelectionChipGroup<T extends string>(props: SelectionChipGroupPr
   const enabledSelected = enabled.filter(option => selected(option.value)).length
   const allSelected = enabled.length > 0 && enabledSelected === enabled.length
   const allChecked = allSelected || (enabledSelected > 0 ? 'mixed' : false)
-  const countFormat = new Intl.NumberFormat(localeName(language))
+  const countFormat = new Intl.NumberFormat(locale)
   const selectionCount = countFormat.format(options.filter(option => selected(option.value)).length)
   const availableKeys = [...(allOption && enabled.length > 0 ? [null] : []), ...enabled.map(option => option.value)]
   const selectedKey = enabled.find(option => selected(option.value))?.value

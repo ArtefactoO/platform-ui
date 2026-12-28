@@ -6,6 +6,7 @@ import { axe } from 'vitest-axe'
 import { AppShell, SidebarBrand, SidebarNav } from './app-shell'
 import { AppSwitcher, type AppSwitcherItem } from './app-switcher'
 import { AccountMenu } from './account-menu'
+import { SidebarSearchTrigger } from './sidebar-search-trigger'
 import { useToastTopOffset } from './use-toast-top-offset'
 
 const apps: readonly AppSwitcherItem[] = [
@@ -42,7 +43,7 @@ describe('AppShell', () => {
     const refresh = desktop.getByRole('button', { name: 'Refresh' })
     expect(trigger).toHaveAttribute('data-variant', 'brand')
     expect(trigger).toHaveClass('flex-1', 'font-mono')
-    expect(trigger.parentElement).toBe(refresh.parentElement?.parentElement)
+    expect(trigger.closest('[data-slot="app-shell-sidebar-header"]')).toContainElement(refresh)
     expect(trigger).not.toContainElement(refresh)
     expect((await axe(container, { rules: { 'color-contrast': { enabled: false } } })).violations).toEqual([])
     await user.click(refresh)
@@ -79,8 +80,9 @@ describe('AppShell', () => {
     const brand = screen.getByText('Workspace Brand').closest('[data-slot="sidebar-brand"]')
     const refresh = screen.getByRole('button', { name: 'Refresh' })
     const trigger = screen.getByRole('button', { name: 'Applications, Console' })
-    expect(brand?.parentElement).toBe(refresh.parentElement?.parentElement)
-    expect(brand?.parentElement?.nextElementSibling).toContainElement(trigger)
+    const header = brand?.closest('[data-slot="app-shell-sidebar-header"]')
+    expect(header).toContainElement(refresh)
+    expect(header?.nextElementSibling).toContainElement(trigger)
     expect(trigger).toHaveAttribute('data-variant', 'outline')
     await user.click(screen.getByRole('button', { name: 'Открыть навигацию' }))
     const drawer = await screen.findByRole('dialog', { name: 'Menu' })
@@ -411,7 +413,7 @@ describe('AppShell', () => {
     const aside = document.querySelector('[data-slot="app-shell-sidebar"]')
     const sidebarHeader = aside?.querySelector('[data-slot="app-shell-sidebar-header"]')
     expect(sidebarHeader).toBeInTheDocument()
-    expect(sidebarHeader).toHaveClass('shrink-0', 'border-b', 'border-line', 'px-3', 'py-2')
+    expect(sidebarHeader).toHaveClass('flex', 'h-14', 'shrink-0', 'items-center', 'border-b', 'border-line', 'px-2.5')
     expect(sidebarHeader).toHaveTextContent('Sticky Desktop Brand')
     expect(sidebarHeader?.nextElementSibling).toHaveClass('overflow-y-auto')
 
@@ -580,4 +582,34 @@ describe('SidebarBrand', () => {
     expect(wrappedTitle).not.toHaveClass('truncate')
     expect(wrappedTitle.closest('[data-slot="sidebar-brand"]')).toHaveClass('min-h-14')
   })
+})
+
+it('pins the optional search between the header and scrollable navigation on desktop and in the drawer', async () => {
+  const user = userEvent.setup()
+  const { container } = render(
+    <AppShell
+      appSwitcher={{ apps, wrapTitle: true, brandTitle: 'Operations and Monitoring Console' }}
+      sidebar={<SidebarNav items={[{ id: 'overview', label: 'Overview', href: '#overview' }]} />}
+      sidebarSearch={({ mobile, closeNavigation }) => (
+        <SidebarSearchTrigger label={mobile ? 'Search mobile' : 'Search desktop'} onClick={closeNavigation} />
+      )}
+    >
+      <p>Workspace</p>
+    </AppShell>,
+  )
+
+  const header = container.querySelector('[data-slot="app-shell-sidebar-header"]')
+  const search = header?.nextElementSibling
+  expect(header).toHaveClass('h-14')
+  expect(search).toHaveAttribute('data-slot', 'app-shell-sidebar-search')
+  expect(search).toContainElement(screen.getByRole('button', { name: 'Search desktop' }))
+  expect(search?.nextElementSibling).toHaveClass('overflow-y-auto')
+
+  await user.click(screen.getByRole('button', { name: 'Открыть навигацию' }))
+  const drawer = screen.getByRole('dialog', { name: 'Навигация' })
+  const mobileSearch = drawer.querySelector('[data-slot="drawer-header"]')?.nextElementSibling
+  expect(mobileSearch).toHaveAttribute('data-slot', 'app-shell-sidebar-search')
+  expect(mobileSearch?.nextElementSibling).toHaveAttribute('data-slot', 'drawer-body')
+  await user.click(within(drawer).getByRole('button', { name: 'Search mobile' }))
+  expect(screen.queryByRole('dialog', { name: 'Навигация' })).not.toBeInTheDocument()
 })

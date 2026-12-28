@@ -7,6 +7,7 @@ import { useUIStrings } from '@sintezza/platform-ui-core/i18n'
 import { Button } from './button'
 import { Dialog } from './dialog'
 import { Search } from './icons'
+import { SidebarSearchTrigger } from './sidebar-search-trigger'
 import { motionTransition } from './motion'
 import { Kbd } from './kbd'
 import { useHotkeys, type HotkeyBindings } from './use-hotkeys'
@@ -29,6 +30,8 @@ export interface CommandPaletteProps {
   open?: boolean
   onOpenChange?: (open: boolean) => void
   trigger?: ReactNode | null
+  triggerVariant?: 'default' | 'sidebar-search'
+  triggerLabel?: string
   loading?: boolean
   error?: ReactNode
   onRetry?: () => void
@@ -45,6 +48,8 @@ export function CommandPalette({
   open: controlledOpen,
   onOpenChange,
   trigger,
+  triggerVariant = 'default',
+  triggerLabel,
   loading = false,
   error,
   onRetry,
@@ -145,9 +150,16 @@ export function CommandPalette({
   return (
     <>
       {trigger === undefined ? (
-        <Button variant="outline" aria-haspopup="dialog" onClick={() => changeOpen(true)}>
-          <Search className="size-4" aria-hidden="true" /> {title}
-        </Button>
+        triggerVariant === 'sidebar-search'
+          ? <SidebarSearchTrigger
+              label={triggerLabel ?? label}
+              shortcut={shortcut === '$mod+k' ? undefined : shortcut && shortcutLabel(shortcut)}
+              aria-keyshortcuts={shortcut === '$mod+k' ? 'Meta+K Control+K' : shortcut || undefined}
+              onClick={() => changeOpen(true)}
+            />
+          : <Button variant="outline" aria-haspopup="dialog" onClick={() => changeOpen(true)}>
+              <Search className="size-4" aria-hidden="true" /> {triggerLabel ?? title}
+            </Button>
       ) : trigger !== null && (
         isValidElement(trigger) && trigger.type !== Fragment
           ? <Slot.Root aria-haspopup="dialog" onClick={(event) => { if (!event.defaultPrevented) changeOpen(true) }}>{trigger}</Slot.Root>

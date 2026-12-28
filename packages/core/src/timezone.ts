@@ -1,5 +1,5 @@
 import { createContext, createElement, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { useUILanguage } from './language-context'
+import { useUIStrings } from './language-context'
 import { localeName } from './messages.mjs'
 import { readPreferenceCookie, writePreferenceCookie } from './preference-cookie'
 
@@ -230,42 +230,56 @@ export function TimezoneProvider({
   defaultTimeZone = BROWSER_TIMEZONE,
   cookieDomain,
 }: TimezoneProviderProps) {
-  const language = useUILanguage()
+  const { locale: defaultLocale } = useUIStrings()
   const fallback = useMemo(
     () => parsePreference(defaultTimeZone) ?? BROWSER_TIMEZONE,
     [defaultTimeZone],
   )
-  const [preference, setPreferenceState] = useState<TimezonePreference>(() => {
+  const readPreference = useCallback((storageEvent?: StorageEvent) => {
     const cookie = parsePreference(readPreferenceCookie(storageKey, cookieDomain))
     if (cookie !== undefined) return cookie
     try {
-      return parsePreference(localStorage.getItem(storageKey)) ?? fallback
+      return parsePreference(storageEvent && !storageEvent.storageArea ? storageEvent.newValue : localStorage.getItem(storageKey))
     } catch {
-      return fallback
+      return undefined
     }
-  })
+  }, [storageKey, cookieDomain])
+  const [preference, setPreferenceState] = useState(() => readPreference() ?? fallback)
 
   const setPreference = useCallback((next: TimezonePreference) => {
     const normalized = parsePreference(next) ?? BROWSER_TIMEZONE
     setPreferenceState(normalized)
+    writePreferenceCookie(storageKey, normalized, cookieDomain)
     try {
       localStorage.setItem(storageKey, normalized)
     } catch {
       // Keep the selected timezone for the active session when storage is unavailable.
     }
-    writePreferenceCookie(storageKey, normalized, cookieDomain)
   }, [storageKey, cookieDomain])
 
   useEffect(() => {
     const onStorage = (event: StorageEvent) => {
-      if (event.key !== storageKey) return
-      setPreferenceState(parsePreference(event.newValue) ?? fallback)
+      if (event.storageArea && event.storageArea !== localStorage) return
+      if (event.key === storageKey) setPreferenceState(readPreference(event) ?? fallback)
+      else if (event.key === null) setPreferenceState(readPreference() ?? fallback)
+    }
+    const resume = () => {
+      const saved = readPreference()
+      if (saved !== undefined) setPreferenceState(saved)
+    }
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') resume()
     }
     window.addEventListener('storage', onStorage)
-    return () => window.removeEventListener('storage', onStorage)
-  }, [storageKey, fallback])
+    window.addEventListener('focus', resume)
+    document.addEventListener('visibilitychange', onVisibilityChange)
+    return () => {
+      window.removeEventListener('storage', onStorage)
+      window.removeEventListener('focus', resume)
+      document.removeEventListener('visibilitychange', onVisibilityChange)
+    }
+  }, [storageKey, fallback, readPreference])
 
-  const defaultLocale = localeName(language)
   const value = useMemo<TimezoneContextValue>(() => {
     const browserTimeZone = getBrowserTimeZone()
     const timeZone = resolveTimeZone(preference)
@@ -304,8 +318,7 @@ export function useOptionalTimezone(): TimezoneContextValue | null {
 
 export function useTimezone(): TimezoneContextValue {
   const context = useContext(TimezoneContext)
-  const language = useUILanguage()
-  const defaultLocale = localeName(language)
+  const { locale: defaultLocale } = useUIStrings()
 
   return useMemo<TimezoneContextValue>(() => {
     if (context) return context

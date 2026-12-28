@@ -1,6 +1,6 @@
 import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
-import { useUILanguage, useUIStrings } from '@sintezza/platform-ui-core/i18n'
-import { dateFormatter } from '@sintezza/platform-ui-core/messages'
+import { useUILanguage, useUILanguageControl, useUIStrings } from '@sintezza/platform-ui-core/i18n'
+import { dateFormatter, type LanguageCode } from '@sintezza/platform-ui-core/messages'
 import { Button } from './button'
 import { cn } from './cn'
 import { ChevronLeft, ChevronRight } from './icons'
@@ -16,7 +16,8 @@ interface TimeRangeCalendarProps {
 }
 
 export function TimeRangeCalendar({ range, today, allowFuture, anchor, onDaySelect }: TimeRangeCalendarProps) {
-  const language = useUILanguage()
+  const language = useUILanguage<LanguageCode>()
+  const locales = useUILanguageControl<LanguageCode>()?.locales
   const { t } = useUIStrings()
   const monthId = useId()
   const hintId = useId()
@@ -29,10 +30,10 @@ export function TimeRangeCalendar({ range, today, allowFuture, anchor, onDaySele
   const firstWeekday = language === 'ru' ? 1 : 0
   const weekOffset = (date: Date) => calendarWeekOffset(date, firstWeekday)
   const { month, calendarStart, nextMonth, weekCount } = calendarMonth(cursor, firstWeekday)
-  const monthLabel = dateFormatter(language, { month: 'long', year: 'numeric' }).format(month)
-  const weekdayLabel = dateFormatter(language, { weekday: 'short' })
-  const weekdayName = dateFormatter(language, { weekday: 'long' })
-  const dayLabel = dateFormatter(language, { dateStyle: 'full' })
+  const monthLabel = dateFormatter(language, { month: 'long', year: 'numeric' }, locales).format(month)
+  const weekdayLabel = dateFormatter(language, { weekday: 'short' }, locales)
+  const weekdayName = dateFormatter(language, { weekday: 'long' }, locales)
+  const dayLabel = dateFormatter(language, { dateStyle: 'full' }, locales)
   const first = anchor ?? startOfDay(range.from)
   const last = anchor ?? startOfDay(range.to)
 

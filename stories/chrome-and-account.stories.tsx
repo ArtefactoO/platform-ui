@@ -1,14 +1,17 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { serializeTheme } from '@sintezza/platform-ui-core'
 import {
   AccountMenu,
   AppShell,
   Button,
   Card,
+  CommandPalette,
   DataTable,
   IconButton,
   SidebarBrand,
   SidebarNav,
+  SidebarSearchTrigger,
   StatusBadge,
   Switch,
   TimezoneProvider,
@@ -440,4 +443,89 @@ export const CompactAccountMenu: StoryObj<{ showPreferences: boolean }> = {
       <CompactAccountMenuDemo showPreferences={showPreferences} />
     </Providers>
   ),
+}
+
+const accountPaletteOptions = {
+  paletteStorageKey: 'account-palette-preview',
+  themeStorageKey: 'account-scheme-preview',
+  recentCustomThemesStorageKey: 'account-recent-preview',
+  defaultPalette: 'violet',
+} as const
+
+const accountLanguageOptions = {
+  defaultLanguage: 'en',
+  fallbackLanguage: 'en',
+  languageNames: { uz: 'Oʻzbekcha', de: 'Deutsch' },
+  uiMessages: { accountLanguage: { uz: 'Til', de: 'Sprache' } },
+} as const
+const { Provider: ThreeLanguageProvider } = createI18n({}, {
+  ...accountLanguageOptions, storageKey: 'account-three-languages', languages: ['ru', 'en', 'uz'],
+})
+const { Provider: FourLanguageProvider } = createI18n({}, {
+  ...accountLanguageOptions, storageKey: 'account-four-languages', languages: ['ru', 'en', 'uz', 'de'],
+})
+
+function AccountPalettePreview() {
+  const [ready, setReady] = useState(false)
+  useEffect(() => {
+    const recent = [{ accent: '#417ACC' }, { accent: '#B97C42', tintSurfaces: true }, { accent: '#27805F' }]
+    localStorage.setItem(accountPaletteOptions.recentCustomThemesStorageKey, recent.map(serializeTheme).join(','))
+    setReady(true)
+  }, [])
+
+  return (
+    <main className="min-h-dvh bg-bg p-3 text-text">
+      <div className="flex justify-end">
+        {ready && <AccountMenu user={SAMPLE_USER} defaultOpen themeOptions={accountPaletteOptions} onLogout={() => {}} />}
+      </div>
+    </main>
+  )
+}
+
+export const AccountMenuThreeLanguages: StoryObj = {
+  render: () => <ThreeLanguageProvider><AccountPalettePreview /></ThreeLanguageProvider>,
+}
+
+export const AccountMenuFourLanguages: StoryObj = {
+  render: () => <FourLanguageProvider><AccountPalettePreview /></FourLanguageProvider>,
+}
+
+function SidebarSearchPreview({ wrapTitle = false }: { wrapTitle?: boolean }) {
+  const [searchOpen, setSearchOpen] = useState(false)
+  const [section, setSection] = useState('Overview')
+  return (
+    <AppShell
+      navigationLabel={wrapTitle ? 'Navigation for scheduled operations and maintenance windows' : 'Navigation'}
+      sidebar={<SidebarNav items={[{ id: 'overview', label: 'Overview', href: '#overview' }]} />}
+      sidebarHeaderAction={<IconButton label="Refresh overview" icon={<RefreshCw aria-hidden="true" />} onClick={() => setSection('Overview')} />}
+      appSwitcher={{
+        apps: [{ id: 'workspace', name: 'Workspace', href: '#overview', current: true }],
+        brandTitle: wrapTitle ? 'Scheduled job overview' : 'Workspace',
+        wrapTitle,
+      }}
+      sidebarSearch={({ closeNavigation }) => (
+        <SidebarSearchTrigger onClick={() => { closeNavigation(); setSearchOpen(true) }} />
+      )}
+    >
+      <h1 className="text-xl font-semibold">{section}</h1>
+      <CommandPalette
+        open={searchOpen}
+        onOpenChange={setSearchOpen}
+        trigger={null}
+        commands={[{ id: 'activity', label: 'Show activity', onSelect: () => setSection('Activity') }]}
+      />
+    </AppShell>
+  )
+}
+
+const { Provider: SidebarPreviewLanguage } = createI18n({}, {
+  storageKey: 'sidebar-search-preview-language', defaultLanguage: 'en',
+})
+
+export const SidebarSearchSingleLine: StoryObj = {
+  render: () => <SidebarPreviewLanguage><SidebarSearchPreview /></SidebarPreviewLanguage>,
+}
+
+export const SidebarSearchWrappedTitle: StoryObj = {
+  render: () => <SidebarPreviewLanguage><SidebarSearchPreview wrapTitle /></SidebarPreviewLanguage>,
 }

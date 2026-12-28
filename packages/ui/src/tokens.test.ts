@@ -168,10 +168,10 @@ describe('theme text contrast contract', () => {
     ).toBeGreaterThanOrEqual(3.0)
   })
 
-  it('maps Tailwind text-danger to --danger-text and meets >= 4.5:1 on 12% danger-soft across all 24 combinations', () => {
+  it('maps Tailwind text-danger to --danger-text and meets >= 4.5:1 on 12% danger-soft across all theme combinations', () => {
     expect(tailwindThemeCss).toContain('--color-danger: var(--danger-text);')
     expect(tailwindThemeCss).toContain('--color-danger-soft: var(--danger-soft);')
-    expect(themeCases).toHaveLength(24)
+    expect(themeCases).toHaveLength(30)
 
     for (const { selector, id, mode, level } of themeCases) {
       const tokens = themeTokensByContrast[level][id][mode]

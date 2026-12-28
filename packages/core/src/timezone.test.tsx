@@ -1,3 +1,4 @@
+// @vitest-environment-options {"url":"https://app.example.org/account"}
 import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -20,6 +21,7 @@ const LANG_STORAGE_KEY = 'test-lang-control'
 afterEach(() => {
   localStorage.removeItem(STORAGE_KEY)
   localStorage.removeItem(LANG_STORAGE_KEY)
+  document.cookie = `${STORAGE_KEY}=; Domain=example.org; Path=/; Max-Age=0; Secure`
 })
 
 describe('timezone helpers', () => {
@@ -143,4 +145,30 @@ describe('TimezoneProvider and useUILanguageControl', () => {
     expect(screen.getByTestId('lang')).toHaveTextContent('en')
     expect(document.documentElement.lang).toBe('en')
   })
+})
+
+it.each([
+  { trigger: 'focus', cookie: 'Asia/Tokyo', storage: 'Asia/Tashkent', expected: 'Asia/Tokyo' },
+  { trigger: 'focus', cookie: undefined, storage: 'Asia/Tashkent', expected: 'Asia/Tashkent' },
+  { trigger: 'visibilitychange', cookie: 'Asia/Tokyo', storage: 'Asia/Tokyo', expected: 'Asia/Tokyo' },
+  { trigger: 'storage', cookie: 'Asia/Tokyo', storage: 'Asia/Tashkent', expected: 'Asia/Tokyo' },
+])('reads the shared timezone on $trigger without overwriting it ($expected)', ({ trigger, cookie, storage, expected }) => {
+  function Probe() {
+    return <output>{useTimezone().timeZone}</output>
+  }
+
+  localStorage.setItem(STORAGE_KEY, 'UTC')
+  render(<TimezoneProvider storageKey={STORAGE_KEY} cookieDomain="example.org"><Probe /></TimezoneProvider>)
+  expect(screen.getByRole('status')).toHaveTextContent('UTC')
+
+  localStorage.setItem(STORAGE_KEY, storage)
+  if (cookie) document.cookie = `${STORAGE_KEY}=${encodeURIComponent(cookie)}; Domain=example.org; Path=/; Secure`
+  act(() => {
+    if (trigger === 'storage') window.dispatchEvent(new StorageEvent(trigger, { key: STORAGE_KEY, newValue: storage, storageArea: localStorage }))
+    else (trigger === 'focus' ? window : document).dispatchEvent(new Event(trigger))
+  })
+
+  expect(screen.getByRole('status')).toHaveTextContent(expected)
+  expect(localStorage.getItem(STORAGE_KEY)).toBe(storage)
+  if (cookie) expect(document.cookie).toContain(`${STORAGE_KEY}=${encodeURIComponent(cookie)}`)
 })

@@ -2,7 +2,7 @@
 // @vitest-environment-options {"url":"https://app.example.org/account"}
 import { fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createI18n } from './i18n'
+import { createI18n, dateFormatter, localeName, translateMessage, useUIStrings } from './i18n'
 import { TimezoneProvider, useTimezone } from './timezone'
 
 const storageKey = 'app:preference'
@@ -98,4 +98,54 @@ describe.each([
     expect(localStorage.getItem(storageKey)).toBe(persisted)
     expect(writeCookie).not.toHaveBeenCalled()
   })
+})
+
+it('persists and restores an additional language with configured locale and fallback', () => {
+  const { Provider, useI18n } = createI18n(
+    { title: { uz: 'Sozlamalar' }, owner: { ru: 'Владелец', en: 'Owner' } },
+    {
+      storageKey, cookieDomain: 'example.org', languages: ['ru', 'en', 'uz'],
+      defaultLanguage: 'en', fallbackLanguage: 'ru', locales: { uz: 'uz-Cyrl-UZ' },
+      uiMessages: { close: { uz: 'Yopish' } },
+    },
+  )
+  function Control() {
+    const { language, locale, setLanguage, t } = useI18n()
+    const ui = useUIStrings()
+    return <button onClick={() => setLanguage('uz')}>{[language, locale, ui.locale, t('title'), t('owner'), ui.t('close'), ui.t('save')].join(' / ')}</button>
+  }
+
+  const { unmount } = render(<Provider><Control /></Provider>)
+  fireEvent.click(screen.getByRole('button'))
+  expect(screen.getByRole('button')).toHaveTextContent('uz / uz-Cyrl-UZ / uz-Cyrl-UZ / Sozlamalar / Владелец / Yopish / Сохранить')
+  expect(document.documentElement.lang).toBe('uz')
+  expect(localStorage.getItem(storageKey)).toBe('uz')
+  expect(document.cookie).toContain(`${encodedKey}=uz`)
+  unmount()
+
+  localStorage.setItem(storageKey, 'en')
+  const cookieMount = render(<Provider><Control /></Provider>)
+  expect(document.documentElement.lang).toBe('uz')
+  cookieMount.unmount()
+
+  setCookie('unsupported')
+  render(<Provider><Control /></Provider>)
+  expect(document.documentElement.lang).toBe('uz')
+})
+
+it('uses English, Russian, the first available translation, then the key', () => {
+  const catalog = { english: { en: 'Hi {name}', ru: 'Привет' }, russian: { ru: 'Текст' }, german: { de: 'Text' }, missing: {} }
+  expect(translateMessage(catalog, 'uz', 'english', { name: 'Sam' })).toBe('Hi Sam')
+  expect(translateMessage(catalog, 'uz', 'russian')).toBe('Текст')
+  expect(translateMessage(catalog, 'uz', 'german')).toBe('Text')
+  expect(translateMessage(catalog, 'uz', 'missing')).toBe('missing')
+  expect(localeName('uz')).toBe('uz-Latn-UZ')
+  expect(localeName('de')).toBe('de')
+  expect(localeName('invalid_locale')).toBe('en-GB')
+})
+
+it('uses the explicit locale fallback for a well-formed unsupported locale', () => {
+  expect(localeName('zz-ZZ')).toBe('en-GB')
+  expect(localeName('uz', { uz: 'zz-ZZ' })).toBe('en-GB')
+  expect(dateFormatter('zz-ZZ', { dateStyle: 'long' }).resolvedOptions().locale).toBe('en-GB')
 })

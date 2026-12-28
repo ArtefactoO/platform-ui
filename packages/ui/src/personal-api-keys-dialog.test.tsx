@@ -28,7 +28,7 @@ it('lists a key, validates expiry, creates and displays a masked one-time secret
   fireEvent.blur(expiry)
   await user.click(screen.getByRole('button', { name: 'Создать ключ' }))
   expect(adapter.create).not.toHaveBeenCalled()
-  expect(screen.getByRole('alert')).toHaveTextContent(/допустим|диапазон/i)
+  expect(screen.getByRole('alert')).toHaveTextContent(/Укажите дату и время от .* до /)
   fireEvent.change(expiry, { target: { value: '01.01.2029 12:00' } })
   await user.click(screen.getByRole('button', { name: 'Создать ключ' }))
   const reveal = await screen.findByRole('dialog', { name: 'Секрет нового ключа' })
@@ -511,7 +511,7 @@ it.each(['close', 'unmount', 'unknown owner'])('does not expose a pending secret
 it.each([true, false])('rejects a mutated row with the original array identity (list refresh: %s)', async refresh => {
   const cachedKey = { ...key, createdAt: '2026-01-03T11:00:00Z' }
   const cachedKeys = [cachedKey]
-  const list = vi.fn().mockResolvedValue(cachedKeys)
+  const list = vi.fn().mockResolvedValue({ keys: cachedKeys, ownerId: 'one' })
   const purge = vi.fn()
   render(<PersonalApiKeysDialog {...props} open ownerId="one" revalidateOnFocus
     adapter={{ list, purge, create: vi.fn(), revoke: vi.fn(), rotate: vi.fn() }} />)
@@ -578,9 +578,9 @@ it.each(['create', 'revoke'])('reads the new parent adapter after an asynchronou
 })
 
 it('preserves last successful form limits across failed background lists until a successful retry', async () => {
-  const list = vi.fn().mockResolvedValueOnce({ keys: [key], allowedRoles: ['reader'], maxExpiresAt: '2029-03-01T12:00' })
+  const list = vi.fn().mockResolvedValueOnce({ ownerId: 'one', keys: [key], allowedRoles: ['reader'], maxExpiresAt: '2029-03-01T12:00' })
     .mockRejectedValueOnce(new Error('Unavailable'))
-    .mockResolvedValueOnce({ keys: [key], allowedRoles: ['writer'], maxExpiresAt: '2029-06-01T12:00' })
+    .mockResolvedValueOnce({ ownerId: 'one', keys: [key], allowedRoles: ['writer'], maxExpiresAt: '2029-06-01T12:00' })
   render(<PersonalApiKeysDialog {...props} open ownerId="one" revalidateOnFocus
     roles={[...props.roles, { value: 'writer', label: 'Writer' }]}
     adapter={{ list, create: vi.fn(), revoke: vi.fn(), rotate: vi.fn() }} />)
@@ -644,12 +644,12 @@ it.each(['one', 'two'])('closes the role picker during revalidation when the lis
 
 it.each([
   { role: 'combobox', name: 'Роль' },
-  { role: 'textbox', name: 'Действует до' },
+  { role: 'textbox', name: 'Действует до', keepFocus: true },
   { role: 'button', name: 'На 7 дн.' },
-  { role: 'button', name: 'Открыть календарь' },
+  { role: 'button', name: 'Открыть календарь', keepFocus: true },
   { role: 'combobox', name: 'Роль', moveToName: true },
   { role: 'combobox', name: 'Роль', ownerChanged: true },
-])('handles focus after owner revalidation (%j)', async ({ role, name, moveToName, ownerChanged }) => {
+])('handles focus after owner revalidation (%j)', async ({ role, name, moveToName, ownerChanged, keepFocus }) => {
   const refreshing = deferred<typeof oneOwner>()
   const list = vi.fn().mockResolvedValueOnce(oneOwner).mockReturnValueOnce(refreshing.promise)
   render(<PersonalApiKeysDialog {...props} open ownerId="one" revalidateOnFocus
@@ -662,10 +662,11 @@ it.each([
   act(() => {
     fireEvent.focus(window)
     // Simulate Chromium's focus loss before jsdom makes the control unfocusable.
-    control.blur()
+    if (!keepFocus) control.blur()
   })
-  expect(control).toBeDisabled()
-  expect(document.body).toHaveFocus()
+  if (keepFocus) expect(control).toBeEnabled()
+  else expect(control).toBeDisabled()
+  expect(keepFocus ? control : document.body).toHaveFocus()
   const nameInput = screen.getByRole('textbox', { name: 'Имя ключа' })
   if (moveToName) nameInput.focus()
   await act(async () => refreshing.resolve({ ...oneOwner, ownerId: ownerChanged ? 'two' : 'one' }))
@@ -731,5 +732,208 @@ it('offers all four duration presets and clears invalid text even when the prese
     }
   } finally {
     vi.useRealTimers()
+  }
+})
+
+it('keeps the typed expiry and open calendar draft during a background owner check', async () => {
+  const user = userEvent.setup()
+  const response = deferred<typeof oneOwner>()
+  const list = vi.fn().mockResolvedValueOnce(oneOwner).mockReturnValueOnce(response.promise)
+  const create = vi.fn()
+  render(<PersonalApiKeysDialog {...props} open ownerId="one" revalidateOnFocus
+    adapter={{ list, create, revoke: vi.fn(), rotate: vi.fn() }} />)
+  await screen.findByText(key.name)
+
+  const field = screen.getByLabelText('Действует до')
+  fireEvent.change(field, { target: { value: '01.01.2031 12:00' } })
+  await user.click(screen.getByRole('button', { name: 'Открыть календарь' }))
+  const calendar = within(screen.getByRole('dialog', { name: 'Выбрать дату и время' }))
+  const hours = calendar.getByRole('textbox', { name: 'Часы' })
+  await user.clear(hours)
+  await user.type(hours, '15')
+
+  fireEvent.focus(window)
+  expect(list).toHaveBeenCalledTimes(2)
+  expect(hours).toHaveFocus()
+  expect(hours).toHaveValue('15')
+  expect(field).toHaveValue('01.01.2031 12:00')
+  expect(screen.getByRole('button', { name: 'Создать ключ' })).toBeDisabled()
+  await act(async () => response.resolve(oneOwner))
+
+  expect(hours).toHaveValue('15')
+  await user.click(calendar.getByRole('button', { name: 'Применить' }))
+  expect((field as HTMLInputElement).value).toMatch(/ 15:/)
+  expect(create).not.toHaveBeenCalled()
+})
+
+it.each(['503', 'missing', 'different'] as const)('blocks writes after an owner check returns %s', async outcome => {
+  const recheck = deferred<{ keys: PersonalApiKey[]; ownerId?: string }>()
+  const retryResponse = deferred<typeof oneOwner>()
+  const list = vi.fn().mockResolvedValueOnce(oneOwner)
+    .mockReturnValueOnce(recheck.promise).mockReturnValueOnce(retryResponse.promise)
+    .mockResolvedValue(oneOwner)
+  const create = vi.fn().mockResolvedValue({ secret: 'example-issued-value' })
+  render(<PersonalApiKeysDialog {...props} open ownerId="one" revalidateOnFocus
+    adapter={{ list, create, revoke: vi.fn(), rotate: vi.fn() }} />)
+  await screen.findByText(key.name)
+  const name = screen.getByLabelText('Имя ключа')
+  const expiry = screen.getByLabelText('Действует до')
+  const submit = screen.getByRole('button', { name: 'Создать ключ' })
+  const form = submit.closest('form')!
+  fireEvent.change(name, { target: { value: 'Draft name' } })
+  fireEvent.change(expiry, { target: { value: '2029-01-01T12:00' } })
+  fireEvent.focus(window)
+  expect(submit).toBeDisabled()
+  fireEvent.submit(form)
+
+  await act(async () => {
+    if (outcome === '503') recheck.reject({ status: 503 })
+    else recheck.resolve({ keys: [key], ownerId: outcome === 'different' ? 'two' : undefined })
+  })
+  expect(submit).toBeDisabled()
+  fireEvent.submit(form)
+  expect(create).not.toHaveBeenCalled()
+
+  if (outcome === 'different') {
+    expect(name).toBeDisabled()
+    expect(screen.getByRole('alert')).toHaveTextContent('Владелец ключей изменился')
+    expect(screen.queryByRole('button', { name: 'Повторить' })).not.toBeInTheDocument()
+    return
+  }
+
+  expect(name).toBeEnabled()
+  expect(name).toHaveValue('Draft name')
+  expect(expiry).toHaveValue('01.01.2029 12:00')
+  const retry = screen.getByRole('button', { name: 'Повторить' })
+  expect(retry).toBeEnabled()
+  fireEvent.click(retry)
+  expect(submit).toBeDisabled()
+  expect(expiry).toBeEnabled()
+  fireEvent.submit(form)
+  expect(create).not.toHaveBeenCalled()
+  await act(async () => retryResponse.resolve(oneOwner))
+
+  expect(submit).toBeEnabled()
+  await act(async () => { fireEvent.submit(form) })
+  expect(create).toHaveBeenCalledExactlyOnceWith(
+    'one', expect.objectContaining({ name: 'Draft name' }), expect.any(AbortSignal),
+  )
+})
+
+it('allows writes after a background refresh for an adapter without an owner ID', async () => {
+  const list = vi.fn().mockResolvedValue([key])
+  const create = vi.fn().mockResolvedValue({ secret: 'example-issued-value' })
+  render(<PersonalApiKeysDialog {...props} open revalidateOnFocus
+    adapter={{ list, create, revoke: vi.fn(), rotate: vi.fn() }} />)
+  await screen.findByText(key.name)
+  await act(async () => { fireEvent.focus(window) })
+  expect(list).toHaveBeenCalledTimes(2)
+  await act(async () => { submitNewKey() })
+  expect(create).toHaveBeenCalledExactlyOnceWith('', expect.objectContaining({ name: 'New reports' }), expect.any(AbortSignal))
+})
+
+it.each([
+  { operation: 'create', action: null, confirmation: null },
+  { operation: 'rotate', action: 'Перевыпустить Read reports', confirmation: 'Перевыпустить' },
+  { operation: 'revoke', action: 'Отозвать Read reports', confirmation: 'Отозвать' },
+] as const)('keeps form fields locked while $operation runs with a refresh queued', async ({ operation, action, confirmation }) => {
+  const mutation = deferred<{ secret: string }>()
+  const refreshing = deferred<typeof oneOwner>()
+  const list = vi.fn().mockResolvedValueOnce(oneOwner).mockReturnValueOnce(refreshing.promise)
+  const adapter = { list, create: vi.fn(), rotate: vi.fn(), revoke: vi.fn() }
+  adapter[operation].mockReturnValue(mutation.promise)
+  render(<PersonalApiKeysDialog {...props} open ownerId="one" revalidateOnFocus adapter={adapter} />)
+  await screen.findByText(key.name)
+
+  if (action && confirmation) {
+    fireEvent.click(screen.getByRole('button', { name: action }))
+    fireEvent.click(screen.getByRole('button', { name: confirmation }))
+  } else submitNewKey()
+  expect(adapter[operation]).toHaveBeenCalledOnce()
+
+  const fields = [screen.getByLabelText('Имя ключа'), screen.getByLabelText('Действует до'),
+    screen.getByRole('button', { name: 'Открыть календарь' })]
+  fireEvent.focus(window)
+  for (const field of fields) expect(field).toBeDisabled()
+  expect(list).toHaveBeenCalledOnce()
+  await act(async () => mutation.reject({ status: 400 }))
+  expect(list).toHaveBeenCalledTimes(2)
+  for (const field of fields) expect(field).toBeEnabled()
+  await act(async () => refreshing.resolve(oneOwner))
+})
+
+it.each(['503', 'missing'] as const)('locks writes after an early focus and an owner check returning %s', async outcome => {
+  const initial = deferred<typeof oneOwner>()
+  const recheck = deferred<{ keys: PersonalApiKey[]; ownerId?: string }>()
+  const retryResponse = deferred<typeof oneOwner>()
+  const list = vi.fn().mockReturnValueOnce(initial.promise)
+    .mockReturnValueOnce(recheck.promise).mockReturnValueOnce(retryResponse.promise)
+    .mockResolvedValue(oneOwner)
+  const create = vi.fn().mockResolvedValue({ secret: 'example-issued-value' })
+  render(<PersonalApiKeysDialog {...props} open revalidateOnFocus
+    adapter={{ list, create, revoke: vi.fn(), rotate: vi.fn() }} />)
+
+  expect(list.mock.calls.map(([id]) => id)).toEqual([''])
+  fireEvent.focus(window)
+  expect(list).toHaveBeenCalledOnce()
+  await act(async () => initial.resolve({ ownerId: 'one', keys: [] }))
+  expect(list.mock.calls.map(([id]) => id)).toEqual(['', 'one'])
+
+  await act(async () => {
+    if (outcome === '503') recheck.reject({ status: 503 })
+    else recheck.resolve({ keys: [] })
+  })
+  const name = screen.getByLabelText('Имя ключа')
+  const expiry = screen.getByLabelText('Действует до')
+  const submit = screen.getByRole('button', { name: 'Создать ключ' })
+  const form = submit.closest('form')!
+  expect(name).toBeEnabled()
+  expect(expiry).toBeEnabled()
+  fireEvent.change(name, { target: { value: 'Draft name' } })
+  fireEvent.change(expiry, { target: { value: '2029-01-01T12:00' } })
+  expect(submit).toBeDisabled()
+  fireEvent.submit(form)
+  expect(create).not.toHaveBeenCalled()
+
+  fireEvent.click(screen.getByRole('button', { name: 'Повторить' }))
+  expect(submit).toBeDisabled()
+  fireEvent.submit(form)
+  expect(create).not.toHaveBeenCalled()
+  expect(list.mock.calls.map(([id]) => id)).toEqual(['', 'one', 'one'])
+  await act(async () => retryResponse.resolve(oneOwner))
+
+  expect(name).toHaveValue('Draft name')
+  expect(expiry).toHaveValue('01.01.2029 12:00')
+  expect(submit).toBeEnabled()
+  await act(async () => { fireEvent.submit(form) })
+  expect(create).toHaveBeenCalledExactlyOnceWith(
+    'one',
+    { name: 'Draft name', role: 'reader', expiresAt: new Date('2029-01-01T12:00').toISOString() },
+    expect.any(AbortSignal),
+  )
+})
+
+it.each(['one', 'two'])('validates owner IDs in rows during a focus refresh with a second owner %s', async secondOwner => {
+  const ownedKey = { ...key, ownerId: 'one' }
+  const neighbor = { ...key, id: 'second', name: 'Export jobs', ownerId: secondOwner }
+  const list = vi.fn().mockResolvedValueOnce([ownedKey]).mockResolvedValue([ownedKey, neighbor])
+  const create = vi.fn().mockResolvedValue({ secret: 'example-issued-value' })
+  render(<PersonalApiKeysDialog {...props} open revalidateOnFocus
+    adapter={{ list, create, revoke: vi.fn(), rotate: vi.fn() }} />)
+  await screen.findByText(key.name)
+  await act(async () => { fireEvent.focus(window) })
+  expect(list.mock.calls.map(([id]) => id)).toEqual(['', 'one'])
+
+  const submit = screen.getByRole('button', { name: 'Создать ключ' })
+  if (secondOwner === 'two') {
+    expect(screen.getByRole('alert')).toHaveTextContent('Владелец ключей изменился')
+    expect(screen.queryByText(key.name)).not.toBeInTheDocument()
+    expect(submit).toBeDisabled()
+    fireEvent.submit(submit.closest('form')!)
+    expect(create).not.toHaveBeenCalled()
+  } else {
+    expect(screen.getByText(key.name)).toBeInTheDocument()
+    expect(screen.getByText(neighbor.name)).toBeInTheDocument()
+    expect(submit).toBeEnabled()
   }
 })

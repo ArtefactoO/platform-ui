@@ -1,6 +1,6 @@
 import { useEffect, useId, useState, type ReactNode } from 'react'
-import { useUILanguage, useUIStrings } from '@sintezza/platform-ui-core/i18n'
-import { dateFormatter, type Language } from '@sintezza/platform-ui-core/messages'
+import { useUILanguage, useUILanguageControl, useUIStrings } from '@sintezza/platform-ui-core/i18n'
+import { dateFormatter, type LanguageCode } from '@sintezza/platform-ui-core/messages'
 import { Button } from './button'
 import { Dialog } from './dialog'
 import { Spinner } from './spinner'
@@ -29,7 +29,7 @@ export interface AboutDialogProps {
   entries?: readonly AboutDialogEntry[]
   /** Use a stable callback to share the load across dialog instances and opens. */
   loadEntries?: () => Promise<readonly AboutReleaseNoteSource[]>
-  language?: Language
+  language?: LanguageCode
   loading?: boolean
   error?: ReactNode
   emptyMessage?: ReactNode
@@ -75,7 +75,8 @@ export function AboutDialog({
   entries, loadEntries, language, loading, error, emptyMessage,
 }: AboutDialogProps) {
   const { t } = useUIStrings()
-  const currentLanguage = useUILanguage()
+  const currentLanguage = useUILanguage<LanguageCode>()
+  const control = useUILanguageControl<LanguageCode>()
   const notesLanguage = language ?? currentLanguage
   const headingId = useId()
   const [loaded, setLoaded] = useState<ReleaseNotesState>()
@@ -93,7 +94,9 @@ export function AboutDialog({
   }, [open, loadEntries, attempt])
 
   const notes = result?.entries?.flatMap(({ id, date, version, ...translations }) => {
-    const text = translations[notesLanguage]
+    const variants: Partial<Record<LanguageCode, string | readonly string[]>> = translations
+    const at = (language: LanguageCode | undefined) => language && Object.hasOwn(variants, language) ? variants[language] : undefined
+    const text = at(notesLanguage) ?? at(control?.fallbackLanguage) ?? translations.en
     if (typeof text === 'string') return [{ id, date, version, text }]
     return text.map((line, index) => ({ id: id + '-' + index, date, version, text: line }))
   }) ?? entries ?? []
@@ -105,7 +108,7 @@ export function AboutDialog({
     else group.entries.push(entry)
   }
   const sortedGroups = [...groups].sort(([, left], [, right]) => right.date.localeCompare(left.date))
-  const format = dateFormatter(notesLanguage, { dateStyle: 'medium', timeZone: 'UTC' })
+  const format = dateFormatter(notesLanguage, { dateStyle: 'medium', timeZone: 'UTC' }, control?.locales)
   // Preserve abbreviated commit IDs for callers passing already formatted entries.
   const sha = loadEntries ? normalizeBuildSha(buildSha) : buildSha
   const prefix = normalizeCommitUrlPrefix(commitUrlPrefix)

@@ -5,13 +5,17 @@ import { IconButton } from './icon-button'
 import { cn } from './cn'
 import { selectionSurfaceClassName } from './selection-state'
 
-import { createI18n as createCoreI18n, languages, languageNames, uiMessages, type I18nOptions, type Messages } from '@sintezza/platform-ui-core/i18n'
+import { createI18n as createCoreI18n, languages as defaultLanguages, languageNames as defaultLanguageNames, useUIStrings, type Language, type I18nOptions, type Messages } from '@sintezza/platform-ui-core/i18n'
 
 export { dateFormatter, localeName, translateMessage, useUILanguage, useUILanguageControl } from '@sintezza/platform-ui-core/i18n'
-export type { Language, Messages, MessageValues, UILanguageControl } from '@sintezza/platform-ui-core/i18n'
+export type { BuiltinLanguage, Language, LanguageCode, Messages, MessageValues, UILanguageControl } from '@sintezza/platform-ui-core/i18n'
 
-export function createI18n<Key extends string>(catalog: Messages<Key>, options: I18nOptions) {
-  const { Provider, useI18n } = createCoreI18n(catalog, options)
+export function createI18n<Key extends string, Lang extends string = Language>(
+  catalog: Messages<Key, NoInfer<Lang>>, options: I18nOptions<Lang>,
+) {
+  const { Provider, useI18n } = createCoreI18n<Key, Lang>(catalog, options)
+  const languages = options.languages ?? defaultLanguages as readonly string[] as readonly Lang[]
+  const languageNames: Readonly<Record<string, string>> = { ...defaultLanguageNames, ...options.languageNames }
 
   function LanguageSelect() {
     const { language, setLanguage } = useI18n()
@@ -19,7 +23,7 @@ export function createI18n<Key extends string>(catalog: Messages<Key>, options: 
     const optionRefs = useRef<Array<HTMLButtonElement | null>>([])
     const initialOption = useRef<number | null>(null)
     const menuId = useId()
-    const label = uiMessages.language[language]
+    const label = useUIStrings().t('language')
     const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
       const selected = optionRefs.current.findIndex((el) => el === document.activeElement)
       let next: number
@@ -85,7 +89,7 @@ export function createI18n<Key extends string>(catalog: Messages<Key>, options: 
                   selectionSurfaceClassName(option === language, 'text-text'),
                 )}
               >
-                <span>{languageNames[option]}</span>
+                <span>{Object.hasOwn(languageNames, option) ? languageNames[option] : option.toUpperCase()}</span>
                 {option === language && <Check className="size-3.5 shrink-0" aria-hidden="true" />}
               </button>
             ))}
