@@ -1,6 +1,7 @@
 import { createContext, createElement, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useUIStrings } from './language-context'
-import { localeName } from './messages.mjs'
+import { uiMessages } from './ui-messages'
+import { localeName, translateMessage } from './messages.mjs'
 import { readPreferenceCookie, writePreferenceCookie } from './preference-cookie'
 
 export const BROWSER_TIMEZONE = 'browser' as const
@@ -363,19 +364,25 @@ function timeLocale(locale: string | undefined) {
   return locale?.toLowerCase().split('-')[0] === 'ru' ? 'ru' : 'en'
 }
 
-export function formatRelative(value: Date | number | string, { now = Date.now(), locale }: RelativeTimeOptions = {}): string {
+export function relativeTimeParts(value: Date | number | string, now: Date | number) {
   const difference = new Date(value).getTime() - Number(now)
-  if (!Number.isFinite(difference)) return ''
+  if (!Number.isFinite(difference)) return null
   const age = Math.abs(difference)
+  if (age < minute) return { count: 0, unit: 'relativeJustNow', future: false } as const
+  const duration = age >= day ? day : age >= hour ? hour : minute
+  const unit = duration === day ? 'relativeDays' : duration === hour ? 'relativeHours' : 'relativeMinutes'
+  return { count: Math.floor(age / duration), unit, future: difference > 0 } as const
+}
+
+export function formatRelative(value: Date | number | string, { now = Date.now(), locale }: RelativeTimeOptions = {}): string {
+  const parts = relativeTimeParts(value, now)
+  if (!parts) return ''
   const language = timeLocale(locale)
-  if (age < minute) return language === 'ru' ? 'только что' : 'just now'
-  const unit = age >= day ? day : age >= hour ? hour : minute
-  const amount = new Intl.NumberFormat(language).format(Math.floor(age / unit))
-  const suffix = language === 'ru' ? (unit === day ? ' дн' : unit === hour ? ' ч' : ' мин')
-    : unit === day ? 'd' : unit === hour ? 'h' : 'm'
-  const interval = amount + suffix
-  if (language === 'ru') return difference < 0 ? `${interval} назад` : `через ${interval}`
-  return difference < 0 ? `${interval} ago` : `in ${interval}`
+  const count = new Intl.NumberFormat(language).format(parts.count)
+  const interval = translateMessage(uiMessages, language, parts.unit, { count })
+  return parts.count === 0 ? interval : translateMessage(
+    uiMessages, language, parts.future ? 'relativeFuture' : 'relativePast', { interval },
+  )
 }
 
 export function formatDuration(ms: number, { locale }: TimeFormatOptions = {}): string {

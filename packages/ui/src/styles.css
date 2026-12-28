@@ -21,6 +21,11 @@ body {
 }
 
 @layer base {
+  /* AppShell scrolls the document. Radix compensates the gutter during scroll lock. */
+  :root:has([data-slot='app-shell']):not(:has(body[data-scroll-locked])) {
+    scrollbar-gutter: stable;
+  }
+
   button:not(:disabled),
   [role='button']:not([aria-disabled='true']),
   a[href],
@@ -87,6 +92,24 @@ label.ui-selection-chip:hover {
 body:has([data-slot='app-shell-header'] [aria-haspopup]:not([aria-haspopup='false'])[aria-expanded='true'])
   [data-slot='toast-viewport'][data-position='top-right'] {
   z-index: 45;
+}
+
+.ui-overlay-portal:popover-open {
+  position: fixed;
+  inset: 0;
+  box-sizing: border-box;
+  width: auto;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.ui-overlay-portal > [data-radix-popper-content-wrapper]:has(> [data-state='open']) {
+  pointer-events: auto;
 }
 
 /* Transitions can reverse mid-flight. The exit keyframe gives Radix an animationend. */
@@ -415,4 +438,30 @@ body:has([data-slot='app-shell-header'] [aria-haspopup]:not([aria-haspopup='fals
     left: calc(50% + var(--ui-sidebar-width, 0px) / 2);
     max-width: calc(100% - var(--ui-sidebar-width, 0px) - 1.5rem);
   }
+}
+
+.ui-tag-suggestions {
+  width: min(var(--radix-popper-anchor-width), var(--radix-popper-available-width));
+  max-height: min(14rem, var(--radix-popper-available-height));
+}
+
+.ui-bulk-action-bar {
+  display: grid;
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transition: grid-template-rows var(--motion-state) var(--ease-feedback), opacity var(--motion-fast) var(--ease-feedback);
+}
+
+.ui-bulk-action-bar[data-state='closed'] {
+  grid-template-rows: 0fr;
+  opacity: 0;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-bulk-action-bar { transition: none; }
+}
+
+@media (width < 640px), (pointer: coarse) {
+  .ui-table-resize-handle { width: 44px; min-height: 44px; }
 }

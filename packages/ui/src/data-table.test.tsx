@@ -83,3 +83,68 @@ describe('data table controls', () => {
     expect(screen.getAllByRole('row').length).toBeLessThan(101)
   })
 })
+
+describe('table preferences', () => {
+  it('restores valid widths and sorting, filters obsolete IDs, and saves keyboard resizing', async () => {
+    const key = 'platform-ui:table:events'
+    localStorage.setItem(key, JSON.stringify({
+      sorting: [{ id: 'removed', desc: false }, { id: 'name', desc: true }, { id: 'group', desc: 'bad' }],
+      columnSizing: { name: 234, group: 'bad', removed: 99 },
+    }))
+    const table = <DataTable {...base} persistKey="events" enableColumnResizing />
+    const { unmount } = render(table)
+    const resize = screen.getByRole('separator', { name: /Event/ })
+    expect(resize).toHaveAttribute('aria-valuenow', '234')
+    expect(screen.getByRole('columnheader', { name: /Event/ })).toHaveAttribute('aria-sort', 'descending')
+    // Keyboard commands run on the focused resize handle.
+    resize.focus()
+    await userEvent.keyboard('{ArrowRight}')
+    expect(resize).toHaveAttribute('aria-valuenow', '242')
+    expect(JSON.parse(localStorage.getItem(key)!)).toEqual({
+      sorting: [{ id: 'name', desc: true }], columnSizing: { name: 242 },
+    })
+    unmount()
+    render(table)
+    expect(screen.getByRole('separator', { name: /Event/ })).toHaveAttribute('aria-valuenow', '242')
+    localStorage.removeItem(key)
+  })
+
+  it('keeps controlled sorting authoritative even with an invalid persisted value or storage failure', async () => {
+    const key = 'platform-ui:table:controlled'
+    localStorage.setItem(key, '{bad-json')
+    const save = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('Storage full', 'QuotaExceededError')
+    })
+    try {
+      const changed = vi.fn()
+      render(<DataTable {...base} persistKey="controlled" sorting={[{ id: 'name', desc: false }]}
+        onSortingChange={changed} />)
+      const header = screen.getByRole('columnheader', { name: 'Event' })
+      await userEvent.click(within(header).getByRole('button'))
+      expect(changed).toHaveBeenCalledOnce()
+      expect(header).toHaveAttribute('aria-sort', 'ascending')
+      expect(screen.queryByRole('separator')).not.toBeInTheDocument()
+    } finally {
+      save.mockRestore()
+      localStorage.removeItem(key)
+    }
+  })
+})
+
+it.each([undefined, 108])('clamps a narrow stored width before rendering and persisting (%s)', async minSize => {
+  const key = 'platform-ui:table:narrow'
+  localStorage.setItem(key, JSON.stringify({ columnSizing: { name: 20 } }))
+  try {
+    const narrow = [{ ...columns[0], minSize }, columns[1]]
+    render(<DataTable {...base} columns={narrow} persistKey="narrow" enableColumnResizing />)
+    const handle = screen.getByRole('separator', { name: /Event/ })
+    expect(handle).toHaveAttribute('aria-valuenow', String(minSize ?? 96))
+    await userEvent.click(screen.getByRole('button', { name: 'Event' }))
+    handle.focus()
+    await userEvent.keyboard('{ArrowLeft}')
+    expect(handle).toHaveAttribute('aria-valuenow', String(minSize ?? 96))
+    expect(JSON.parse(localStorage.getItem(key)!)).toEqual({
+      columnSizing: { name: minSize ?? 96 }, sorting: [{ id: 'name', desc: false }],
+    })
+  } finally { localStorage.removeItem(key) }
+})

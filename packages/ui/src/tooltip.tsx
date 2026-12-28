@@ -1,7 +1,8 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { cn } from './cn'
+import { useOverlayLandmark } from './modal-popover-portal'
 
 export type TooltipSide = 'top' | 'right' | 'bottom' | 'left'
 
@@ -84,7 +85,7 @@ export function Tooltip({
   targetLabel,
 }: TooltipProps) {
   const id = useId()
-  const anchorRef = useRef<HTMLSpanElement>(null)
+  const [anchor, setAnchor] = useState<HTMLSpanElement | null>(null)
   const tooltipRef = useRef<HTMLSpanElement>(null)
   const timerRef = useRef<number | null>(null)
   const pointerDownRef = useRef(false)
@@ -92,6 +93,14 @@ export function Tooltip({
   const isOpen = requestedOpen && !disabled
   const [position, setPosition] = useState<Position | null>(null)
   const viewport = isOpen ? viewportSize() : undefined
+  const modal = anchor?.closest('[data-slot="dialog-content"], [data-slot="drawer-content"]')
+  const preferred = isOpen ? getContainer?.() ?? modal : null
+  const overlay = useOverlayLandmark(preferred ? null : anchor, isOpen)
+  const container = isOpen && overlay.ready ? preferred ?? overlay.container ?? document.body : null
+  const setSurface = useCallback((surface: HTMLSpanElement | null) => {
+    tooltipRef.current = surface
+    overlay.showSurface(surface)
+  }, [overlay.showSurface])
 
   const clearTimer = () => {
     if (timerRef.current !== null) {
@@ -117,7 +126,6 @@ export function Tooltip({
 
   useLayoutEffect(() => {
     if (!isOpen) return
-    const anchor = anchorRef.current
     const tooltip = tooltipRef.current
     if (anchor === null || tooltip === null) return
     const measure = () => {
@@ -128,7 +136,7 @@ export function Tooltip({
     const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : undefined
     observer?.observe(tooltip)
     return () => observer?.disconnect()
-  }, [isOpen, content, side])
+  }, [isOpen, anchor, container, content, side])
 
   useEffect(() => {
     if (!isOpen) return
@@ -157,7 +165,7 @@ export function Tooltip({
   return (
     <>
       <span
-        ref={anchorRef}
+        ref={setAnchor}
         className="inline-flex"
         tabIndex={disabledTarget ? 0 : undefined}
         aria-label={targetLabel}
@@ -180,10 +188,10 @@ export function Tooltip({
       >
         {typeof children === 'function' ? children({ 'aria-describedby': isOpen ? id : undefined }) : children}
       </span>
-      {isOpen &&
+      {container &&
         createPortal(
           <span
-            ref={tooltipRef}
+            ref={setSurface}
             id={id}
             role="tooltip"
             data-side={position?.side}
@@ -204,7 +212,7 @@ export function Tooltip({
           >
             {content}
           </span>,
-          getContainer?.() ?? anchorRef.current?.closest('[data-slot="dialog-content"], [data-slot="drawer-content"]') ?? document.body,
+          container,
         )}
     </>
   )

@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useRef, useState, type RefObject } from 'react'
 import { focusModalContent, focusReopenedPopover } from './modal-focus'
 
 function focusReopenedSurface(surface: HTMLElement) {
@@ -21,7 +21,9 @@ function focusReopenedSurface(surface: HTMLElement) {
   focusModalContent(surface, { current: target })
 }
 
-export function usePopoverSurfaceExit(trigger: HTMLElement | null, restoreFocus = true) {
+export function usePopoverSurfaceExit(
+  trigger: HTMLElement | null, restoreFocus = true, openRef?: RefObject<boolean>,
+) {
   const cleanupRef = useRef<(() => void) | null>(null)
 
   const ref = useCallback((surface: HTMLElement | null) => {
@@ -43,7 +45,7 @@ export function usePopoverSurfaceExit(trigger: HTMLElement | null, restoreFocus 
         if (restoreFocus) {
           // Let the keystroke that closed the surface finish its native action.
           focusTimer = view?.setTimeout(() => {
-            if (doc.activeElement === doc.body && surface.dataset.state === 'closed') {
+            if (!openRef?.current && doc.activeElement === doc.body && surface.dataset.state === 'closed') {
               trigger?.focus({ preventScroll: true })
             }
           }, 0)
@@ -61,7 +63,7 @@ export function usePopoverSurfaceExit(trigger: HTMLElement | null, restoreFocus 
       view?.clearTimeout(focusTimer)
     }
     sync()
-  }, [restoreFocus, trigger])
+  }, [restoreFocus, trigger, openRef])
 
   function onCloseAutoFocus(event: Event) {
     const surface = event.target

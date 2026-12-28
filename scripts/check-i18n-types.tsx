@@ -1,3 +1,4 @@
+import { uiMessages } from '@sintezza/platform-ui-core/messages'
 import {
   createI18n as createCoreI18n, useUILanguage as useCoreLanguage,
   type Language as CoreLanguage, type LanguageCode as CoreLanguageCode, type Messages as CoreMessages,
@@ -6,7 +7,7 @@ import {
   createI18n as createReactI18n, useUILanguage as useReactLanguage,
   type Language as ReactLanguage, type LanguageCode as ReactLanguageCode, type Messages as ReactMessages,
 } from '@sintezza/platform-ui-react/i18n'
-import { AccountMenu, type AccountMenuProps } from '@sintezza/platform-ui-react'
+import { AccountMenu, BulkActionBar, HotkeyRegistryProvider, RelativeTime, ShortcutHelpDialog, SplitButton, TagInput, useHotkeys, useTimeFormat, type AccountMenuProps } from '@sintezza/platform-ui-react'
 
 const languages = ['ru', 'en', 'uz'] as const
 type ExpandedLanguage = (typeof languages)[number]
@@ -66,3 +67,21 @@ export function ExpandedAccountMenu({ onLanguageChange }: Pick<AccountMenuProps<
 
 export const legacyMenuWithCurrentLanguage = <AccountMenu user={{ name: 'Alex' }} language="en"
   onLanguageChange={lang => { if (lang === 'ru') console.log('ru') }} />
+
+const shortcuts = { '$mod+k': () => {} }
+export function ReleaseControls() {
+  const format = useTimeFormat()
+  useHotkeys(shortcuts, { description: { '$mod+k': 'Find items' }, group: 'Navigation' })
+  return (
+    <HotkeyRegistryProvider>
+      <RelativeTime value={null} fallback={format.formatDate(undefined)} tooltip />
+      <TagInput aria-label="Tags" value={[]} onChange={next => void next} suggestions={['one']} />
+      <BulkActionBar selectedCount={1} onClear={() => {}} actions={
+        <SplitButton label="Start" variant="secondary" items={[{ id: 'pause', label: 'Pause', onSelect() {} }]} />
+      } />
+      <ShortcutHelpDialog />
+    </HotkeyRegistryProvider>
+  )
+}
+
+export const releaseStrings = [uiMessages.relativeMinutes.en, uiMessages.shortcutHelp.ru]

@@ -1,12 +1,13 @@
 {
   "name": "@sintezza/platform-ui-core",
-  "version": "0.17.0",
+  "version": "0.17.1",
   "type": "module",
   "files": [
     "dist"
   ],
   "sideEffects": [
-    "**/*.css"
+    "**/*.css",
+    "./dist/theme-init.js"
   ],
   "exports": {
     ".": {
@@ -33,6 +34,7 @@
       "types": "./dist/timezone.d.ts",
       "import": "./dist/timezone.js"
     },
+    "./theme-init.js": "./dist/theme-init.js",
     "./tokens.css": "./dist/tokens.css",
     "./fonts.css": "./dist/fonts.css"
   },

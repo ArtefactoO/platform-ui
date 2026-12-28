@@ -220,3 +220,17 @@ it('stays closed when a pointer press focuses the anchor, and still opens for ke
   fireEvent.focus(anchor)
   expect(screen.getByRole('tooltip')).toBeVisible()
 })
+
+it('keeps the portal in the landmark and associates the visible tooltip with its control', () => {
+  render(
+    <main>
+      <Tooltip content="UTC">
+        {description => <button {...description}>Timestamp</button>}
+      </Tooltip>
+    </main>,
+  )
+  const trigger = screen.getByRole('button', { name: 'Timestamp' })
+  fireEvent.focus(trigger)
+  expect(screen.getByRole('main')).toContainElement(screen.getByRole('tooltip'))
+  expect(trigger).toHaveAccessibleDescription('UTC')
+})

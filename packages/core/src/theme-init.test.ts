@@ -1,0 +1,86 @@
+// @vitest-environment-options {"url":"https://app.example.org/"}
+import { readFileSync } from 'node:fs'
+import { runInNewContext } from 'node:vm'
+import { afterEach, expect, it, vi } from 'vitest'
+import { generateTheme, serializeTheme } from './custom-theme'
+import { createThemeController } from './theme-controller'
+import { palettes } from './tokens'
+
+const script = readFileSync('packages/core/dist/theme-init.js', 'utf8')
+const options = { themeStorageKey: 'app-theme', paletteStorageKey: 'app-palette', cookieDomain: 'example.org' }
+const root = document.documentElement
+
+function cookie(key: string, value: string, maxAge = '') {
+  document.cookie = `${encodeURIComponent(key)}=${encodeURIComponent(value)}; Domain=example.org; Path=/; Secure${maxAge}`
+}
+
+function bootstrap(settings: Record<string, string> = {}, light = true) {
+  const element = document.createElement('script')
+  for (const [key, value] of Object.entries(settings)) element.setAttribute('data-' + key, value)
+  vi.spyOn(document, 'currentScript', 'get').mockReturnValue(element)
+  runInNewContext(script, {
+    document, location, localStorage, window: { matchMedia: () => ({ matches: light }) },
+  })
+}
+
+afterEach(() => {
+  vi.restoreAllMocks()
+  localStorage.clear()
+  for (const key of ['app-palette', 'app-theme', 'app-theme-contrast', 'app-palette:custom', 'app-palette:custom:recent']) {
+    cookie(key, '', '; Max-Age=0')
+  }
+  for (const name of root.getAttributeNames()) root.removeAttribute(name)
+})
+
+it.each(palettes.map(({ id }) => id))('paints the %s preset before React loads', palette => {
+  localStorage.setItem('app-palette', palette)
+  bootstrap()
+  expect(root.dataset.palette ?? 'signal').toBe(palette)
+  expect(root.dataset.theme).toBe('light')
+})
+
+it.each([
+  ['light', false, 'light'],
+  ['dark', true, 'dark'],
+  ['system', true, 'light'],
+  ['system', false, 'dark'],
+] as const)('resolves %s with system light=%s', (theme, light, expected) => {
+  localStorage.setItem('app-theme', theme)
+  bootstrap({}, light)
+  expect(root.dataset.theme).toBe(expected)
+  expect(root.dataset.themePreference).toBe(theme)
+})
+
+it('shares validated cookie priority and paints custom tokens without changing recent presets', () => {
+  const custom = { accent: '#7052a8', tintSurfaces: true }
+  const recent = serializeTheme({ accent: 90 })
+  cookie('app-palette', 'custom')
+  cookie('app-palette:custom', serializeTheme(custom))
+  cookie('app-palette:custom:recent', recent)
+  cookie('app-theme', 'dark')
+  cookie('app-theme-contrast', 'high')
+  localStorage.setItem('app-theme', 'light')
+  localStorage.setItem('app-palette', 'emerald')
+  bootstrap({ 'cookie-domain': 'example.org' })
+  expect(root.dataset.customTheme).toBe(serializeTheme(custom))
+  expect(root.dataset.palette).toBe('custom')
+  expect(root.style.getPropertyValue('--accent')).toBe(generateTheme({
+    ...custom, contrast: 'high', mode: 'dark',
+  }).accent)
+  expect(createThemeController(options).readRecentCustomThemes().map(serializeTheme)).toEqual([recent])
+  expect(localStorage.getItem('app-palette')).toBe('emerald')
+})
+
+it('ignores a corrupt custom cookie, bad storage and an invalid default palette', () => {
+  cookie('app-palette', 'custom')
+  cookie('app-palette:custom', 'url(data:bad)')
+  cookie('app-theme', 'violet')
+  localStorage.setItem('app-palette', 'violet')
+  localStorage.setItem('app-theme', 'dark')
+  localStorage.setItem('app-theme-contrast', 'invalid')
+  bootstrap({ 'cookie-domain': 'example.org', 'default-palette': 'invalid' })
+  expect(root.dataset.palette).toBe('violet')
+  expect(root.dataset.theme).toBe('dark')
+  expect(root.dataset.contrast).toBe('balanced')
+  expect(root.style.getPropertyValue('--accent')).toBe('')
+})

@@ -4,14 +4,14 @@
 
 <p align="center">
   <a href="https://github.com/ArtefactoO/platform-ui/actions/workflows/ci.yml"><img src="https://github.com/ArtefactoO/platform-ui/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status"></a>
-  <a href="https://www.npmjs.com/package/@sintezza/platform-ui-react"><img src="./assets/readme/badge-npm.svg" alt="npm version v0.17.0"></a>
+  <a href="https://www.npmjs.com/package/@sintezza/platform-ui-react"><img src="./assets/readme/badge-npm.svg" alt="npm version v0.17.1"></a>
   <a href="https://artefactoo.github.io/platform-ui/"><img src="./assets/readme/badge-storybook.svg" alt="Storybook live"></a>
   <a href="LICENSE"><img src="./assets/readme/badge-license.svg" alt="MIT License"></a>
 </p>
 
 Дизайн-система и набор React-компонентов для плотных операторских интерфейсов: админок, консолей доступа, дашбордов доставки и мониторинга. Пять встроенных палитр (`signal`, `cobalt`, `orange`, `emerald`, `violet`), светлый и темный режимы, три уровня контраста (`soft`, `balanced`, `high`), расширяемая локализация со встроенными переводами RU/EN и встроенные гарантии доступности.
 
-**Версия пакетов 0.17.0.** Журналы изменений [@sintezza/platform-ui-react](packages/ui/CHANGELOG.md#0170) и [@sintezza/platform-ui-core](packages/core/CHANGELOG.md#0170). Интерактивная витрина: [Storybook](https://artefactoo.github.io/platform-ui/).
+**Версия пакетов 0.17.1.** Журналы изменений [@sintezza/platform-ui-react](packages/ui/CHANGELOG.md#0171) и [@sintezza/platform-ui-core](packages/core/CHANGELOG.md#0171). Интерактивная витрина: [Storybook](https://artefactoo.github.io/platform-ui/).
 
 ## Что внутри
 
@@ -63,24 +63,32 @@ createRoot(document.getElementById('root')!).render(
 ```
 
 <details>
-<summary>Inline-скрипт в <code>index.html</code> для старта без мигания темы</summary>
+<summary>Настройка темы до первой отрисовки</summary>
+
+Скопируйте готовый скрипт Core в каталог `public` перед запуском Vite и сборкой.
+
+```js
+// scripts/copy-theme-init.mjs
+import { copyFile, mkdir } from 'node:fs/promises'
+
+const publicDir = new URL('../public/', import.meta.url)
+await mkdir(publicDir, { recursive: true })
+await copyFile(
+  new URL(import.meta.resolve('@sintezza/platform-ui-core/theme-init.js')),
+  new URL('theme-init.js', publicDir),
+)
+```
+
+Запускайте `node scripts/copy-theme-init.mjs` перед `vite` и `vite build`. Подключите скрипт в начале `<head>`, перед стилями и кодом приложения. Он читает сохраненные настройки до первой отрисовки и работает с CSP `script-src 'self'`.
 
 ```html
-<script>
-  ;(function () {
-    try {
-      var d = document.documentElement
-      var theme = localStorage.getItem('app-theme')
-      var light = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches
-      d.dataset.theme = theme === 'light' || theme === 'dark' ? theme : (light ? 'light' : 'dark')
-      var palette = localStorage.getItem('app-palette')
-      if (palette && palette !== 'signal' && palette !== 'custom') d.dataset.palette = palette
-      var contrast = localStorage.getItem('app-contrast')
-      if (contrast === 'soft' || contrast === 'balanced' || contrast === 'high') d.dataset.contrast = contrast
-    } catch (_) {}
-  })()
-</script>
+<script src="/theme-init.js"
+  data-default-palette="cobalt"
+  data-contrast-key="app-contrast"
+  data-custom-theme-key="app-custom-theme"></script>
 ```
+
+Передайте те же ключи в `initTheme`. Скрипт по умолчанию использует `app-theme`, `app-palette`, `app-theme-contrast` и `app-palette:custom`. Ключи можно задать через `data-theme-key`, `data-palette-key`, `data-contrast-key` и `data-custom-theme-key`. При замене ключа темы или палитры производные ключи меняются вместе с ним. Для настроек между поддоменами задайте `data-cookie-domain` и такой же `cookieDomain` в приложении.
 
 </details>
 
@@ -92,6 +100,7 @@ createRoot(document.getElementById('root')!).render(
 
 | Импорт | Содержимое |
 | --- | --- |
+| `@sintezza/platform-ui-core/theme-init.js` | Классический скрипт раннего применения темы |
 | `@sintezza/platform-ui-react` | Все React-компоненты, хуки и утилиты (каталог в [React UI](packages/ui/README.md)) |
 | `@sintezza/platform-ui-react/styles.css` | Готовые стили компонентов, токены и шрифты |
 | `@sintezza/platform-ui-react/tailwind-theme.css` | Маппинг общих токенов в Tailwind v4 `@theme` |
