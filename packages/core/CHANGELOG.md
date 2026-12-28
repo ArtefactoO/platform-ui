@@ -1,5 +1,10 @@
 # @sintezza/platform-ui-core
 
+## 0.17.0
+
+- Обновлены Lucide React до 1.96 и шрифты IBM Plex Sans и Mono до 6.0.1. Публичные имена иконок сохранены.
+- Инструменты разработки обновлены до Vite 8, Vitest 5, Storybook 11, TypeScript 7, Testing Library Jest DOM 8, Changesets CLI 3 и jsdom 31.
+
 ## 0.16.7
 
 - Добавляет языки приложения, подписи переключателя, переопределение общих строк и резервные переводы в `createI18n`.

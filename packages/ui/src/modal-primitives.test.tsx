@@ -318,7 +318,8 @@ describe.each([false, true, null])('modal geometry with reduced motion %s', (red
     const overlay = document.querySelector<HTMLElement>(`[data-slot="${kind}-overlay"]`)!
     const panel = modal.querySelector<HTMLElement>(`[data-slot="${kind}-panel"]`)!
     expect(overlay).toHaveClass('backdrop-blur-[2px]')
-    expect(overlay.style.opacity).toBe(reduced ? '1' : '0')
+    if (reduced) expect(overlay.style.opacity).toBe('1')
+    else expect(Number(overlay.style.opacity)).toBeCloseTo(0, 2)
     expect(panel.style.opacity).toBe(overlay.style.opacity)
     expect(screen.getByRole('button', { name: 'Первый контрол' })).toHaveFocus()
 

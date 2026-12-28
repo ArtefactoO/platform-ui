@@ -57,7 +57,7 @@ describe('getUserInitials', () => {
 })
 
 describe('AccountMenu', () => {
-  it('controls theme, palette, contrast, language via useUILanguageControl, timezone with local tooltip, about dialog, and 2-click logout', { timeout: 15_000 }, async () => {
+  it('controls theme, palette, contrast, language via useUILanguageControl, timezone with local tooltip, about dialog, and 2-click logout', async () => {
     const user = userEvent.setup()
     const { Provider } = createI18n({}, { storageKey: KEYS.lang, defaultLanguage: 'ru' })
     const onAction = vi.fn()

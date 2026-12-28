@@ -2,7 +2,7 @@
 import { useUIStrings } from '@sintezza/platform-ui-core/i18n'
 import { lazy, Suspense, type ReactNode } from 'react'
 import { ArrowDown, ArrowRight, ArrowUp, Minus } from './icons'
-import { moveSpotlight } from './spotlight'
+import { spotlightHandlers } from './spotlight'
 import { cn } from './cn'
 
 const AnimatedNumber = /* @__PURE__ */ lazy(() => import('./animated-number').then(({ AnimatedNumber }) => ({ default: AnimatedNumber })))
@@ -25,7 +25,7 @@ export function Card({
   return (
     <div
       className={cn('min-w-0 rounded-[14px] border border-line bg-panel shadow-[var(--highlight-inset)]', spotlight && 'ui-spotlight', className)}
-      onPointerMove={spotlight ? moveSpotlight : undefined}
+      {...(spotlight ? spotlightHandlers : undefined)}
     >
       {hasHeader && (
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3">
@@ -174,7 +174,7 @@ export function StatTile({
         interactive && 'ui-control-feedback hover:border-line-strong hover:bg-hover',
       )}
       title={hint}
-      onPointerMove={spotlight ? moveSpotlight : undefined}
+      {...(spotlight ? spotlightHandlers : undefined)}
     >
       <div className={cn(
         'text-xs text-muted',

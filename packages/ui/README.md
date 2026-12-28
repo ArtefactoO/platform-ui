@@ -182,7 +182,19 @@ export function HeaderBrand() {
 
 ### Поверхности и управление
 
-- `Card` поддерживает опциональный `spotlight`. У `StatTile` этот эффект включен для `interactive`, у `RadioOptionCard` он включен по умолчанию. Эффект отслеживает указатель и отключается при ограничении движения и на сенсорных устройствах.
+- `DataTable` использует TanStack Table 9. Импортируйте `ColumnDef<Row>`, `SortingState`, `GroupingState` и `OnChangeFn` из `@sintezza/platform-ui-react/data-table` или корня пакета. Для явного выбора алгоритма сортировки используйте `sortFn` вместо `sortingFn`.
+
+- `Card` поддерживает опциональный `spotlight`. У `StatTile` этот эффект включен для `interactive`, у `RadioOptionCard` он включен по умолчанию. Эффект работает с мышью и стилусом, включая устройства с тачскрином и точным указателем. Градиент появляется при движении мыши или стилуса и скрывается при уходе указателя, касании пальцем или включенной настройке уменьшенного движения.
+
+Для собственной карточки подключите `@sintezza/platform-ui-react/styles.css` и добавьте класс и обработчики `spotlightHandlers`. Если нужны отдельные обработчики, `moveSpotlight` обновляет координаты, а `clearSpotlight` скрывает эффект.
+
+```tsx
+import { spotlightHandlers } from '@sintezza/platform-ui-react'
+
+<article className="ui-spotlight" {...spotlightHandlers}>
+  Содержимое карточки
+</article>
+```
 - `StatTile` принимает `animated` для плавного обновления числа, `delta` с полями `value`, `tone` и `direction`, а также слот `sparkline`. Для `delta` доступны тона `ok`, `warn`, `danger` и `neutral`, направления `up`, `down` и `flat`.
 - `EmptyState` и `PageSurfaceHeader` принимают `ambient`. Подложка включена по умолчанию. Передайте `false` для однотонной поверхности.
 - `DataTable` с `virtual` фиксирует шапку. Для обычной таблицы передайте `sticky`, чтобы включить фиксированную шапку и ограничить высоту области прокрутки. Горизонтальные подсказки `TableContainer` и `DataTable` видны только со стороны скрытых столбцов.

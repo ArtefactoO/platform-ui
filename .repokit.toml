@@ -12,7 +12,7 @@ strip_dead_doc_refs = true
 
 [codemap.module_notes]
 "packages/core/src" = "Общий пакет токенов, иконок, локализации и часовых поясов."
-"packages/ui/src" = "React-компоненты на токенах и контрактах @sintezza/platform-ui-core."
+"packages/ui/src" = "React-компоненты на токенах @sintezza/platform-ui-core. Для своих карточек используйте класс `ui-spotlight` и публичные обработчики `spotlightHandlers` из `@sintezza/platform-ui-react`."
 
 [[codemap.domain_docs]]
 path = "packages/core/AGENTS.md"
@@ -31,6 +31,7 @@ token_files = ["packages/core/scripts/build-tokens.mjs", "packages/ui/src/tailwi
 primitives_files = [
   "packages/ui/src/button.tsx",
   "packages/ui/src/card.tsx",
+  "packages/ui/src/spotlight.ts",
   "packages/ui/src/dialog.tsx",
   "packages/ui/src/app-shell.tsx",
   "packages/ui/src/sidebar-search-trigger.tsx",

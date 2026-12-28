@@ -1,6 +1,12 @@
 import { act, cleanup, render, renderHook, screen, waitFor } from '@testing-library/react'
 import { renderToString } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+
+function parsedFilter(value: string) {
+  const { style } = document.createElement('span')
+  style.filter = value
+  return style.filter
+}
 import { ThemedBrandMark } from './themed-brand-mark'
 import { syncThemedFavicon, useThemedFavicon } from './themed-favicon'
 
@@ -125,10 +131,10 @@ describe('ThemedBrandMark', () => {
     ])
     const mark = screen.getByRole('img')
     expect(mark).toHaveAttribute('src', 'data:image/png;base64,brand1')
-    expect(mark.style.filter).toBe('drop-shadow(0 0 5px rgba(224, 64, 32, 0.8))')
+    expect(mark.style.filter).toBe(parsedFilter('drop-shadow(0 0 5px rgba(224, 64, 32, 0.8))'))
 
     act(() => { root.dataset.theme = 'light' })
-    await waitFor(() => expect(mark.style.filter).toBe('drop-shadow(0 0 5px rgba(224, 64, 32, 0.3))'))
+    await waitFor(() => expect(mark.style.filter).toBe(parsedFilter('drop-shadow(0 0 5px rgba(224, 64, 32, 0.3))')))
     await act(async () => { root.style.setProperty('--brand-color', redRgb) })
     expect(calls.toDataURL).toHaveBeenCalledTimes(2)
 
@@ -147,7 +153,7 @@ describe('ThemedBrandMark', () => {
     style.textContent = '.brand-overrides { --pui-brand-glow-opacity: 0.25; --pui-brand-glow-radius: 8px; } .brand-flat { --pui-brand-glow-opacity: 0; }'
     document.head.append(style)
     const { rerender } = render(<ThemedBrandMark baseSrc="single-base" className="brand-overrides" glow={{ intensity: 1, radius: 3 }} alt="Brand" />)
-    await waitFor(() => expect(screen.getByRole('img').style.filter).toBe('drop-shadow(0 0 8px rgba(36, 118, 230, 0.25))'))
+    await waitFor(() => expect(screen.getByRole('img').style.filter).toBe(parsedFilter('drop-shadow(0 0 8px rgba(36, 118, 230, 0.25))')))
     rerender(<ThemedBrandMark baseSrc="single-base" className="brand-flat" alt="Brand" />)
     await waitFor(() => expect(screen.getByRole('img').style.filter).toBe(''))
     expect(calls.shadow).not.toHaveBeenCalled()

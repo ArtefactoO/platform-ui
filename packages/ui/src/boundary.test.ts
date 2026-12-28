@@ -1,6 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs'
 import { resolve, dirname, sep } from 'node:path'
-import ts from 'typescript'
+import { isExportDeclaration, isImportDeclaration, isStringLiteral, type Node } from 'typescript/ast'
+import { API } from 'typescript/sync'
 import { describe, expect, it } from 'vitest'
 
 const packageRoot = resolve('packages/ui')
@@ -11,17 +12,17 @@ const manifest = JSON.parse(readFileSync(resolve(packageRoot, 'package.json'), '
   peerDependencies: Record<string, string>
 }
 
-function importedSources(file: string): string[] {
-  const syntax = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest)
+function importedSources(api: API, file: string): string[] {
+  using syntax = api.createSourceFileFromFile(file)
   const sources: string[] = []
-  const visit = (node: ts.Node) => {
-    if ((ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) &&
-      node.moduleSpecifier !== undefined && ts.isStringLiteral(node.moduleSpecifier)) {
+  const visit = (node: Node) => {
+    if ((isImportDeclaration(node) || isExportDeclaration(node)) &&
+      node.moduleSpecifier !== undefined && isStringLiteral(node.moduleSpecifier)) {
       sources.push(node.moduleSpecifier.text)
     }
-    ts.forEachChild(node, visit)
+    node.forEachChild(visit)
   }
-  visit(syntax)
+  visit(syntax.sourceFile)
   return sources
 }
 
@@ -43,9 +44,10 @@ describe('reusable UI package boundary', () => {
     ])
     const files = (readdirSync(sourceRoot, { recursive: true }) as string[])
       .filter((name) => /\.tsx?$/.test(name) && !name.includes('.test.'))
+    using api = new API()
     for (const name of files) {
       const file = resolve(sourceRoot, name)
-      for (const source of importedSources(file)) {
+      for (const source of importedSources(api, file)) {
         if (source.startsWith('.')) {
           expect(resolve(dirname(file), source).startsWith(`${sourceRoot}${sep}`),
             `${name}: ${source} escapes the UI package`).toBe(true)

@@ -1,15 +1,27 @@
 import { useRef, useState, type ReactNode } from 'react'
 import {
   flexRender,
-  getCoreRowModel,
-  getExpandedRowModel,
-  getGroupedRowModel,
-  getSortedRowModel,
-  useReactTable,
-  type ColumnDef,
+  aggregationFns,
+  columnFilteringFeature,
+  columnGroupingFeature,
+  columnSizingFeature,
+  columnVisibilityFeature,
+  createExpandedRowModel,
+  createGroupedRowModel,
+  createSortedRowModel,
+  filterFns,
+  rowAggregationFeature,
+  rowExpandingFeature,
+  rowSelectionFeature,
+  rowSortingFeature,
+  sortFns,
+  tableFeatures,
+  useTable,
+  type ColumnDef as TanStackColumnDef,
   type GroupingState,
   type OnChangeFn,
   type SortingState,
+  type RowData,
 } from '@tanstack/react-table'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { useUIStrings } from '@sintezza/platform-ui-core/i18n'
@@ -20,12 +32,32 @@ import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, ChevronsUpDown } from '.
 import { Skeleton } from './skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './table'
 
+const features = tableFeatures({
+  columnFilteringFeature,
+  columnGroupingFeature,
+  columnSizingFeature,
+  columnVisibilityFeature,
+  rowAggregationFeature,
+  rowExpandingFeature,
+  rowSelectionFeature,
+  rowSortingFeature,
+  expandedRowModel: createExpandedRowModel(),
+  groupedRowModel: createGroupedRowModel(),
+  sortedRowModel: createSortedRowModel(),
+  aggregationFns,
+  filterFns,
+  sortFns,
+})
+
+export type ColumnDef<T extends RowData, TValue = unknown> = TanStackColumnDef<typeof features, T, TValue>
+export type { GroupingState, OnChangeFn, SortingState } from '@tanstack/react-table'
+
 export type DataTableState =
   | { kind: 'ready' }
   | { kind: 'loading' }
   | { kind: 'error'; message: string; onRetry?: () => void }
 
-export interface DataTableProps<T> {
+export interface DataTableProps<T extends RowData> {
   label: string
   rows: T[]
   columns: ColumnDef<T>[]
@@ -48,7 +80,7 @@ export interface DataTableProps<T> {
 
 const ungrouped: GroupingState = []
 
-export function DataTable<T>({
+export function DataTable<T extends RowData>({
   label,
   rows,
   columns,
@@ -70,7 +102,8 @@ export function DataTable<T>({
   const [localSorting, setLocalSorting] = useState<SortingState>(() => defaultSorting ?? [])
   const cellSizing = density === 'comfortable' ? 'h-12 px-4' : undefined
   const scrollRef = useRef<HTMLDivElement>(null)
-  const table = useReactTable({
+  const table = useTable({
+    features,
     data: rows,
     columns,
     getRowId,
@@ -79,12 +112,8 @@ export function DataTable<T>({
       if (sorting === undefined) setLocalSorting(update)
       onSortingChange?.(update)
     },
-    getCoreRowModel: getCoreRowModel(),
-    getGroupedRowModel: getGroupedRowModel(),
-    getExpandedRowModel: getExpandedRowModel(),
     autoResetExpanded: false,
     groupedColumnMode: false,
-    getSortedRowModel: getSortedRowModel(),
     enableMultiSort: false,
   })
   const { rows: visibleRows } = table.getRowModel()
@@ -198,7 +227,6 @@ export function DataTable<T>({
                           variant="ghost"
                           className="max-w-full whitespace-normal text-left"
                           aria-expanded={expanded}
-                          aria-label={t(expanded ? 'collapseGroup' : 'expandGroup', { group: groupValue })}
                           onClick={row.getToggleExpandedHandler()}
                         >
                           {expanded ? <ChevronDown aria-hidden="true" className="size-4 shrink-0" />
