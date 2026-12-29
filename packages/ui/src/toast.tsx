@@ -58,6 +58,7 @@ type ToastItem = ToastOptions & {
 
 interface ToastContextValue {
   show: (options: ToastOptions) => string
+  /** Close the toast and remove its persistent keepOpen entry from notification history. */
   dismiss: (id: string) => void
   dismissAll: () => void
 }
@@ -128,6 +129,11 @@ function createNotificationHistory() {
     getInitialSnapshot: () => initialSnapshot,
     record(entry: NotificationEntry, limit: number) {
       update([entry, ...snapshot.entries.filter(candidate => candidate.id !== entry.id)].slice(0, limit))
+    },
+    removePersistentActionEntry(id: string) {
+      if (snapshot.entries.some(entry => entry.id === id && entry.persistent && entry.actions.some(action => action.keepOpen === true))) {
+        update(snapshot.entries.filter(entry => entry.id !== id))
+      }
     },
     removeActions(ids: ReadonlySet<string>) {
       const shouldPrune = (entry: NotificationEntry) =>
@@ -431,11 +437,14 @@ export function ToastProvider({ children, position = 'top-right', maxVisible = 3
 
   const currentItems = useRef<ToastItem[]>([])
 
-  const dismissMatching = useCallback((matches: (item: ToastItem) => boolean) => {
+  const dismissMatching = useCallback((matches: (item: ToastItem) => boolean, completedId?: string) => {
     const removed = currentItems.current.filter(matches)
+    if (removed.length) {
+      currentItems.current = currentItems.current.filter((item) => !matches(item))
+      setItems(currentItems.current)
+    }
+    if (completedId !== undefined) history?.removePersistentActionEntry(completedId)
     if (!removed.length) return
-    currentItems.current = currentItems.current.filter((item) => !matches(item))
-    setItems(currentItems.current)
     history?.removeActions(new Set(removed.map(item => item.id)))
     const errors: unknown[] = []
     for (const item of removed) {
@@ -446,7 +455,7 @@ export function ToastProvider({ children, position = 'top-right', maxVisible = 3
   }, [history])
 
   const dismiss = useCallback((id: string) => {
-    dismissMatching((item) => item.id === id)
+    dismissMatching((item) => item.id === id, id)
   }, [dismissMatching])
 
   const dismissItem = useCallback((item: ToastItem) => {

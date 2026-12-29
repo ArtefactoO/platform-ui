@@ -172,3 +172,61 @@ it('keeps the bell action after closing the toast and restores focus after clear
   fireEvent.click(panel.getByRole('button', { name: 'Inspect' }))
   expect(inspect).toHaveBeenCalledTimes(2)
 })
+
+it.each(['neighbor', 'empty', 'outside'])('handles external dismissal with focus in the %s scenario', async scenario => {
+  const user = userEvent.setup()
+  const inspect = vi.fn()
+  function App() {
+    const toast = useToast()
+    return <>
+      <button onClick={() => {
+        if (scenario === 'neighbor') toast.show({ title: 'Event' })
+        toast.show({ id: 'run', title: 'Running', duration: null, action: { label: 'Inspect', keepOpen: true, onAct: inspect } })
+      }}>Send</button>
+      <button onClick={() => toast.dismiss('run')}>Finish</button>
+      <input aria-label="External input" />
+      <NotificationBell />
+    </>
+  }
+
+  render(<ToastProvider keepHistory><App /></ToastProvider>)
+  fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+  for (const dismiss of screen.getAllByRole('button', { name: 'Закрыть уведомление' })) fireEvent.click(dismiss)
+  await waitFor(() => expect(screen.queryByText('Running')).not.toBeInTheDocument())
+
+  const bell = screen.getByRole('button', { name: /Уведомления: непрочитанных/ })
+  act(() => bell.focus())
+  await user.keyboard('{Enter}')
+  const feed = screen.getByRole('dialog', { name: 'Уведомления' })
+  const panel = within(feed)
+  const details = panel.getByRole('button', { name: 'Inspect' })
+  if (scenario === 'neighbor') await user.tab()
+  expect(details).toHaveFocus()
+
+  const outside = screen.getByRole('textbox', { name: 'External input' })
+  if (scenario === 'outside') act(() => outside.focus())
+  fireEvent.click(screen.getByRole('button', { name: 'Finish' }))
+  expect(details).not.toBeInTheDocument()
+  expect(inspect).not.toHaveBeenCalled()
+
+  if (scenario === 'outside') {
+    await act(async () => { await new Promise(resolve => requestAnimationFrame(resolve)) })
+    expect(outside).toHaveFocus()
+    await user.click(bell)
+    expect(screen.getByRole('dialog', { name: 'Уведомления' })).not.toHaveTextContent('Running')
+    return
+  }
+
+  const heading = panel.getByRole('heading', { name: 'Уведомления' })
+  await waitFor(() => expect(heading).toHaveFocus())
+  if (scenario === 'neighbor') {
+    expect(panel.getByText('Event')).toBeVisible()
+    await user.tab()
+    expect(panel.getByRole('button', { name: 'Очистить уведомления' })).toHaveFocus()
+  } else {
+    expect(panel.queryByRole('listitem')).not.toBeInTheDocument()
+  }
+  await user.keyboard('{Escape}')
+  await waitFor(() => expect(feed).not.toBeInTheDocument())
+  await waitFor(() => expect(bell).toHaveFocus())
+})

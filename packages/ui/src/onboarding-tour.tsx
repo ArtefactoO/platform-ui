@@ -7,6 +7,9 @@ import { IconButton } from './icon-button'
 import { X } from './icons'
 import { useReducedMotion } from './motion'
 
+const TRACKING_WINDOW_MS = 500
+const TRACKING_LIMIT_MS = 1000
+
 export interface OnboardingStep {
   id: string
   target: string
@@ -47,10 +50,9 @@ function visibleTarget(selector: string): Element | null {
   }
 }
 
-function positionTour(card: HTMLElement, target: Element, shade: SVGPathElement, ring: SVGRectElement, placement: OnboardingStep['placement']) {
+function positionTour(card: HTMLElement, rect: DOMRect, shade: SVGPathElement, ring: SVGRectElement, placement: OnboardingStep['placement']) {
   const { clientWidth: width, clientHeight: height } = document.documentElement
   const gap = 12
-  const rect = target.getBoundingClientRect()
   const clamp = (value: number, min: number, max: number) => Math.min(Math.max(min, max), Math.max(min, value))
   const left = clamp(rect.left - 5, 0, width)
   const right = clamp(rect.right + 5, left, width)
@@ -110,7 +112,8 @@ function TourRun({ item, onFinish, onDismissAll }: Omit<OnboardingTourProps, 'op
 
   useEffect(() => {
     let cancelled = false
-    const frame = requestAnimationFrame(async () => {
+    let resume: (() => void) | undefined
+    let frame = requestAnimationFrame(async () => {
       if (request.id === undefined && document.activeElement instanceof HTMLElement) {
         returnFocus.current = document.activeElement
       }
@@ -128,7 +131,13 @@ function TourRun({ item, onFinish, onDismissAll }: Omit<OnboardingTourProps, 'op
               // A state update from beforeShow may commit several frames after the callback returns.
               const deadline = performance.now() + 600
               while (!cancelled) {
-                await new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
+                await new Promise<void>(resolve => {
+                  resume = resolve
+                  frame = requestAnimationFrame(() => {
+                    resume = undefined
+                    resolve()
+                  })
+                })
                 if (cancelled) return
                 target = visibleTarget(step.target)
                 if (target || performance.now() >= deadline) break
@@ -164,6 +173,7 @@ function TourRun({ item, onFinish, onDismissAll }: Omit<OnboardingTourProps, 'op
     return () => {
       cancelled = true
       cancelAnimationFrame(frame)
+      resume?.()
     }
   }, [request])
 
@@ -174,28 +184,47 @@ function TourRun({ item, onFinish, onDismissAll }: Omit<OnboardingTourProps, 'op
     const panel = card.current
     const path = shade.current
     const outline = ring.current
+    const target = resolved.target
     let finished = false
     const update = () => {
-      if (isVisibleTarget(resolved.target)) {
-        positionTour(panel, resolved.target, path, outline, placement)
+      if (isVisibleTarget(target)) {
+        const rect = target.getBoundingClientRect()
+        positionTour(panel, rect, path, outline, placement)
+        return rect
       } else if (resolved.request === request && !finished) {
         finished = true
         latest.current.onFinish('completed')
       }
     }
-    update()
+    let previousRect = update()
+    let tracking = Boolean(previousRect) && !reducedMotion && resolved.request === request
+    const started = performance.now()
     let frame = 0
     const schedule = () => {
-      if (!frame) frame = requestAnimationFrame(() => {
+      if (!frame) frame = requestAnimationFrame(now => {
         frame = 0
-        update()
+        const rect = update()
+        if (!tracking || !rect) {
+          tracking = false
+          return
+        }
+        const moved = rect.x !== previousRect?.x || rect.y !== previousRect?.y ||
+          rect.width !== previousRect?.width || rect.height !== previousRect?.height
+        previousRect = rect
+        const elapsed = now - started
+        tracking = elapsed < TRACKING_WINDOW_MS || (moved && elapsed < TRACKING_LIMIT_MS)
+        if (tracking) schedule()
       })
+    }
+    // A transform moves the anchor without resizing it or scrolling its container.
+    if (tracking) schedule()
+    const onMotionEnd = (event: Event) => {
+      if (event.target instanceof Element && event.target.contains(target)) schedule()
     }
     const observer = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(schedule)
     observer?.observe(panel)
-    observer?.observe(resolved.target)
+    observer?.observe(target)
     const mutations = new MutationObserver(records => {
-      const target = resolved.target
       if (!target.isConnected || (records.some(record => record.target.contains(target)) && !isVisibleTarget(target))) schedule()
     })
     mutations.observe(document.body, {
@@ -204,14 +233,18 @@ function TourRun({ item, onFinish, onDismissAll }: Omit<OnboardingTourProps, 'op
     })
     window.addEventListener('resize', schedule)
     window.addEventListener('scroll', schedule, true)
+    document.addEventListener('transitionend', onMotionEnd, true)
+    document.addEventListener('animationend', onMotionEnd, true)
     return () => {
       cancelAnimationFrame(frame)
       observer?.disconnect()
       mutations.disconnect()
       window.removeEventListener('resize', schedule)
       window.removeEventListener('scroll', schedule, true)
+      document.removeEventListener('transitionend', onMotionEnd, true)
+      document.removeEventListener('animationend', onMotionEnd, true)
     }
-  }, [resolved, placement, request])
+  }, [resolved, placement, request, reducedMotion])
   useEffect(() => {
     if (resolved) title.current?.focus({ preventScroll: true })
   }, [resolved])

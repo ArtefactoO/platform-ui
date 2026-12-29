@@ -12,6 +12,7 @@ import { checkRegressions } from './browser/regression-checks.mjs'
 import { checkSetup } from './browser/setup-checks.mjs'
 import { checkTargets } from './browser/target-checks.mjs'
 import { checkCharts } from './browser/charts-checks.mjs'
+import { checkPatch } from './browser/patch-checks.mjs'
 
 const support = process.env.PLATFORM_BROWSER_TMP
 const runtime18 = process.env.PLATFORM_REACT18_MODULES
@@ -444,6 +445,13 @@ try {
         continue
       }
       for (const width of [390, 1440]) {
+        if (process.env.PLATFORM_BROWSER_PATCH_ONLY ||
+          (!process.env.PLATFORM_BROWSER_SETUP_ONLY && !process.env.PLATFORM_BROWSER_FINAL_ONLY && !process.env.PLATFORM_BROWSER_REVIEW_ONLY && !process.env.PLATFORM_BROWSER_REGRESSION_ONLY)) {
+          for (const language of ['ru', 'en']) {
+            await checkPatch({ browser, newPage, audit, assertClean, version, mode, width, language })
+          }
+        }
+        if (process.env.PLATFORM_BROWSER_PATCH_ONLY) continue
         if (width === 390 && (process.env.PLATFORM_BROWSER_REGRESSION_ONLY ||
           (!process.env.PLATFORM_BROWSER_SETUP_ONLY && !process.env.PLATFORM_BROWSER_FINAL_ONLY && !process.env.PLATFORM_BROWSER_REVIEW_ONLY))) {
           await checkRegressions({ browser, newPage, audit, assertClean, version, mode, width })
