@@ -419,3 +419,31 @@ describe('custom OKLCH themes', () => {
     expect(() => generateTheme({ accent: Infinity, mode: 'dark' })).toThrow(RangeError)
   })
 })
+
+describe('chart contrast', () => {
+  function checkChartContrast(tokens: Readonly<Record<string, string>>) {
+    for (const tone of ['1', '2', '3', '4', '5', 'positive', 'negative', 'warning']) {
+      expect(contrast(tokens[`chart-${tone}`], tokens.panel), tone).toBeGreaterThanOrEqual(3)
+    }
+    expect(contrast(tokens['chart-axis'], tokens.panel)).toBeGreaterThanOrEqual(4.5)
+    expect(contrast(tokens['chart-tooltip-fg'], tokens['chart-tooltip-bg'])).toBeGreaterThanOrEqual(4.5)
+  }
+
+  it.each(themeCases)('$selector exposes readable chart colors', ({ selector }) => {
+    const values = declarations(selector)
+    for (const key of ['1', '2', '3', '4', '5', 'positive', 'negative', 'warning', 'grid', 'axis', 'cursor', 'tooltip-bg', 'tooltip-border', 'tooltip-fg']) {
+      expect(values.get(`ui-chart-${key}`)).toBe(`var(--chart-${key})`)
+    }
+    checkChartContrast(Object.fromEntries(values))
+  })
+
+  it.each(modes)('generates readable chart colors for custom %s palettes', mode => {
+    for (const contrast of themeContrasts) {
+      for (const accent of ['#000000', '#ffffff', '#f60', 155, 275]) {
+        const tokens = generateTheme({ accent, mode, contrast, tintSurfaces: true })
+        checkChartContrast(tokens)
+        expect(tokens['chart-1']).toBe(tokens['accent-text'])
+      }
+    }
+  })
+})

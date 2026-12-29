@@ -24,19 +24,18 @@ describe('data table controls', () => {
     render(<DataTable {...base} rows={[]} empty={empty} />)
 
     const text = screen.getByText(message)
-    const cell = screen.getByRole('cell')
-    expect(text).toHaveClass('py-8', 'text-center', 'text-sm', 'text-muted')
-    expect(cell).toContainElement(text)
-    expect(cell).toHaveAttribute('colspan', '2')
-    expect(cell.closest('tr')).toHaveClass('hover:bg-transparent!')
+    expect(text).toHaveClass('sticky', 'start-0', 'text-center')
+    expect(screen.getByRole('region')).toContainElement(text)
+    expect(screen.getByRole('table')).not.toContainElement(text)
   })
 
-  it('renders a custom empty element directly in the spanning cell', () => {
+  it('keeps a custom empty element in the scroll region beside the table', () => {
     render(<DataTable {...base} rows={[]} empty={<strong>Custom empty state</strong>} />)
 
-    const cell = screen.getByRole('cell')
-    expect(cell).toHaveAttribute('colspan', '2')
-    expect(cell.firstElementChild).toBe(screen.getByText('Custom empty state'))
+    const empty = screen.getByText('Custom empty state')
+    expect(empty.parentElement).toHaveClass('sticky', 'start-0', 'text-center')
+    expect(screen.getByRole('region')).toContainElement(empty)
+    expect(screen.queryByRole('cell')).not.toBeInTheDocument()
   })
 
   it('anchors live copy announcements inside the horizontal scroll container', () => {

@@ -34,7 +34,7 @@ export function Popover({
           collisionPadding={collisionPadding}
           data-modal-popover={container ? '' : undefined}
           className={cn(
-            'ui-popover-surface z-[60] max-h-[var(--radix-popover-content-available-height)] w-max max-w-[var(--radix-popover-content-available-width)] overflow-auto rounded-lg border border-line bg-panel p-3 text-text shadow-[var(--shadow-floating)] focus:outline-none',
+            'ui-popover-surface z-(--ui-z-popover) max-h-[var(--radix-popover-content-available-height)] w-max max-w-[var(--radix-popover-content-available-width)] overflow-auto rounded-lg border border-line bg-panel p-3 text-text shadow-[var(--shadow-floating)] focus:outline-none',
             className,
           )}
         >

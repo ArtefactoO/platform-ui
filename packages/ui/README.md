@@ -17,6 +17,27 @@ React-компоненты на Radix, общих токенах и Tailwind CSS
 | Тема, время, бренд и утилиты | `ThemeControls`, `TimezoneProvider`, `useTimezone`, `BROWSER_TIMEZONE`, `getBrowserTimeZone`, `resolveTimeZone`, `formatTimeZoneOffset`, `getTimeZoneBadgeLabel`, `listAvailableTimeZones`, `formatDateTimeInTimeZone`, `ThemedBrandMark`, `useThemedFavicon`, `syncThemedFavicon`, `useTabBadge`, `cn`, `selectionSurfaceClassName`, `selectionTabClassName`, `useModalPopoverPortal`, `focusModalContent`, `usePopoverSurfaceMotion` |
 | Первый вход | `FirstRunSetupDialog`, `OnboardingProvider`, `OnboardingTour`, `useOnboarding` |
 
+## Графики
+
+Для графиков установите `recharts` версии `>=3.0.0 <4` и `react-is` той же версии, что и `react`.
+Компоненты доступны через `@sintezza/platform-ui-react/charts`. В основном импорте зависимость от Recharts отсутствует.
+
+```tsx
+import { ChartCard } from '@sintezza/platform-ui-react/charts'
+
+const points = [
+  { timestamp: '2026-01-01T10:00:00Z', values: { completed: 8 } },
+  { timestamp: '2026-01-01T11:00:00Z', values: { completed: 4 }, incomplete: true },
+]
+
+<ChartCard label="Завершенные задачи" granularity="hour" points={points}
+  series={[{ key: 'completed', label: 'Завершено', tone: 'positive' }]} />
+```
+
+- `TimeSeriesChart` показывает почасовые и дневные данные. `null` в значениях оставляет разрыв, `incomplete` помечает незавершенный бакет, `annotation` добавляет примечание. `onPointSelect` получает бакет при клике на графике и ключ серии при выборе значения в таблице.
+- `ChartCard` добавляет заголовок, часовой пояс, суммы по сериям и слот `controls`. Часовой пояс берется из `TimezoneProvider`. Анимация итогов работает при CSP `style-src 'self'`.
+- `Sparkline` принимает `data` и семантический `tone`. Передайте его в слот `sparkline` компонента `StatTile`. Без `label` тренд считается декоративным.
+
 ## Отображение данных и навигация
 
 - `StatusBadge` принимает готовую подпись и семантический тон.
@@ -282,3 +303,13 @@ import { spotlightHandlers } from '@sintezza/platform-ui-react'
 Для общей темы между поддоменами задайте одинаковые ключи хранения и `cookieDomain` в `initTheme`, `ThemeControls` или `AccountMenu.themeOptions`. Следующая загрузка приложения читает настройки из cookie, а при ее отсутствии или невалидном значении использует localStorage.
 
 Компоненты доступны через основной импорт. Для отдельных точек входа используйте `@sintezza/platform-ui-react/data-table`, `@sintezza/platform-ui-react/command-palette`, `@sintezza/platform-ui-react/animated-number` и `@sintezza/platform-ui-react/personal-api-keys`. `StatTile` загружает анимацию числа при включенном `animated`.
+
+## Выбор цели и переключение приложений
+
+`TargetSelector` показывает карточки в один ряд, если они помещаются, и переключается на список с поиском и фильтрами. Храните `selectedId` в приложении и обновляйте его в `onSelect`. Рабочую область передавайте в `children`. Фильтры меняют только видимый список. Проблемный фильтр включает предупреждения и ошибки.
+
+`createAppSwitcherItems({ apps, currentId, currentIcon, fallbackIcons, defaultIcon })` преобразует список из рантайм-конфига в `AppSwitcherItem[]`. У текущего приложения используется `currentIcon`. Иконки других приложений загружаются с `/app-icon.png`. При ошибке `RemoteAppIcon` показывает иконку из карты или общий запасной вариант.
+
+Внутри `Drawer` передайте `placement="drawer"` в `SaveBar`, чтобы расположить панель внизу и зарезервировать место в области прокрутки. `targetLabel` и `summary` принимают зафиксированную цель и описание изменений.
+
+При политике CSP со стилями по nonce передайте текущий nonce в `Select nonce={nonce}` для стилей списка. Radix также использует `globalThis.__webpack_nonce__` для стилей блокировки прокрутки в `Select` и `Drawer`. Задайте его до открытия этих компонентов.

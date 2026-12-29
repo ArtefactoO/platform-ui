@@ -345,3 +345,30 @@ export const palettes: readonly { id: PaletteId; label: string }[] = [
   { id: 'emerald', label: 'Emerald' },
   { id: 'violet', label: 'Violet' },
 ]
+
+export function chartTokensFor(
+  tokens: Record<keyof typeof softThemeTokens.signal.dark, string>,
+  mode: ThemeMode,
+  level: ThemeContrast,
+  palette: PaletteId = DEFAULT_PALETTE,
+) {
+  const [second, third, fourth, fifth] = palettes
+    .filter(({ id }) => id !== palette)
+    .map(({ id }) => themeTokensByContrast[level][id][mode]['accent-text'])
+  return {
+    'chart-1': tokens['accent-text'],
+    'chart-2': second,
+    'chart-3': third,
+    'chart-4': fourth,
+    'chart-5': fifth,
+    'chart-positive': tokens.ok,
+    'chart-negative': tokens['danger-text'],
+    'chart-warning': tokens.warn,
+    'chart-grid': tokens.line,
+    'chart-axis': tokens.text,
+    'chart-cursor': tokens['line-strong'],
+    'chart-tooltip-bg': tokens.panel2,
+    'chart-tooltip-border': tokens['line-strong'],
+    'chart-tooltip-fg': tokens.text,
+  }
+}

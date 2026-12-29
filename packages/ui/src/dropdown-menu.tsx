@@ -64,7 +64,7 @@ export function DropdownMenu({
             collisionPadding={collisionPadding}
             data-modal-popover={container ? '' : undefined}
             className={cn(
-              'ui-popover-surface z-[60] min-w-36 max-w-[var(--radix-dropdown-menu-content-available-width)] max-h-[var(--radix-dropdown-menu-content-available-height)] overflow-auto rounded-lg border border-line bg-panel p-1 shadow-[var(--shadow-floating)]',
+              'ui-popover-surface z-(--ui-z-popover) min-w-36 max-w-[var(--radix-dropdown-menu-content-available-width)] max-h-[var(--radix-dropdown-menu-content-available-height)] overflow-auto rounded-lg border border-line bg-panel p-1 shadow-[var(--shadow-floating)]',
               className,
             )}
           >

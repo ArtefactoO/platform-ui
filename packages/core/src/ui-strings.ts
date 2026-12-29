@@ -1,6 +1,19 @@
 export const languages = ['ru', 'en'] as const
 
 export const uiMessages = {
+  chartDataTable: { ru: 'Показать значения таблицей', en: 'Show data table', uz: 'Qiymatlarni jadvalda ko‘rsatish' },
+  chartEmpty: { ru: 'Нет данных', en: 'No data', uz: 'Ma’lumot yo‘q' },
+  chartIncomplete: { ru: 'Идет сбор', en: 'In progress', uz: 'Yig‘ilmoqda' },
+  chartFailed: { ru: 'Не удалось отобразить график', en: 'Could not display the chart', uz: 'Diagrammani ko‘rsatib bo‘lmadi' },
+  chartTime: { ru: 'Период', en: 'Period', uz: 'Davr' },
+  chartSelectPoint: { ru: 'Нажмите, чтобы открыть детали', en: 'Click to open details', uz: 'Tafsilotlarni ochish uchun bosing' },
+  chartMissingValue: { ru: 'Нет значения', en: 'Missing value', uz: 'Qiymat yo‘q' },
+  targets: { ru: 'Цели', en: 'Targets' },
+  targetSearch: { ru: 'Поиск по целям', en: 'Search targets' },
+  targetEmpty: { ru: 'Цели не найдены', en: 'No targets found' },
+  targetProblems: { ru: 'Проблемы ({count})', en: 'Issues ({count})' },
+  targetFilters: { ru: 'Фильтры целей', en: 'Target filters' },
+  targetCount: { ru: 'Показано {count} из {total}', en: 'Showing {count} of {total}' },
   setupTitle: { ru: 'Настройте интерфейс', en: 'Set up your interface' },
   setupDescription: { ru: 'Выберите язык, оформление и часовой пояс. Настройки можно изменить в меню аккаунта.', en: 'Choose your language, appearance and time zone. You can change them later in the account menu.' },
   setupPalette: { ru: 'Палитра', en: 'Color palette' },

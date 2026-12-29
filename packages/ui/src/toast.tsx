@@ -503,7 +503,7 @@ export function ToastProvider({ children, position = 'top-right', maxVisible = 3
     <ToastContext.Provider value={value}>
       <NotificationFeedContext.Provider value={history}>{children}</NotificationFeedContext.Provider>
       <div
-        className={cn('pointer-events-none fixed z-[90] -mx-2 -mt-2 -mb-4 flex items-center gap-2 overflow-y-auto overscroll-contain px-2 pt-2 pb-4 sm:w-[25rem]', POSITIONS[position])}
+        className={cn('pointer-events-none fixed z-(--ui-z-toast) -mx-2 -mt-2 -mb-4 flex items-center gap-2 overflow-y-auto overscroll-contain px-2 pt-2 pb-4 sm:w-[25rem]', POSITIONS[position])}
         data-slot="toast-viewport"
         data-position={position}
         role="region"

@@ -78,7 +78,7 @@ export function Drawer({
             if (hasDirtySaveBar()) event.preventDefault()
           }}
           data-slot="drawer-overlay"
-          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px]"
+          className="fixed inset-0 z-(--ui-z-modal) bg-black/50 backdrop-blur-[2px]"
           initial={reducedMotion ? false : 'hidden'}
           animate="visible"
           variants={MOTION_VARIANTS.overlay}
@@ -119,7 +119,7 @@ export function Drawer({
           tabIndex={-1}
           data-modal={modal}
           className={cn(
-            'fixed top-0 z-50 flex h-full max-w-full flex-col focus:outline-none',
+            'fixed top-0 z-(--ui-z-modal) flex h-full max-w-full flex-col focus:outline-none',
             side === 'left' ? 'left-0' : 'right-0',
             size === 'wide' ? 'w-[720px]' : 'w-[480px]',
           )}

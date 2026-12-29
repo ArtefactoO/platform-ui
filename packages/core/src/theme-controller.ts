@@ -1,5 +1,5 @@
 import {
-  DEFAULT_CONTRAST, DEFAULT_PALETTE, palettes, themeContrasts, themeTokens,
+  DEFAULT_CONTRAST, DEFAULT_PALETTE, chartTokensFor, palettes, themeContrasts, themeTokens,
   type PaletteId, type ThemeContrast, type ThemeMode, type ThemePreference,
 } from './tokens'
 import { generateTheme, parseTheme, serializeTheme, type CustomTheme } from './custom-theme'
@@ -135,7 +135,9 @@ function themeController({
       const palette = findPalette(id) ?? defaultPalette
       if (root.dataset.customTheme !== undefined) {
         delete root.dataset.customTheme
-        for (const key of Object.keys(themeTokens.signal.dark)) root.style.removeProperty(`--${key}`)
+        const base = themeTokens.signal.dark
+        const charts = chartTokensFor(base, 'dark', DEFAULT_CONTRAST)
+        for (const key of Object.keys({ ...base, ...charts })) root.style.removeProperty(`--${key}`)
       }
       if (palette === DEFAULT_PALETTE) delete root.dataset.palette
       else root.dataset.palette = palette

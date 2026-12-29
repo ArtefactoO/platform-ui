@@ -51,8 +51,8 @@ export function createThemeCreep(width: number, height: number, x: number, y: nu
   const cos = Math.cos(angle), sin = Math.sin(angle)
   const radius = Math.hypot(Math.max(x, width - x), Math.max(y, height - y))
 
-  const cols = 52
-  const rows = 30
+  const cols = 36
+  const rows = 22
   const cellW = width / cols, cellH = height / rows
   // Put a grid vertex exactly at the origin and reserve an exterior ring for closed contours.
   const clickCol = Math.round(x / cellW) + 2, clickRow = Math.round(y / cellH) + 2
@@ -82,7 +82,10 @@ export function createThemeCreep(width: number, height: number, x: number, y: nu
 
       const value = Math.max(distance - warpedNoise(px, py) * 0.44, clickLevel + 0.18 * distance)
       arrival[row * stride + col] = value
-      end = Math.max(end, value)
+      // Only the vertices of cells touching the viewport need to be revealed.
+      if (px > -cellW && px < width + cellW && py > -cellH && py < height + cellH) {
+        end = Math.max(end, value)
+      }
     }
   }
 
@@ -107,14 +110,14 @@ export function createThemeCreep(width: number, height: number, x: number, y: nu
     return key
   }
 
-  return (progress: number, context: CanvasRenderingContext2D | null, accent: string) => {
-    const threshold = start + (1 - (1 - progress) ** 2) * (end - start)
+  return (progress: number, withSmoke: boolean) => {
+    const threshold = start + (1 - (1 - progress) ** 1.2) * (end + 0.003 - start)
     const bodyRadius = Math.max(24, (threshold + 0.16) * radius)
     for (let i = 0; i < arrival.length; i++) field[i] = Math.max(-1, threshold - arrival[i])
 
     starts.length = 0
-    const weakPath = context && new Path2D()
-    const bodyPath = context && new Path2D()
+    const weakPath = withSmoke && new Path2D()
+    const bodyPath = withSmoke && new Path2D()
 
     for (let row = 0; row < rowCount - 1; row++) {
       for (let col = 0; col < stride - 1; col++) {
@@ -157,9 +160,10 @@ export function createThemeCreep(width: number, height: number, x: number, y: nu
       path += 'Z'
     }
 
-    if (context && weakPath && bodyPath) {
-      const fade = Math.min(1, (1 - progress) / 0.20)
+    const fade = Math.min(1, (1 - progress) / 0.20)
+    const draw = (context: CanvasRenderingContext2D, accent: string) => {
       context.clearRect(0, 0, width, height)
+      if (!weakPath || !bodyPath || !fade) return
       context.globalAlpha = 0.22 * fade
       context.strokeStyle = 'black'
       context.lineWidth = 5
@@ -172,6 +176,6 @@ export function createThemeCreep(width: number, height: number, x: number, y: nu
       context.lineWidth = 2.2
       context.stroke(bodyPath)
     }
-    return path
+    return { path, draw }
   }
 }

@@ -11,7 +11,7 @@ import { runThemeTransition } from './theme'
 const root = document.documentElement
 const clip = '--ui-theme-vt-clip'
 
-function mockTransition(runUpdate = true) {
+function mockTransition(runUpdate = true, settleOnSkip = true) {
   let finish!: () => void
   let ready!: () => void
   let rejectReady!: (error: Error) => void
@@ -20,7 +20,7 @@ function mockTransition(runUpdate = true) {
     ready = resolve
     rejectReady = reject
   })
-  const skipTransition = vi.fn(finish)
+  const skipTransition = vi.fn(() => { if (settleOnSkip) finish() })
   const start = vi.fn((update: () => void) => {
     if (runUpdate) update()
     return { ready: readiness, finished, skipTransition }
@@ -41,10 +41,18 @@ function expectClean() {
 
 let stroke: ReturnType<typeof vi.fn>
 let frame: FrameRequestCallback
+let progress: number
+const animate = vi.fn<(frames: Keyframe[], options: KeyframeAnimationOptions) => unknown>()
 const hitTest = vi.fn<(x: number, y: number) => Element | null>()
 
 beforeEach(() => {
   hitTest.mockReset()
+  progress = 0
+  animate.mockReset().mockReturnValue({
+    cancel: vi.fn(),
+    effect: { getComputedTiming: () => ({ progress }) },
+  })
+  Object.defineProperty(root, 'animate', { value: animate, configurable: true })
   Object.defineProperty(document, 'elementFromPoint', { value: hitTest, configurable: true })
   vi.spyOn(document, 'hidden', 'get').mockReturnValue(false)
   vi.stubGlobal('Path2D', class {
@@ -63,8 +71,11 @@ beforeEach(() => {
   vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => {})
 })
 
-afterEach(() => {
+afterEach(async () => {
   window.dispatchEvent(new Event('resize'))
+  await Promise.resolve()
+  await Promise.resolve()
+  Reflect.deleteProperty(root, 'animate')
   window.dispatchEvent(new Event('blur'))
   vi.useRealTimers()
   delete root.dataset.motion
@@ -132,35 +143,39 @@ it('applies synchronously when the document is hidden', () => {
   expectClean()
 })
 
-it('advances the clip from the click and paints three batched strokes per frame', async () => {
-  const { ready, skipTransition } = mockTransition()
-  const now = vi.spyOn(performance, 'now').mockReturnValue(100)
-  const apply = vi.fn()
-  runThemeTransition(apply, { x: 30, y: 40 })
+it('animates the snapshot for 2800 ms and paints smoke without writing root styles', async () => {
+  const { ready, finish, skipTransition } = mockTransition()
+  const writes = vi.spyOn(root.style, 'setProperty')
+  runThemeTransition(vi.fn(), { x: 30, y: 40 })
 
-  expect(apply).toHaveBeenCalledOnce()
-  expect(root.style.getPropertyValue(clip)).toBe('circle(5px at 30px 40px)')
   const canvas = document.querySelector('.ui-theme-creep-canvas')
   expect(canvas).toHaveAttribute('aria-hidden', 'true')
   expect(canvas).not.toHaveAttribute('style')
 
   ready()
   await Promise.resolve()
-  const initial = root.style.getPropertyValue(clip)
-  expect(initial).toMatch(/^path\("M/)
+  expect(animate).toHaveBeenCalledOnce()
+  const [frames, options] = animate.mock.calls[0]
+  expect(options).toMatchObject({
+    duration: 2800, easing: 'linear', fill: 'forwards', pseudoElement: '::view-transition-new(root)',
+  })
+  expect(frames[0].clipPath).toMatch(/^path\("M/)
+  expect(frames.at(-1)?.clipPath).not.toBe(frames[0].clipPath)
   expect(stroke).toHaveBeenCalledTimes(3)
-  frame(500)
-  expect(root.style.getPropertyValue(clip)).not.toBe(initial)
+  progress = 0.4
+  frame(1100)
   expect(stroke).toHaveBeenCalledTimes(6)
 
-  frame(2900)
-  expect(now).toHaveBeenCalled()
-  expect(skipTransition).toHaveBeenCalledOnce()
-  expect(window.cancelAnimationFrame).toHaveBeenCalledWith(17)
+  progress = 1
+  frame(2800)
+  finish()
+  await Promise.resolve()
+  expect(writes).not.toHaveBeenCalled()
+  expect(skipTransition).not.toHaveBeenCalled()
   expectClean()
 })
 
-it.each(['account-menu-content', 'custom-theme-editor', 'account-trigger'])(
+it.each(['account-menu-content', 'custom-theme-editor', 'account-trigger', 'setup-preferences'])(
   'keeps the transition alive for pointerdown inside %s',
   async slot => {
     const { ready, skipTransition } = mockTransition()
@@ -218,28 +233,42 @@ it('cleans up after the browser finishes or rejects its snapshots', async () => 
   expectClean()
 })
 
-it('restarts from the new click without a stale frame or pending update touching it', async () => {
-  const order: string[] = []
-  const first = mockTransition(false)
-  runThemeTransition(() => order.push('first'), { x: 30, y: 40 })
+it('waits for skipped snapshots before starting the latest of five rapid requests', async () => {
+  const order: number[] = []
+  const first = mockTransition(false, false)
+  runThemeTransition(() => order.push(1), { x: 30, y: 40 })
   const oldCanvas = document.querySelector('canvas')
-  const second = mockTransition()
-  runThemeTransition(() => order.push('second'), { x: 120, y: 135 })
+  const last = mockTransition()
 
+  for (const index of [2, 3, 4, 5]) {
+    runThemeTransition(() => order.push(index), { x: 120, y: 135 })
+  }
   expect(first.skipTransition).toHaveBeenCalledOnce()
-  expect(order).toEqual(['first', 'second'])
+  expect(last.start).not.toHaveBeenCalled()
+  expect(order).toEqual([1])
   expect(oldCanvas?.isConnected).toBe(false)
-  expect(document.querySelectorAll('canvas')).toHaveLength(1)
-  expect(root.style.getPropertyValue(clip)).toBe('circle(5px at 120px 135px)')
 
   first.start.mock.calls[0][0]()
-  first.ready()
+  first.rejectReady(new DOMException('Skipped', 'AbortError'))
+  first.finish()
+  await waitFor(() => expect(last.start).toHaveBeenCalledOnce())
+  expect(order).toEqual([1, 5])
+  expect(document.querySelectorAll('canvas')).toHaveLength(1)
+
+  last.ready()
   await Promise.resolve()
-  expect(order).toEqual(['first', 'second'])
-  expect(root.style.getPropertyValue(clip)).toBe('circle(5px at 120px 135px)')
-  second.ready()
-  await Promise.resolve()
-  expect(root.style.getPropertyValue(clip)).toMatch(/^path\("M/)
+  expect(animate).toHaveBeenCalledOnce()
+})
+
+it('bounds the wait for a skipped transition that never settles', async () => {
+  vi.useFakeTimers()
+  mockTransition(true, false)
+  runThemeTransition(vi.fn())
+  const { start } = mockTransition()
+  runThemeTransition(vi.fn())
+  expect(start).not.toHaveBeenCalled()
+  await vi.advanceTimersByTimeAsync(50)
+  expect(start).toHaveBeenCalledOnce()
 })
 
 function pointer(target: EventTarget, type: string, init?: PointerEventInit) {
@@ -253,6 +282,35 @@ function click(target: EventTarget) {
     bubbles: true, cancelable: true, detail: 1, clientX: 30, clientY: 40,
   }))
 }
+
+it('checks the live theme control before replaying a retargeted press', async () => {
+  const first = mockTransition(true, false)
+  const menu = document.body.appendChild(document.createElement('div'))
+  menu.dataset.slot = 'setup-preferences'
+  const button = menu.appendChild(document.createElement('button'))
+  const child = button.appendChild(document.createElement('span'))
+  const apply = vi.fn()
+  button.addEventListener('click', () => runThemeTransition(apply))
+  hitTest.mockReturnValue(child)
+  try {
+    runThemeTransition(vi.fn())
+    pointer(root, 'pointerdown')
+    expect(hitTest).toHaveBeenCalledWith(30, 40)
+    expect(first.skipTransition).not.toHaveBeenCalled()
+    pointer(child, 'pointerup')
+
+    const second = mockTransition()
+    expect(click(root)).toBe(false)
+    expect(first.skipTransition).toHaveBeenCalledOnce()
+    expect(second.start).not.toHaveBeenCalled()
+    first.finish()
+    await waitFor(() => expect(second.start).toHaveBeenCalledOnce())
+    expect(apply).toHaveBeenCalledOnce()
+  } finally {
+    first.finish()
+    menu.remove()
+  }
+})
 
 it.each(['html', 'body'])('replays a click targeted at %s on the common ancestor only once', tag => {
   const pageTarget = tag === 'html' ? root : document.body
@@ -336,7 +394,6 @@ it('leaves a pointerdown on a page target alone after clearing the transition', 
   const hits = vi.fn()
   button.addEventListener('click', hits)
   hitTest.mockImplementation(() => {
-    expect(skipTransition).toHaveBeenCalledOnce()
     return document.body
   })
   const original = vi.fn()
@@ -344,6 +401,7 @@ it('leaves a pointerdown on a page target alone after clearing the transition', 
   try {
     runThemeTransition(vi.fn())
     pointer(document.body, 'pointerdown')
+    expect(skipTransition).toHaveBeenCalledOnce()
     expect(original).toHaveBeenCalledOnce()
     expect(original.mock.calls[0][0].defaultPrevented).toBe(false)
     pointer(button, 'pointerup', { clientX: 42 })
@@ -375,7 +433,7 @@ it.each(['blank', 'other button'])('does not click a button 12px from the origin
   }
 })
 
-it.each(['separate', 'coalesced'])('cancels a gesture that leaves the radius in %s moves and returns', delivery => {
+it.each(['separate', 'coalesced'])('cancels a gesture that leaves the radius in %s moves and returns', async delivery => {
   vi.useFakeTimers()
   mockTransition()
   const button = document.body.appendChild(document.createElement('button'))
@@ -408,6 +466,7 @@ it.each(['separate', 'coalesced'])('cancels a gesture that leaves the radius in 
       button.dispatchEvent(move)
     }
     for (const [, , options] of recoveryListeners) expect(options).toMatchObject({ signal: { aborted: true } })
+    await Promise.resolve()
     expect(vi.getTimerCount()).toBe(0)
     pointer(button, 'pointermove', { buttons: 1 })
     pointer(button, 'pointerup')

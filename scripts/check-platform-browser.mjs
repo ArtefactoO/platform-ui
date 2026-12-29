@@ -10,6 +10,8 @@ import { checkFinal } from './browser/final-checks.mjs'
 import { checkReview } from './browser/review-checks.mjs'
 import { checkRegressions } from './browser/regression-checks.mjs'
 import { checkSetup } from './browser/setup-checks.mjs'
+import { checkTargets } from './browser/target-checks.mjs'
+import { checkCharts } from './browser/charts-checks.mjs'
 
 const support = process.env.PLATFORM_BROWSER_TMP
 const runtime18 = process.env.PLATFORM_REACT18_MODULES
@@ -48,7 +50,7 @@ async function audit(page) {
   assert.deepEqual(result, [])
 }
 
-async function newPage(context, { width, mode, tour = false, feature = false, host = 'one', user, missing = false, review, final, setup, controlsLanguage, regression, nonce = false } = {}) {
+async function newPage(context, { width, mode, tour = false, feature = false, host = 'one', user, missing = false, review, final, setup, controlsLanguage, regression, targets, charts, nonce = false } = {}) {
   const page = await context.newPage()
   await page.setViewportSize({ width, height: 900 })
   const errors = []
@@ -75,6 +77,8 @@ async function newPage(context, { width, mode, tour = false, feature = false, ho
   if (setup) params.set('setup', setup)
   if (controlsLanguage) params.set('controlsLanguage', controlsLanguage)
   if (regression) params.set('regression', regression)
+  if (targets) params.set('targets', targets)
+  if (charts) params.set('charts', charts)
   if (nonce) params.set('nonce', '')
   await page.goto(`http://${host}.platform.test:${server.address().port}/?${params}`)
   await expect(page.locator('html')).toHaveAttribute('data-react', /^1[89]\./)
@@ -409,12 +413,36 @@ try {
     directory = join(output, version)
     await build({
       root, configFile: false, logLevel: 'error',
-      resolve: version === '18' ? { alias: { react: resolve(runtime18, 'react'), 'react-dom': resolve(runtime18, 'react-dom') } } : {},
+      resolve: version === '18' ? {
+        alias: {
+          react: resolve(runtime18, 'react'),
+          'react-dom': resolve(runtime18, 'react-dom'),
+          ...(process.env.PLATFORM_BROWSER_CHARTS_ONLY ? { 'react-is': resolve(runtime18, 'react-is') } : {}),
+        },
+      } : {},
       build: { outDir: directory, emptyOutDir: true, assetsInlineLimit: 0 },
     })
     await writeFile(join(directory, 'axe.js'), axe)
     await writeFile(join(directory, 'mark.svg'), mark)
     for (const mode of ['light', 'dark']) {
+      if (process.env.PLATFORM_BROWSER_CHARTS_ONLY) {
+        for (const width of [320, 390, 1440]) {
+          for (const language of ['ru', 'en']) {
+            for (const nonce of [false, true]) {
+              await checkCharts({ browser, newPage, audit, assertClean, version, mode, width, language, nonce })
+            }
+          }
+        }
+        continue
+      }
+      if (process.env.PLATFORM_BROWSER_TARGETS_ONLY) {
+        for (const width of [320, 390, 768, 1440]) {
+          for (const language of ['ru', 'en']) {
+            await checkTargets({ browser, newPage, audit, assertClean, version, mode, width, language })
+          }
+        }
+        continue
+      }
       for (const width of [390, 1440]) {
         if (width === 390 && (process.env.PLATFORM_BROWSER_REGRESSION_ONLY ||
           (!process.env.PLATFORM_BROWSER_SETUP_ONLY && !process.env.PLATFORM_BROWSER_FINAL_ONLY && !process.env.PLATFORM_BROWSER_REVIEW_ONLY))) {

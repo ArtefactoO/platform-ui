@@ -74,6 +74,11 @@ export {
 } from '@sintezza/platform-ui-core'
 export { useToastTopOffset } from './use-toast-top-offset'
 export * from './app-switcher'
+export {
+  createAppSwitcherItems, RemoteAppIcon, type CreateAppSwitcherItemsOptions, type RemoteAppIconProps,
+  type RuntimeAppConfig,
+} from './runtime-apps'
+export * from './target-selector'
 export * from './session-state-page'
 export * from './error-boundary'
 export * from './chunk-reload'

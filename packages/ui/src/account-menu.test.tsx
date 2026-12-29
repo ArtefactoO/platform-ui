@@ -608,3 +608,11 @@ it('uses the explicit language list before the provider list', () => {
   const group = screen.getByRole('radiogroup', { name: 'Язык интерфейса' })
   expect(within(group).getAllByRole('radio').map(item => item.textContent)).toEqual(['RU', 'EN'])
 })
+
+it('keeps the name accessible with the compact timezone layout', () => {
+  const name = 'LongOperatorNameWithoutSpaces'
+  const { container } = render(<AccountTrigger user={{ name }} timezoneBadge="UTC+5:30" />)
+  expect(screen.getByRole('button', { name: /LongOperatorNameWithoutSpaces.*UTC\+5:30/ })).toHaveClass('max-[360px]:flex-col')
+  expect(screen.getByText(name)).toHaveClass('hidden', 'sm:inline')
+  expect(container.querySelector('svg')).toHaveClass('max-[360px]:hidden')
+})

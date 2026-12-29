@@ -1,6 +1,8 @@
 import {
   AppShell, Breadcrumbs, Button, HelpTip, NotificationBell, PageSurfaceHeader, SaveBar,
-  SidebarNav, StatTile, ToastProvider, useNotificationFeed, useOnboarding,
+  AppSwitcher, Drawer, RemoteAppIcon, SidebarNav, StatTile, TargetSelector, ToastProvider,
+  createAppSwitcherItems, useNotificationFeed, useOnboarding,
+  type CreateAppSwitcherItemsOptions, type RuntimeAppConfig, type TargetSelectorItem, type TargetSelectorProps,
   type BreadcrumbItem, type NotificationEntry, type SaveBarConfirm, type SaveBarReason, type SidebarNavGroup, type SidebarNavItem,
 } from '@sintezza/platform-ui-react'
 
@@ -37,5 +39,21 @@ export function OnboardingActions() {
     <button onClick={() => controls?.restartTour?.()}>Restart welcome</button>
     <button onClick={() => controls?.restartTour?.('context')}>Restart context</button>
     <button onClick={() => controls?.startTour?.('context')}>Start context</button>
+  </>
+}
+
+const apps: readonly RuntimeAppConfig[] = [{ id: 'ops', name: 'Operations', url: '/' }]
+const switcher = { apps, currentId: 'ops', currentIcon: <RemoteAppIcon src="/mark.svg" /> } satisfies CreateAppSwitcherItemsOptions
+const targets: readonly TargetSelectorItem[] = [{ id: 'north', name: 'North', status: 'ready' }]
+const selector = { items: targets, selectedId: 'north', onSelect: () => {} } satisfies TargetSelectorProps
+
+export function TargetControls() {
+  return <>
+    <AppSwitcher variant="header" apps={createAppSwitcherItems(switcher)} />
+    <TargetSelector {...selector}>
+      <Drawer title="Edit target" open onClose={() => {}}>
+        <SaveBar placement="drawer" summary="2 configuration changes" targetLabel="North" open onSave={() => {}} />
+      </Drawer>
+    </TargetSelector>
   </>
 }

@@ -106,7 +106,7 @@ export function ModalExit({ frame, kind, onComplete }: {
   return createPortal(
     <div ref={node => node?.setAttribute('inert', '')} aria-hidden="true"
       data-slot={kind === 'dialog' ? 'dialog-exit' : 'drawer-exit'}
-      className="fixed inset-0 z-50 pointer-events-none!">
+      className="fixed inset-0 z-(--ui-z-modal) pointer-events-none!">
       {overlayOpacity !== undefined && (
         <motion.div
           className="absolute inset-0 bg-black/50 backdrop-blur-[2px]"
