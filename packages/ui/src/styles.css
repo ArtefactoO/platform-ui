@@ -48,7 +48,6 @@ html:has([data-ui-css-scroll-lock]) {
 /* Action feedback has no delay and never moves the control or its label. */
 .ui-button,
 .ui-icon-button,
-.ui-selection-chip,
 .ui-metadata-chip,
 .ui-facet-select,
 .ui-control-feedback,
@@ -65,19 +64,6 @@ html:has([data-ui-css-scroll-lock]) {
 
 .ui-control-feedback:not(:disabled):active {
   opacity: 0.82;
-}
-
-/* Pressed filters keep readable text; the border supplies the feedback. */
-.ui-selection-chip.ui-control-feedback:not(:disabled):active {
-  opacity: 1;
-  border-color: var(--focus);
-}
-
-.ui-selection-chip:not(:disabled)[aria-checked='false']:hover,
-.ui-selection-chip:not(:disabled)[aria-pressed='false']:hover,
-label.ui-selection-chip:hover {
-  background: color-mix(in srgb, var(--hover) 72%, transparent);
-  border-color: color-mix(in srgb, var(--line-strong) 72%, transparent);
 }
 
 .ui-table-row:not(.ui-interactive-row):hover {

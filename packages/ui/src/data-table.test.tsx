@@ -349,6 +349,34 @@ describe('row activation and chevrons', () => {
     }
   })
 
+  it('resizes the last column from its visible width and announces that width', () => {
+    const clientWidth = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(400)
+    try {
+      const sized = [{ ...columns[0], size: 100 }, { ...columns[1], size: 120, maxSize: 340 }]
+      const { container } = render(<DataTable {...base} columns={sized} enableColumnResizing />)
+      const handle = screen.getByRole('separator', { name: /Source/ })
+      const lastColumn = container.querySelectorAll('col')[1]
+      const expectWidth = (width: number) => {
+        expect(lastColumn).toHaveStyle({ width: `${width}px` })
+        expect(handle).toHaveAttribute('aria-valuenow', String(width))
+      }
+
+      expectWidth(300)
+      expect(handle).toHaveAttribute('aria-valuemin', '300')
+      fireEvent.keyDown(handle, { key: 'ArrowLeft' })
+      expectWidth(300)
+      fireEvent.keyDown(handle, { key: 'ArrowRight' })
+      expectWidth(308)
+      fireEvent.doubleClick(handle)
+      expectWidth(300)
+      fireEvent.mouseDown(handle, { clientX: 390 })
+      fireEvent.mouseUp(document, { clientX: 410 })
+      expectWidth(320)
+    } finally {
+      clientWidth.mockRestore()
+    }
+  })
+
   it('limits the empty-state content inside the spanning cell to the viewport width', () => {
     const clientWidth = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(283)
     try {

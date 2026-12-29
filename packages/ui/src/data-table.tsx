@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode, type TouchEvent } from 'react'
 import {
   flexRender,
   aggregationFns,
@@ -83,9 +83,9 @@ export interface DataTableProps<T extends RowData> {
   grouping?: GroupingState
   density?: 'compact' | 'comfortable'
   embedded?: boolean
-  /** Optional for long lists. Rows have a fixed height in this mode. */
   /** Sticky header in a bounded scroll area. Virtual tables always have one. */
   sticky?: boolean
+  /** Optional for long lists. Rows have a fixed height in this mode. */
   virtual?: { rowHeight: number; height: number }
 }
 
@@ -186,9 +186,12 @@ export function DataTable<T extends RowData>({
   const { rows: visibleRows } = table.getRowModel()
   const chevronWidth = 28
   const leafColumns = table.getVisibleLeafColumns()
+  const lastColumn = leafColumns.at(-1)
   const dataWidth = enableColumnResizing ? table.getTotalSize() : 0
+  const trailingWidth = showChevron ? chevronWidth : 0
   // Only the last data column fills spare space so earlier resize boundaries stay in place.
-  const spareWidth = Math.max(0, viewportWidth - dataWidth - (showChevron ? chevronWidth : 0))
+  const spareWidth = Math.max(0, viewportWidth - dataWidth - trailingWidth)
+  const columnWidth = (column: (typeof leafColumns)[number]) => column.getSize() + (column === lastColumn ? spareWidth : 0)
   const span = Math.max(1, leafColumns.length + Number(showChevron))
   const emptyContent = (
     <div
@@ -298,15 +301,15 @@ export function DataTable<T extends RowData>({
     >
       <Table
         className={enableColumnResizing ? 'min-w-0 table-fixed' : undefined}
-        style={enableColumnResizing ? { width: dataWidth + spareWidth + (showChevron ? chevronWidth : 0), minWidth: '100%' } : undefined}
+        style={enableColumnResizing ? { width: dataWidth + spareWidth + trailingWidth, minWidth: '100%' } : undefined}
         aria-label={label}
         aria-busy={state.kind === 'loading'}
         aria-rowcount={virtualEnabled ? visibleRows.length + headers.length : undefined}
       >
         {enableColumnResizing && (
           <colgroup>
-            {leafColumns.map((column, index) => (
-              <col key={column.id} style={{ width: column.getSize() + (index === leafColumns.length - 1 ? spareWidth : 0) }} />
+            {leafColumns.map(column => (
+              <col key={column.id} style={{ width: columnWidth(column) }} />
             ))}
             {showChevron && <col style={{ width: chevronWidth }} />}
           </colgroup>
@@ -319,8 +322,21 @@ export function DataTable<T extends RowData>({
                 const label = flexRender(header.column.columnDef.header, header.getContext())
                 const SortIcon = sort === 'asc' ? ArrowUp : sort === 'desc' ? ArrowDown : ChevronsUpDown
                 const resizable = enableColumnResizing && !header.isPlaceholder && header.subHeaders.length === 0 && header.column.getCanResize()
-                const minWidth = header.column.columnDef.minSize ?? 20
-                const maxWidth = header.column.columnDef.maxSize ?? Number.MAX_SAFE_INTEGER
+                const width = columnWidth(header.column)
+                const fillWidth = header.column === lastColumn ? viewportWidth - dataWidth + header.column.getSize() - trailingWidth : 0
+                const minWidth = Math.max(header.column.columnDef.minSize ?? 20, fillWidth)
+                const maxWidth = Math.max(header.column.columnDef.maxSize ?? Number.MAX_SAFE_INTEGER, minWidth)
+                const resizeDisabled = minWidth === maxWidth
+                const startResize = (event: MouseEvent | TouchEvent) => {
+                  if (resizeDisabled || ('touches' in event && event.touches.length > 1)) return
+                  header.getResizeHandler(event.currentTarget.ownerDocument)(event)
+                  if (header.column === lastColumn && spareWidth > 0) {
+                    // Use the rendered width as the drag origin for the stretched column.
+                    table.setColumnResizing(previous => ({
+                      ...previous, startSize: width, columnSizingStart: [[header.column.id, width]],
+                    }))
+                  }
+                }
                 const heading = header.isPlaceholder ? null : header.column.getCanSort() ? (
                   <Button variant="ghost" size="sm" onClick={() => header.column.toggleSorting()}
                     className={cn(headingText, enableColumnResizing && 'min-w-[24px] flex-1 justify-start gap-1 px-1 focus-visible:-outline-offset-2')}>
@@ -343,19 +359,23 @@ export function DataTable<T extends RowData>({
                           <div
                             role="separator" aria-orientation="vertical" tabIndex={0}
                             aria-label={t('resizeColumn', { column: typeof label === 'string' ? label : header.column.id })}
-                            aria-valuemin={minWidth} aria-valuemax={maxWidth} aria-valuenow={header.getSize()}
-                            className="ui-table-resize-handle grid min-h-6 w-6 shrink-0 cursor-col-resize touch-none place-items-center focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
-                            onMouseDown={header.getResizeHandler()}
-                            onTouchStart={header.getResizeHandler()}
+                            aria-valuemin={minWidth} aria-valuemax={maxWidth} aria-valuenow={width}
+                            aria-disabled={resizeDisabled || undefined}
+                            className={cn(
+                              "ui-table-resize-handle grid min-h-6 w-6 shrink-0 touch-none place-items-center focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus",
+                              !resizeDisabled && 'cursor-col-resize',
+                            )}
+                            onMouseDown={startResize}
+                            onTouchStart={startResize}
                             onKeyDown={event => {
                               if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
                               event.preventDefault()
                               const direction = getComputedStyle(event.currentTarget).direction === 'rtl' ? -1 : 1
                               const delta = (event.key === 'ArrowLeft' ? -8 : 8) * direction
-                              const width = Math.min(maxWidth, Math.max(minWidth, header.column.getSize() + delta))
-                              table.setColumnSizing(previous => ({ ...previous, [header.column.id]: width }))
+                              const nextWidth = Math.min(maxWidth, Math.max(minWidth, width + delta))
+                              if (nextWidth !== width) table.setColumnSizing(previous => ({ ...previous, [header.column.id]: nextWidth }))
                             }}
-                            onDoubleClick={() => header.column.resetSize()}
+                            onDoubleClick={() => { if (!resizeDisabled) header.column.resetSize() }}
                           >
                             <span className="h-4 w-0.5 rounded bg-line-strong" />
                           </div>
