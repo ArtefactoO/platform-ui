@@ -32,6 +32,7 @@ export interface DialogProps {
   descriptionVisible?: boolean
   initialFocusRef?: RefObject<HTMLElement | null>
   closeDisabled?: boolean
+  hideCloseButton?: boolean
   closeOnOverlayClick?: boolean
   scrollLock?: 'radix' | 'css'
   preventCloseWhenDirty?: boolean
@@ -51,6 +52,7 @@ export function Dialog({
   descriptionVisible = false,
   initialFocusRef,
   closeDisabled = false,
+  hideCloseButton = false,
   closeOnOverlayClick = true,
   scrollLock = 'radix',
   preventCloseWhenDirty = true,
@@ -133,14 +135,16 @@ export function Dialog({
                 </DialogPrimitive.Title>
                 <div className="flex shrink-0 items-center gap-1.5">
                   {headerActions}
-                  <DialogPrimitive.Close asChild>
-                    <IconButton
-                      data-modal-close
-                      disabled={closeDisabled}
-                      label={t('close')}
-                      icon={<X aria-hidden="true" className="size-4" />}
-                    />
-                  </DialogPrimitive.Close>
+                  {!hideCloseButton && (
+                    <DialogPrimitive.Close asChild>
+                      <IconButton
+                        data-modal-close
+                        disabled={closeDisabled}
+                        label={t('close')}
+                        icon={<X aria-hidden="true" className="size-4" />}
+                      />
+                    </DialogPrimitive.Close>
+                  )}
                 </div>
               </div>
               {description != null && !descriptionVisible && (

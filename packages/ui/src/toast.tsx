@@ -112,7 +112,7 @@ function createNotificationHistory() {
   const clearHistory: NotificationFeed['clearHistory'] = (options) => {
     if (!snapshot.entries.length) return
     update(options?.keepPersistentActions
-      ? snapshot.entries.filter(entry => entry.persistent && entry.actions.length > 0)
+      ? snapshot.entries.filter(entry => entry.persistent && entry.actions.some(action => action.keepOpen === true))
       : [])
   }
 
@@ -130,9 +130,12 @@ function createNotificationHistory() {
       update([entry, ...snapshot.entries.filter(candidate => candidate.id !== entry.id)].slice(0, limit))
     },
     removeActions(ids: ReadonlySet<string>) {
-      const hasActions = (entry: NotificationEntry) => ids.has(entry.id) && entry.actions.length > 0
-      if (snapshot.entries.some(hasActions)) {
-        update(snapshot.entries.map(entry => hasActions(entry) ? { ...entry, actions: [] } : entry))
+      const shouldPrune = (entry: NotificationEntry) =>
+        ids.has(entry.id) && entry.actions.some(action => !entry.persistent || action.keepOpen !== true)
+      if (snapshot.entries.some(shouldPrune)) {
+        update(snapshot.entries.map(entry => shouldPrune(entry)
+          ? { ...entry, actions: entry.persistent ? entry.actions.filter(action => action.keepOpen === true) : [] }
+          : entry))
       }
     },
     limit(size: number) {
@@ -464,14 +467,20 @@ export function ToastProvider({ children, position = 'top-right', maxVisible = 3
       : [item, ...current]
     setItems(currentItems.current)
     if (history) {
-      const actions = [...(item.action ? [item.action] : []), ...(item.actions ?? [])].map(action => ({
-        ...action,
-        onAct: () => {
-          if (!currentItems.current.includes(item)) return
-          action.onAct()
-          if (!action.keepOpen) dismissItem(item)
-        },
-      }))
+      const actions = [...(item.action ? [item.action] : []), ...(item.actions ?? [])].map(action => {
+        const feedAction: ToastAction = {
+          ...action,
+          onAct: () => {
+            const available = persistent && action.keepOpen === true
+              ? history.getSnapshot().entries.find(entry => entry.id === id)?.actions.includes(feedAction)
+              : currentItems.current.includes(item)
+            if (!available) return
+            action.onAct()
+            if (!action.keepOpen) dismissItem(item)
+          },
+        }
+        return feedAction
+      })
       const entry: NotificationEntry = {
         id,
         title: item.title ?? (item.description === undefined ? item.message : undefined),

@@ -90,7 +90,7 @@ export * from './shortcut-help-dialog'
 export * from './use-list-hotkeys'
 export * from './onboarding-setup-dialog'
 export * from './onboarding-tour'
-export * from './onboarding-provider'
+export { OnboardingProvider, useOnboarding, type OnboardingControls, type OnboardingProviderProps } from './onboarding-provider'
 export {
   DEFAULT_SETUP_KEY, isFirstRunSetupDone, markFirstRunSetupDone, onboardingStorageKey,
   readOnboardingState, writeOnboardingState,

@@ -46,6 +46,17 @@ for (const name of packages) {
     if (typeof entry === 'string' && entry.endsWith('.css')) {
       const css = await readFile(resolve(cwd, entry), 'utf8')
       assert(!/@(?:source|import)\b/.test(css), `Unresolved CSS dependency: ${entry}`)
+      if (entry === './dist/fonts.css' || (name === 'ui' && entry === './dist/styles.css')) {
+        const faces = css.match(/@font-face\s*\{[^}]+\}/g) ?? []
+        assert.equal(faces.length, 18, `Expected 18 IBM Plex font faces in ${entry}`)
+        for (const face of faces) {
+          assert.match(face, /unicode-range:\s*U\+/i)
+          assert.match(face, /ibm-plex-(?:sans|mono)-(?:cyrillic|latin-ext|latin)-(?:400|500|600)-normal-[\w-]+\.woff2/)
+        }
+      }
+      if (name === 'ui' && entry === './dist/styles.css') {
+        assert.match(css, /\bb\s*,\s*strong\s*\{\s*font-weight:\s*600\s*;?\s*\}/)
+      }
       for (const [, value] of css.matchAll(/url\(["']?([^)"']+)["']?\)/g)) {
         const target = posix.join(dirname(entry), value)
         assert(!value.startsWith('/') && files.has(target), `Missing CSS asset: ${value}`)

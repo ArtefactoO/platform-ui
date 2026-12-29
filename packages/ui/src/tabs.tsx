@@ -92,7 +92,7 @@ export function Tabs({
           >
             {item.label}
             {selected === item.value && (
-              <SelectionIndicator id={indicatorId} className="inset-x-2 bottom-0 h-0.5 rounded-full bg-accent" />
+              <SelectionIndicator id={indicatorId} className="inset-x-0 -bottom-px h-0.5 rounded-full bg-accent" />
             )}
           </TabsPrimitive.Trigger>
         ))}
@@ -120,18 +120,18 @@ export function SegmentedControl({ items, label, value, defaultValue, onValueCha
       aria-label={label}
       value={selected}
       onValueChange={select}
-      className={cn('inline-flex max-w-full flex-wrap gap-1 rounded-md border border-control bg-panel2 p-0.5 hover:border-control-hover has-[:focus-visible]:border-accent', className)}
+      className={cn('inline-flex max-w-full flex-wrap gap-0.5 rounded-md border border-line bg-bg p-0.5', className)}
     >
       {items.map((item) => (
         <RadioGroup.Item
           key={item.value}
           value={item.value}
           disabled={item.disabled}
-          className={cn(optionClassName, 'min-h-7 px-2.5 py-0.5 data-[state=checked]:text-accent-ink')}
+          className={cn(optionClassName, 'min-h-7 px-2.5 py-0.5 data-[state=unchecked]:hover:bg-hover data-[state=checked]:font-semibold data-[state=checked]:text-text')}
         >
           {item.label}
           {selected === item.value && (
-            <SelectionIndicator id={indicatorId} className="inset-0 rounded bg-accent" />
+            <SelectionIndicator id={indicatorId} className="inset-0 rounded border border-line bg-panel [html[data-theme=dark]_&]:bg-panel2" />
           )}
         </RadioGroup.Item>
       ))}

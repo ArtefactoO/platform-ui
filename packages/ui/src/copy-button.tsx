@@ -72,6 +72,7 @@ export function CopyButton({
   return (
     <span className={cn('relative inline-flex', className)}>
       <IconButton
+        data-slot="copy-button"
         label={currentLabel}
         success={copied}
         disabled={disabled}

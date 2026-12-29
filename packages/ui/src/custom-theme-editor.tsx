@@ -1,5 +1,5 @@
 import { useId, useRef, useState, type PointerEvent } from 'react'
-import { customThemeSwatches, generateTheme, parseTheme, serializeTheme, type CustomTheme, type ThemeContrast } from '@sintezza/platform-ui-core'
+import { customThemeSwatches, generateTheme, parseTheme, serializeTheme, type CustomTheme, type LanguageCode, type ThemeContrast } from '@sintezza/platform-ui-core'
 import { useUIStrings } from '@sintezza/platform-ui-core/i18n'
 import { Button } from './button'
 import { copyText } from './clipboard'
@@ -12,6 +12,7 @@ import { currentTheme } from './theme'
 interface CustomThemeEditorProps {
   contrast: ThemeContrast
   initialTheme: CustomTheme
+  language?: LanguageCode
   recentThemes?: readonly CustomTheme[]
   activeTheme?: CustomTheme | null
   onApply: (theme: CustomTheme) => void
@@ -81,9 +82,9 @@ const sliderClass = cn('relative touch-none select-none rounded-md border border
 const sampleClass = 'rounded-md px-2.5 py-1 text-xs font-medium'
 
 export function CustomThemeEditor({
-  contrast, initialTheme, recentThemes = [], activeTheme, onApply, onReset, onSelectRecent, onRemoveRecent,
+  contrast, initialTheme, language, recentThemes = [], activeTheme, onApply, onReset, onSelectRecent, onRemoveRecent,
 }: CustomThemeEditorProps) {
-  const { t } = useUIStrings()
+  const { t } = useUIStrings(language)
   const importId = useId()
   const tintHintId = useId()
   const colorField = useRef<HTMLDivElement>(null)

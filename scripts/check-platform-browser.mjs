@@ -8,6 +8,8 @@ import { chromium, expect } from '@playwright/test'
 import { build } from 'vite'
 import { checkFinal } from './browser/final-checks.mjs'
 import { checkReview } from './browser/review-checks.mjs'
+import { checkRegressions } from './browser/regression-checks.mjs'
+import { checkSetup } from './browser/setup-checks.mjs'
 
 const support = process.env.PLATFORM_BROWSER_TMP
 const runtime18 = process.env.PLATFORM_REACT18_MODULES
@@ -20,13 +22,15 @@ const root = fileURLToPath(new URL('./browser/', import.meta.url))
 const mark = '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect x="4" y="4" width="56" height="56" rx="8" fill="gray"/></svg>'
 const csp = "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'"
 const types = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.woff2': 'font/woff2', '.svg': 'image/svg+xml' }
+const styleNonce = 'platform-browser'
 let directory
 const server = createServer(async (req, res) => {
   const url = new URL(req.url, 'http://platform.test')
   const path = url.pathname === '/' ? '/index.html' : url.pathname
   try {
     const body = await readFile(join(directory, path))
-    res.writeHead(200, { 'Content-Security-Policy': csp, 'Content-Type': types[extname(path)] ?? 'application/octet-stream' })
+    const policy = url.searchParams.has('nonce') ? csp.replace("style-src 'self'", `style-src 'self' 'nonce-${styleNonce}'`) : csp
+    res.writeHead(200, { 'Content-Security-Policy': policy, 'Content-Type': types[extname(path)] ?? 'application/octet-stream' })
     res.end(body)
   } catch {
     res.writeHead(404).end()
@@ -44,13 +48,14 @@ async function audit(page) {
   assert.deepEqual(result, [])
 }
 
-async function newPage(context, { width, mode, tour = false, feature = false, host = 'one', user, missing = false, review, final } = {}) {
+async function newPage(context, { width, mode, tour = false, feature = false, host = 'one', user, missing = false, review, final, setup, controlsLanguage, regression, nonce = false } = {}) {
   const page = await context.newPage()
   await page.setViewportSize({ width, height: 900 })
   const errors = []
   page.on('console', message => { if (message.type() === 'error') errors.push(message.text()) })
   page.on('pageerror', error => errors.push(error.message))
-  await page.addInitScript(() => {
+  await page.addInitScript(nonceValue => {
+    if (nonceValue) window.__webpack_nonce__ = nonceValue
     window.policyViolations = []
     window.tourScroll = []
     const scrollIntoView = Element.prototype.scrollIntoView
@@ -59,7 +64,7 @@ async function newPage(context, { width, mode, tour = false, feature = false, ho
       return scrollIntoView.call(this, options)
     }
     document.addEventListener('securitypolicyviolation', event => window.policyViolations.push(event.violatedDirective))
-  })
+  }, nonce ? styleNonce : null)
   const params = new URLSearchParams(mode ? { mode } : {})
   if (tour) params.set('tour', '')
   if (feature) params.set('feature', '')
@@ -67,6 +72,10 @@ async function newPage(context, { width, mode, tour = false, feature = false, ho
   if (missing) params.set('missing', '')
   if (review) params.set('review', review)
   if (final) params.set('final', final)
+  if (setup) params.set('setup', setup)
+  if (controlsLanguage) params.set('controlsLanguage', controlsLanguage)
+  if (regression) params.set('regression', regression)
+  if (nonce) params.set('nonce', '')
   await page.goto(`http://${host}.platform.test:${server.address().port}/?${params}`)
   await expect(page.locator('html')).toHaveAttribute('data-react', /^1[89]\./)
   await expect(page.locator('main')).toBeAttached()
@@ -88,10 +97,10 @@ async function borderColors(page, mode, contrast, palette) {
     await Promise.allSettled(document.getAnimations().map(animation => animation.finished))
     const control = [
       '[data-check="input"]', '.check-search input', '[data-check="textarea"]', '.check-select',
-      '[data-check="button"]', '[data-check="icon"]', '.check-segments', '#check-tags', '.check-date input', '.check-date button',
+      '[data-check="button"]', '[data-check="icon"]', '#check-tags', '.check-date input', '.check-date button',
       '[data-check="checkbox"] > span',
     ].map(selector => document.querySelector(selector))
-    control[7] = control[7].closest('.border-control')
+    control[6] = control[6].closest('.border-control')
     const colors = control.map(element => getComputedStyle(element).borderTopColor)
     const style = getComputedStyle(root)
     const ctx = document.createElement('canvas').getContext('2d')
@@ -104,13 +113,33 @@ async function borderColors(page, mode, contrast, palette) {
         .reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0)
     }
     const ratio = (a, b) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
+    const line = style.getPropertyValue('--line')
+    const minOnSurfaces = border => Math.min(...['--bg', '--panel', '--panel2'].map(token => ratio(lightness(style.getPropertyValue(token)), lightness(border))))
     return {
       colors,
-      min: Math.min(...['--bg', '--panel', '--panel2'].map(token => ratio(lightness(style.getPropertyValue(token)), lightness(colors[0])))),
-      hover: Math.min(...['--bg', '--panel', '--panel2'].map(token => ratio(lightness(style.getPropertyValue(token)), lightness(style.getPropertyValue('--control-border-hover'))))),
+      line: minOnSurfaces(line),
+      min: minOnSurfaces(colors[0]),
+      hover: minOnSurfaces(style.getPropertyValue('--control-border-hover')),
       muted: ratio(lightness(style.getPropertyValue('--panel')), lightness(style.getPropertyValue('--muted'))),
     }
   }, { mode, contrast, palette })
+}
+
+async function selectionAppearance(group, hasIndicator) {
+  return group.evaluate((element, hasIndicator) => {
+    const active = element.querySelector('[aria-checked="true"]')
+    const inactive = element.querySelector('[aria-checked="false"]')
+    const indicator = hasIndicator ? active.querySelector('[aria-hidden="true"]') : active
+    const style = getComputedStyle(indicator)
+    return {
+      track: getComputedStyle(element).backgroundColor,
+      fill: style.backgroundColor,
+      border: style.borderTopColor,
+      ink: getComputedStyle(active).color,
+      weight: getComputedStyle(active).fontWeight,
+      inactiveInk: getComputedStyle(inactive).color,
+    }
+  }, hasIndicator)
 }
 
 async function assertNoOverflow(page) {
@@ -125,25 +154,75 @@ async function assertNoOverflow(page) {
   assert.equal(result[2], true)
 }
 
-async function checkControls(version, mode, width) {
+async function checkControls(version, mode, width, language) {
   const context = await browser.newContext({ reducedMotion: 'reduce' })
   try {
-    const result = await newPage(context, { width, mode })
+    const result = await newPage(context, { width, mode, controlsLanguage: language })
     const { page } = result
     await expect(page.locator('html')).toHaveAttribute('data-react', new RegExp(`^${version}\\.`))
+    await expect(page.locator('html')).toHaveAttribute('lang', language)
+    const account = page.getByRole('button', { name: /Operator/ })
+    const menu = page.locator('[data-slot="account-menu-content"]')
+    const languageGroup = menu.getByRole('radiogroup', { name: language === 'ru' ? 'Язык' : 'Language' })
+    const segments = page.getByRole('radiogroup', { name: 'Task status' })
     const ratios = []
     for (const palette of ['signal', 'cobalt', 'orange', 'emerald', 'violet']) {
       for (const contrast of ['soft', 'balanced', 'high']) {
         const measured = await borderColors(page, mode, contrast, palette)
         assert.equal(new Set(measured.colors).size, 1, JSON.stringify({ palette, contrast, measured }))
-        assert(measured.min >= 3, JSON.stringify({ palette, contrast, measured }))
+        if (contrast === 'high') assert(measured.min >= 3, JSON.stringify({ palette, contrast, measured }))
+        else assert.equal(measured.min, measured.line, JSON.stringify({ palette, contrast, measured }))
         assert(measured.hover > measured.min, JSON.stringify({ palette, contrast, measured }))
         if (mode === 'dark' && (palette !== 'orange' || contrast === 'high')) assert(measured.muted >= 7)
         ratios.push([palette, contrast, measured.colors[0], measured.min.toFixed(3), measured.hover.toFixed(3), measured.muted.toFixed(3)])
-        if (width === 390) await audit(page)
+        await audit(page)
+        await account.click()
+        await expect(languageGroup).toBeVisible()
+        const actual = await selectionAppearance(segments, true)
+        const reference = await selectionAppearance(languageGroup, false)
+        assert.deepEqual(actual, reference, JSON.stringify({ palette, contrast, actual, reference }))
+        const surface = await menu.evaluate(element => ({
+          border: getComputedStyle(element).borderTopColor,
+          shadow: getComputedStyle(element).boxShadow,
+        }))
+        assert.equal(surface.border, actual.border)
+        assert.notEqual(surface.shadow, 'none')
+        await audit(page)
+        if (process.env.PLATFORM_BROWSER_EVIDENCE && version === '19' && palette === 'orange' && contrast === 'balanced') {
+          await page.screenshot({ path: join(process.env.PLATFORM_BROWSER_EVIDENCE, `controls-${mode}-${language}-${width}.png`) })
+        }
+        await page.keyboard.press('Escape')
+        await expect(menu).toHaveCount(0)
       }
     }
-    console.log(`React ${version} ${mode} ${width} borders ${JSON.stringify(ratios)}`)
+    console.log(`React ${version} ${mode} ${language} ${width} borders ${JSON.stringify(ratios)}`)
+    const selectedSegment = segments.getByRole('radio', { checked: true })
+    await expect(selectedSegment).toHaveCSS('min-height', width === 390 ? '44px' : '28px')
+    if (width === 1440) await expect(segments).toHaveCSS('height', '34px')
+    await selectedSegment.press('ArrowRight')
+    const nextSegment = segments.getByRole('radio', { name: language === 'ru' ? 'Занято' : 'Busy' })
+    await expect(nextSegment).toBeChecked()
+    await expect(nextSegment).toBeFocused()
+    await expect(nextSegment).toHaveCSS('outline-style', 'solid')
+
+    const tabList = page.getByRole('tablist', { name: 'Task views' })
+    const tabs = tabList.getByRole('tab')
+    for (const tab of await tabs.all()) {
+      await tab.click()
+      await expect(tab).toHaveAttribute('aria-selected', 'true')
+      await tab.evaluate(element => {
+        const tabRect = element.getBoundingClientRect()
+        const indicator = element.querySelector('[aria-hidden="true"]').getBoundingClientRect()
+        const list = element.closest('[role="tablist"]').getBoundingClientRect()
+        if (indicator.bottom !== list.bottom || indicator.left !== tabRect.left || indicator.right !== tabRect.right) {
+          throw new Error(`Misaligned tab indicator: ${JSON.stringify({ indicator, tabRect, list })}`)
+        }
+      })
+    }
+    await audit(page)
+    await assertClean(result)
+    if (language === 'ru') return
+
     const checkbox = page.getByRole('checkbox', { name: 'Enable' })
     await checkbox.check()
     await checkbox.blur()
@@ -240,18 +319,20 @@ async function checkTour(version, mode, width) {
     await expect(setup).toBeVisible()
     await page.keyboard.press('Escape')
     await expect(setup).toBeVisible()
-    await setup.getByRole('combobox', { name: 'Язык интерфейса' }).selectOption({ label: 'English' })
+    await setup.getByRole('radio', { name: /^EN/ }).click()
     const english = page.getByRole('dialog', { name: 'Set up your interface' })
     await expect(english).toBeVisible()
-    await english.getByRole('combobox', { name: 'Interface language' }).selectOption({ label: 'Русский' })
+    await english.getByRole('radio', { name: /^RU/ }).click()
     await expect(setup).toBeVisible()
-    await setup.getByRole('combobox', { name: 'Язык интерфейса' }).selectOption({ label: 'English' })
-    await english.getByRole('combobox', { name: 'Color palette' }).selectOption({ label: 'Emerald' })
-    await english.getByRole('combobox', { name: 'Time zone' }).selectOption({ label: 'Asia/Tashkent' })
+    await setup.getByRole('radio', { name: /^EN/ }).click()
+    await english.getByRole('button', { name: 'Emerald' }).click()
+    await english.getByRole('button', { name: /Time zone/ }).click()
+    await english.getByRole('combobox', { name: 'Search time zone' }).fill('Asia/Tashkent')
+    await english.getByRole('option', { name: /Asia\/Tashkent/ }).click()
     await expect(page.locator('html')).toHaveAttribute('data-palette', 'emerald')
-    await english.getByRole('combobox', { name: 'Color scheme' }).selectOption(mode === 'light' ? 'dark' : 'light')
+    await english.getByRole('radio', { name: mode === 'light' ? 'Dark' : 'Light' }).click()
     await expect(page.locator('html')).toHaveAttribute('data-theme', mode === 'light' ? 'dark' : 'light')
-    await english.getByRole('combobox', { name: 'Color scheme' }).selectOption(mode)
+    await english.getByRole('radio', { name: mode === 'light' ? 'Light' : 'Dark' }).click()
     await audit(page)
     await english.getByRole('button', { name: 'Continue' }).click()
     const tour = page.locator('[data-slot="onboarding-tour"]')
@@ -323,6 +404,7 @@ try {
     executablePath: process.env.CHROMIUM_EXECUTABLE_PATH,
     args: ['--host-resolver-rules=MAP *.platform.test 127.0.0.1', '--no-proxy-server'],
   })
+  console.log(`Chromium ${browser.version()}`)
   for (const version of ['18', '19']) {
     directory = join(output, version)
     await build({
@@ -334,9 +416,22 @@ try {
     await writeFile(join(directory, 'mark.svg'), mark)
     for (const mode of ['light', 'dark']) {
       for (const width of [390, 1440]) {
+        if (width === 390 && (process.env.PLATFORM_BROWSER_REGRESSION_ONLY ||
+          (!process.env.PLATFORM_BROWSER_SETUP_ONLY && !process.env.PLATFORM_BROWSER_FINAL_ONLY && !process.env.PLATFORM_BROWSER_REVIEW_ONLY))) {
+          await checkRegressions({ browser, newPage, audit, assertClean, version, mode, width })
+        }
+        if (process.env.PLATFORM_BROWSER_REGRESSION_ONLY) continue
+        if (process.env.PLATFORM_BROWSER_SETUP_ONLY || (!process.env.PLATFORM_BROWSER_FINAL_ONLY && !process.env.PLATFORM_BROWSER_REVIEW_ONLY)) {
+          for (const language of ['ru', 'en']) {
+            await checkSetup({ browser, newPage, audit, assertClean, version, mode, width, language })
+          }
+        }
+        if (process.env.PLATFORM_BROWSER_SETUP_ONLY) continue
         if (!process.env.PLATFORM_BROWSER_FINAL_ONLY) {
           if (!process.env.PLATFORM_BROWSER_REVIEW_ONLY) {
-            await checkControls(version, mode, width)
+            for (const language of ['ru', 'en']) {
+              await checkControls(version, mode, width, language)
+            }
             await checkTour(version, mode, width)
           }
           await checkReview({ browser, newPage, audit, assertClean, version, mode, width })

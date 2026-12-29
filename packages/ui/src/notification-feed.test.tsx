@@ -29,21 +29,84 @@ it('keeps history disabled by default and bounds the enabled feed', () => {
   expect(enabled.current.feed.unreadCount).toBe(1)
 })
 
-it('preserves active persistent actions on demand and consumes a one-shot action only once', () => {
-  const enabled = feed(2)
+it('consumes a live one-shot action only once', () => {
+  const enabled = feed(true)
   const onAct = vi.fn()
   const onDismiss = vi.fn()
   act(() => {
-    enabled.current.toast.show({ id: 'undo', duration: null, action: { label: 'Undo', onAct }, onDismiss })
-    enabled.current.toast.show({ message: 'An event' })
+    enabled.current.toast.show({ duration: null, action: { label: 'Undo', onAct }, onDismiss })
   })
-  act(() => enabled.current.feed.clearHistory({ keepPersistentActions: true }))
-  expect(enabled.current.feed.entries.map(entry => entry.id)).toEqual(['undo'])
   const action = enabled.current.feed.entries[0].actions[0]
   act(() => { action.onAct(); action.onAct() })
   expect(onAct).toHaveBeenCalledOnce()
   expect(onDismiss).toHaveBeenCalledOnce()
   expect(enabled.current.feed.entries[0].actions).toEqual([])
+})
+
+it.each(['dismiss', 'dismissAll'] as const)('retains only persistent keepOpen actions after %s', method => {
+  const enabled = feed(true)
+  const inspect = vi.fn()
+  const undo = vi.fn()
+  const temporary = vi.fn()
+  act(() => {
+    enabled.current.toast.show({
+      id: 'ongoing', duration: null, action: { label: 'Undo', onAct: undo },
+      actions: [{ label: 'Inspect', onAct: inspect, keepOpen: true }],
+    })
+    enabled.current.toast.show({ id: 'temporary', action: { label: 'Temporary', onAct: temporary, keepOpen: true } })
+  })
+  const { entries } = enabled.current.feed
+  const [temporaryAction] = entries[0].actions
+  const [undoAction, inspectAction] = entries[1].actions
+  act(() => {
+    const { toast } = enabled.current
+    if (method === 'dismissAll') toast.dismissAll()
+    else {
+      toast.dismiss('ongoing')
+      toast.dismiss('temporary')
+    }
+    temporaryAction.onAct()
+    undoAction.onAct()
+    inspectAction.onAct()
+  })
+  expect(enabled.current.feed.entries.map(entry => entry.actions)).toEqual([[], [inspectAction]])
+  expect(temporary).not.toHaveBeenCalled()
+  expect(undo).not.toHaveBeenCalled()
+  expect(inspect).toHaveBeenCalledOnce()
+  act(() => enabled.current.feed.clearHistory())
+  expect(enabled.current.feed.entries).toEqual([])
+})
+
+it('preserves only entries with persistent keepOpen actions when requested', () => {
+  const enabled = feed(true)
+  const undo = { label: 'Undo', onAct: vi.fn() }
+  const inspect = { label: 'Inspect', onAct: vi.fn(), keepOpen: true }
+  act(() => {
+    const { toast } = enabled.current
+    toast.show({ id: 'undo', duration: null, action: undo })
+    toast.show({ id: 'temporary', action: inspect })
+    toast.show({ id: 'ongoing', duration: null, action: inspect })
+    enabled.current.feed.clearHistory({ keepPersistentActions: true })
+  })
+  expect(enabled.current.feed.entries.map(entry => entry.id)).toEqual(['ongoing'])
+})
+
+it.each([false, true])('invalidates actions replaced under the same ID (dismissed: %s)', dismissed => {
+  const enabled = feed(true)
+  const old = vi.fn()
+  const current = vi.fn()
+  const show = (onAct: () => void) =>
+    enabled.current.toast.show({ id: 'same', duration: 0, action: { label: 'Inspect', keepOpen: true, onAct } })
+  act(() => { show(old) })
+  const [stale] = enabled.current.feed.entries[0].actions
+  if (dismissed) act(() => enabled.current.toast.dismiss('same'))
+  act(() => {
+    show(current)
+    stale.onAct()
+  })
+  act(() => enabled.current.feed.entries[0].actions[0].onAct())
+  expect(old).not.toHaveBeenCalled()
+  expect(current).toHaveBeenCalledOnce()
 })
 
 it('drops history while disabled without remounting application children', () => {

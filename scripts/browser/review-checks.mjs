@@ -202,13 +202,16 @@ async function checkMeter(page, audit) {
 }
 
 async function checkSetup(page, audit) {
-  await page.getByRole('combobox', { name: 'Часовой пояс' }).selectOption('Asia/Tashkent')
-  await page.getByRole('combobox', { name: 'Язык интерфейса' }).selectOption('en')
-  await expect(page.getByRole('combobox', { name: 'Time zone' })).toHaveValue('Asia/Tashkent')
+  await page.getByRole('button', { name: /Часовой пояс/ }).click()
+  await page.getByRole('combobox', { name: 'Поиск часового пояса' }).fill('Asia/Tashkent')
+  await page.getByRole('option', { name: /Asia\/Tashkent/ }).click()
+  await page.getByRole('radio', { name: /^EN/ }).click()
+  const zone = page.getByRole('button', { name: /Asia\/Tashkent.*Time zone/ })
+  await expect(zone).toBeVisible()
   await expect(page.getByLabel('Reported language')).toHaveText('en')
   await page.reload()
-  await expect(page.getByRole('combobox', { name: 'Interface language' })).toHaveValue('en')
-  await expect(page.getByRole('combobox', { name: 'Time zone' })).toHaveValue('Asia/Tashkent')
+  await expect(page.getByRole('radio', { name: /^EN/ })).toBeChecked()
+  await expect(zone).toBeVisible()
   await audit(page)
 }
 

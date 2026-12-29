@@ -26,6 +26,11 @@ html:has([data-ui-css-scroll-lock]) {
 }
 
 @layer base {
+  b,
+  strong {
+    font-weight: 600;
+  }
+
   button:not(:disabled),
   [role='button']:not([aria-disabled='true']),
   a[href],

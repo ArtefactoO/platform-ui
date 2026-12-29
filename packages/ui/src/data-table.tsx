@@ -342,7 +342,15 @@ export function DataTable<T extends RowData>({
               </TableCell>
             </TableRow>
           ) : !visibleRows.length ? (
-            <TableRow><TableCell colSpan={span} className={cellSizing}>{empty ?? t('noData')}</TableCell></TableRow>
+            empty == null || typeof empty === 'string' ? (
+              <TableRow className="hover:bg-transparent!">
+                <TableCell colSpan={span} className={cellSizing} overflow="wrap">
+                  <div className="py-8 text-center text-sm text-muted">{empty ?? t('noData')}</div>
+                </TableCell>
+              </TableRow>
+            ) : (
+              <TableRow><TableCell colSpan={span} className={cellSizing}>{empty}</TableCell></TableRow>
+            )
           ) : (
             <>
               {paddingStart > 0 && <tr aria-hidden="true"><td colSpan={span} style={{ height: paddingStart }} /></tr>}

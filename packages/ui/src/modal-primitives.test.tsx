@@ -4,6 +4,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ConfirmDialog } from './confirm-dialog'
+import { CopyButton } from './copy-button'
 import { Dialog } from './dialog'
 import type { DialogProps } from './dialog'
 import { Drawer } from './drawer'
@@ -477,6 +478,54 @@ describe('dialog responsive layout', () => {
 })
 
 describe('drawer optional footer', () => {
+  it('skips the disabled copy tooltip trigger on keyboard open and keeps it tabbable', async () => {
+    const user = userEvent.setup()
+    function Fixture() {
+      const [open, setOpen] = useState(false)
+      return <>
+        <button type="button" onClick={() => setOpen(true)}>Open details</button>
+        <Drawer open={open} onClose={() => setOpen(false)} title="Details">
+          <CopyButton disabled value="sample-1" label="Copy identifier" />
+          <button type="button">Continue</button>
+        </Drawer>
+      </>
+    }
+    render(<Fixture />)
+    await user.tab()
+    expect(screen.getByRole('button', { name: 'Open details' })).toHaveFocus()
+    await user.keyboard('{Enter}')
+    const copyTrigger = screen.getByRole('button', { name: 'Copy identifier' }).parentElement
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Continue' })).toHaveFocus())
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+    await user.tab({ shift: true })
+    expect(copyTrigger).toHaveFocus()
+  })
+
+  it.each([false, true])('skips copy on open and keeps it tabbable with footer=%s', async withFooter => {
+    const user = userEvent.setup()
+    render(
+      <Drawer open onClose={() => {}} title="Details"
+        footer={withFooter ? <button type="button">Continue</button> : undefined}>
+        <CopyButton value="sample-1" label="Copy identifier" />
+      </Drawer>,
+    )
+    const copy = screen.getByRole('button', { name: 'Copy identifier' })
+    expect(copy).toHaveAttribute('data-slot', 'copy-button')
+    await waitFor(() => expect(
+      withFooter ? screen.getByRole('button', { name: 'Continue' }) : screen.getByRole('dialog'),
+    ).toHaveFocus())
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+
+    if (withFooter) {
+      await user.tab({ shift: true })
+    } else {
+      await user.tab()
+      expect(screen.getByRole('button', { name: 'Закрыть' })).toHaveFocus()
+      await user.tab()
+    }
+    expect(copy).toHaveFocus()
+  })
+
   it.each([false, true])('preserves the scroll body and focus contract with footer=%s', async withFooter => {
     const user = userEvent.setup()
     render(<Drawer open onClose={() => {}} title="Права" footer={withFooter ? <button type="button">Подтвердить</button> : undefined}>

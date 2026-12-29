@@ -39,7 +39,7 @@ it('uses the active timezone and i18n locale, including overrides and invalid va
   const time = container.querySelector('time')!
   expect(time).toHaveAttribute('datetime', '2026-04-04T20:00:00.000Z')
   expect(time).toHaveTextContent('2 мин')
-  fireEvent.focus(time)
+  act(() => time.focus())
   expect(time).toHaveAccessibleDescription(/20:00/)
   fireEvent.click(screen.getByText('Tokyo'))
   expect(screen.getByRole('status')).toHaveTextContent('05:00:00')

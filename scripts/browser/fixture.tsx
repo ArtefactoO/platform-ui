@@ -1,7 +1,7 @@
 import React, { StrictMode, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
-  AccountMenu, Button, Checkbox, CopyButton, DataTable, DateTimeInput, IconButton, Input,
+  AccountMenu, Button, Checkbox, CopyButton, DataTable, DateTimeInput, FirstRunSetupDialog, IconButton, Input,
   OnboardingProvider, SearchInput, SegmentedControl, SegmentedMeter, Select, Tabs, TagInput, Textarea, TimezoneProvider,
   useTabBadge, useTimezone, type ColumnDef, type OnboardingItem,
 } from '@sintezza/platform-ui-react'
@@ -12,6 +12,7 @@ import '@sintezza/platform-ui-react/styles.css'
 import './fixture.css'
 import { FinalFixture } from './final-fixture'
 import { ReviewFixture } from './review-fixture'
+import { RegressionFixture } from './regression-fixture'
 
 const cookieDomain = 'platform.test'
 const themeOptions = { themeStorageKey: 'fixture-theme', paletteStorageKey: 'fixture-palette', cookieDomain }
@@ -20,6 +21,8 @@ const { Provider: LanguageProvider, useI18n } = createI18n({ heading: { en: 'Ope
 })
 const timeZoneKey = 'fixture-zone'
 const params = new URLSearchParams(location.search)
+const language = params.get('setup') ?? params.get('controlsLanguage')
+if (language) localStorage.setItem('fixture-language', language)
 if (params.get('mode')) localStorage.setItem(themeOptions.themeStorageKey, params.get('mode')!)
 initTheme(themeOptions)
 document.documentElement.dataset.react = React.version
@@ -31,9 +34,11 @@ const columns: ColumnDef<(typeof rows)[number]>[] = [
 ]
 const segments = [{ id: 'ready', label: 'Ready', value: 8, tone: 'success' }, { id: 'busy', label: 'Busy', value: 2, tone: 'warning' },
   { id: 'paused', label: 'Paused', value: 0, tone: 'neutral' }] as const
-const sections = [{ value: 'ready', label: 'Ready' }, { value: 'busy', label: 'Busy' }]
+
 
 function Controls() {
+  const russian = language === 'ru'
+  const sections = [{ value: 'ready', label: russian ? 'Готово' : 'Ready' }, { value: 'busy', label: russian ? 'Занято' : 'Busy' }]
   const [checked, setChecked] = useState(false)
   const [section, setSection] = useState('ready')
   const [selected, setSelected] = useState<string | null>(null)
@@ -58,7 +63,10 @@ function Controls() {
     <DataTable label="Task table" rows={rows} columns={columns} getRowId={row => row.id}
       keyboardNavigation selectedRowId={rowId} onRowSelect={row => setRowId(row.id)}
       onRowClick={row => setOpened(row.id)} onClearSelection={() => setRowId(null)} />
-    <Tabs label="Task views" items={[{ value: "overview", label: "Overview", content: "Task overview" }]} />
+    <Tabs label="Task views" items={[
+      { value: 'overview', label: russian ? 'Обзор' : 'Overview', content: russian ? 'Обзор задач' : 'Task overview' },
+      { value: 'history', label: russian ? 'История задач' : 'History of tasks', content: russian ? 'История' : 'History' },
+    ]} />
     <output aria-label="Opened row">{opened}</output>
     <div className="count-actions">
       {[0, 7, 120].map(value => <Button key={value} onClick={() => setCount(value)}>{`Set count ${value}`}</Button>)}
@@ -95,7 +103,24 @@ function TourFixture() {
   </OnboardingProvider>
 }
 
+function SetupFixture() {
+  const [open, setOpen] = useState(true)
+  return <>
+    <main>
+      <h1>Preferences</h1>
+      <AccountMenu user={{ name: 'Operator' }} themeOptions={themeOptions} />
+    </main>
+    <FirstRunSetupDialog open={open} themeOptions={themeOptions}
+      timeZones={['UTC', 'Europe/Berlin', 'Asia/Tashkent']} onComplete={() => setOpen(false)} />
+  </>
+}
+
 createRoot(document.getElementById('root')!).render(<StrictMode>
-  {params.has('final') ? <FinalFixture position={params.get('final') === 'bottom-center' ? 'bottom-center' : 'bottom-right'} /> : params.has('review') ? <ReviewFixture section={params.get('review')!} /> : params.has('tour') ? <LanguageProvider><TimezoneProvider storageKey={timeZoneKey} cookieDomain={cookieDomain}><TourFixture/></TimezoneProvider></LanguageProvider>
-    : <main><h1>Operations</h1><Controls/></main>}
+  {params.has('regression') ? <LanguageProvider><RegressionFixture scenario={params.get('regression')!} language={language!} /></LanguageProvider> :
+    params.has('setup') ? <LanguageProvider><TimezoneProvider storageKey={timeZoneKey}><SetupFixture /></TimezoneProvider></LanguageProvider> :
+    params.has('final') ? <FinalFixture position={params.get('final') === 'bottom-center' ? 'bottom-center' : 'bottom-right'} /> : params.has('review') ? <ReviewFixture section={params.get('review')!} /> : params.has('tour') ? <LanguageProvider><TimezoneProvider storageKey={timeZoneKey} cookieDomain={cookieDomain}><TourFixture/></TimezoneProvider></LanguageProvider>
+    : <LanguageProvider><main>
+      <div className="header"><h1>{language === 'ru' ? 'Операции' : 'Operations'}</h1><AccountMenu user={{ name: 'Operator' }}/></div>
+      <Controls />
+    </main></LanguageProvider>}
 </StrictMode>)
