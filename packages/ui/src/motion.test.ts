@@ -1,9 +1,8 @@
-import { motion as originalMotion, useIsPresent as originalIsPresent, useReducedMotion as originalReducedMotion } from 'motion/react'
+import { motion as originalMotion, useIsPresent as originalIsPresent } from 'motion/react'
 import { describe, expect, it } from 'vitest'
 import {
   motion,
   useIsPresent,
-  useReducedMotion,
   motionTransition,
   MOTION_DURATION,
   MOTION_EASE,
@@ -15,7 +14,6 @@ describe('shared motion system', () => {
   it('re-exports Motion components and hooks from the same runtime', () => {
     expect(motion).toBe(originalMotion)
     expect(useIsPresent).toBe(originalIsPresent)
-    expect(useReducedMotion).toBe(originalReducedMotion)
   })
 
   it('keeps interface feedback immediate and compact', () => {

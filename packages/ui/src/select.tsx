@@ -94,7 +94,7 @@ export function Select({
             key={option.value}
             value={option.value}
             disabled={disabled || option.disabled}
-            className="ui-pointer-focus-target ui-touch-target flex min-h-8 items-center justify-between gap-2 rounded px-2.5 py-1 text-sm text-text outline-none data-[highlighted]:bg-selected focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus data-[disabled]:opacity-50"
+            className="ui-pointer-focus-target ui-touch-target flex min-h-7 items-center justify-between gap-2 rounded px-2.5 py-1 text-sm text-text outline-none data-[highlighted]:bg-selected focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus data-[disabled]:opacity-50"
           >
             <Primitive.ItemText>{option.label}</Primitive.ItemText>
             <Primitive.ItemIndicator><Check aria-hidden="true" className="size-4 shrink-0" /></Primitive.ItemIndicator>
@@ -117,7 +117,7 @@ export function Select({
         ref={triggerRef}
         {...focus}
         className={cn(
-          'ui-touch-target flex h-9 w-full items-center justify-between gap-2 rounded-md border border-line-strong bg-panel2 px-3 text-left text-sm text-text data-[placeholder]:text-faint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:opacity-50',
+          'ui-touch-target flex h-8 w-full items-center justify-between gap-2 rounded-md border border-line-strong bg-panel2 px-3 text-left text-sm text-text data-[placeholder]:text-faint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:opacity-50',
           className,
         )}
       >

@@ -199,7 +199,8 @@ export function DataTable<T extends RowData>({
       aria-label={label}
       tabIndex={0}
       className={cn(
-        'ui-scroll-edges max-w-full overflow-auto overscroll-contain focus-visible:outline-2 focus-visible:outline-focus',
+        'ui-scroll-edges max-w-full overscroll-x-contain focus-visible:outline-2 focus-visible:outline-focus',
+        sticky || virtualEnabled ? 'overflow-auto' : 'overflow-x-auto',
         sticky && !virtualEnabled && 'max-h-[min(60vh,32rem)]',
         embedded ? 'focus-visible:-outline-offset-2' : 'rounded-lg border border-line bg-panel focus-visible:outline-offset-2',
       )}

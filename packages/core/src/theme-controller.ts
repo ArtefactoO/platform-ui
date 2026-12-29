@@ -5,10 +5,13 @@ import {
 import { generateTheme, parseTheme, serializeTheme, type CustomTheme } from './custom-theme'
 import { readPreferenceCookie, writePreferenceCookie } from './preference-cookie'
 
+export type MotionPreference = 'system' | 'on' | 'off'
+
 export interface ThemeControllerOptions {
   paletteStorageKey: string
   themeStorageKey: string
   contrastStorageKey?: string
+  motionStorageKey?: string
   defaultPalette?: PaletteId
   customThemeStorageKey?: string
   recentCustomThemesStorageKey?: string
@@ -57,6 +60,7 @@ function themeController({
   paletteStorageKey,
   themeStorageKey,
   contrastStorageKey = `${themeStorageKey}-contrast`,
+  motionStorageKey = `${themeStorageKey}-motion`,
   defaultPalette = DEFAULT_PALETTE,
   customThemeStorageKey = `${paletteStorageKey}:custom`,
   recentCustomThemesStorageKey = `${customThemeStorageKey}:recent`,
@@ -79,6 +83,10 @@ function themeController({
 
   function readTheme(value: string | null): ThemePreference | undefined {
     return value === 'dark' || value === 'light' || value === 'system' ? value : undefined
+  }
+
+  function readMotion(value: string | null): MotionPreference | undefined {
+    return value === 'on' || value === 'off' || value === 'system' ? value : undefined
   }
 
   function persist(key: string, value: string) {
@@ -107,7 +115,7 @@ function themeController({
   }
 
   return {
-    readPreferences(): { palette: PaletteId; theme: ThemePreference; contrast: ThemeContrast } {
+    readPreferences(): { palette: PaletteId; theme: ThemePreference; contrast: ThemeContrast; motion: MotionPreference } {
       const palette = readStoredPalette()
       const cookieContrast = readCookie(contrastStorageKey)
       const contrast = themeContrasts.find(level => level === cookieContrast)
@@ -115,6 +123,7 @@ function themeController({
         palette: typeof palette === 'string' ? palette : defaultPalette,
         theme: readTheme(readCookie(themeStorageKey)) ?? readTheme(readLocal(themeStorageKey)) ?? 'system',
         contrast: contrast ?? resolveContrast(readLocal(contrastStorageKey)),
+        motion: readMotion(readCookie(motionStorageKey)) ?? readMotion(readLocal(motionStorageKey)) ?? 'system',
       }
     },
     readCustomTheme(): CustomTheme | null {
@@ -156,6 +165,12 @@ function themeController({
       repaintCustomTheme(root)
       persist(themeStorageKey, mode)
     },
+    applyMotion(preference: MotionPreference): void {
+      const root = document.documentElement
+      if (preference === 'system') delete root.dataset.motion
+      else root.dataset.motion = preference === 'on' ? 'full' : 'reduced'
+      persist(motionStorageKey, preference)
+    },
     applyContrast(contrast: ThemeContrast): void {
       const root = document.documentElement
       root.dataset.contrast = contrast
@@ -171,10 +186,11 @@ export function createThemeController(options: ThemeControllerOptions) {
 
 export function applyStoredTheme(options: ThemeControllerOptions, persistChanges: boolean) {
   const controller = themeController(options, persistChanges)
-  const { palette, theme, contrast } = controller.readPreferences()
+  const { palette, theme, contrast, motion } = controller.readPreferences()
   const custom = controller.readCustomTheme()
   controller.applyTheme(theme)
   controller.applyContrast(contrast)
+  controller.applyMotion(motion)
   if (custom) controller.applyCustomTheme(custom, { recordRecent: false })
   else controller.applyPalette(palette)
   return controller

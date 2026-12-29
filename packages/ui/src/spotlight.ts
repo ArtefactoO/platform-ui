@@ -1,7 +1,8 @@
 import type { PointerEvent } from 'react'
+import { isReducedMotion } from './motion-preference'
 
 export function moveSpotlight(event: PointerEvent<HTMLElement>) {
-  if (event.pointerType === 'touch' || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+  if (event.pointerType === 'touch' || isReducedMotion()) {
     clearSpotlight(event)
     return
   }

@@ -1,8 +1,8 @@
 import { useId, useState, type FocusEvent, type ReactNode } from 'react'
 import { Tabs as TabsPrimitive, RadioGroup } from 'radix-ui'
-import { motion, useReducedMotion } from 'motion/react'
+import { motion } from 'motion/react'
 import { cn } from './cn'
-import { motionTransition } from './motion'
+import { motionTransition, useReducedMotion } from './motion'
 import { usePointerFocusVisibility } from './pointer-focus-visibility'
 
 export interface SelectionOption {
@@ -29,7 +29,7 @@ export interface SegmentedControlProps extends SelectionProps {
 }
 
 const optionClassName =
-  'ui-pointer-focus-target ui-touch-target relative isolate inline-flex min-h-9 items-center justify-center rounded px-3 py-1 text-sm font-medium text-muted hover:text-text focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:pointer-events-none disabled:opacity-50'
+  'ui-pointer-focus-target ui-touch-target relative isolate inline-flex items-center justify-center rounded text-sm font-medium text-muted hover:text-text focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:pointer-events-none disabled:opacity-50'
 
 function useSelection(
   items: readonly SelectionOption[],
@@ -88,7 +88,7 @@ export function Tabs({
             key={item.value}
             value={item.value}
             disabled={item.disabled}
-            className={cn(optionClassName, 'data-[state=active]:text-text')}
+            className={cn(optionClassName, 'min-h-9 px-3 py-1 data-[state=active]:text-text')}
           >
             {item.label}
             {selected === item.value && (
@@ -127,7 +127,7 @@ export function SegmentedControl({ items, label, value, defaultValue, onValueCha
           key={item.value}
           value={item.value}
           disabled={item.disabled}
-          className={cn(optionClassName, 'data-[state=checked]:text-accent-ink')}
+          className={cn(optionClassName, 'min-h-7 px-2.5 py-0.5 data-[state=checked]:text-accent-ink')}
         >
           {item.label}
           {selected === item.value && (

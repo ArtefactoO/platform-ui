@@ -149,3 +149,42 @@ it.each([',', '/', '?'])('recognizes physical Shift+Slash with %s once outside e
   fireEvent.keyDown(target, { ...event, key })
   expect(opened).toHaveBeenCalledExactlyOnceWith(true)
 })
+
+it.each([
+  ['$mod+k', [{ key: 'л', code: 'KeyK', mod: true }]],
+  ['$mod+s', [{ key: 'ы', code: 'KeyS', mod: true }]],
+  ['r', [{ key: 'к', code: 'KeyR' }]],
+  ['j', [{ key: 'о', code: 'KeyJ' }]],
+  ['k', [{ key: 'л', code: 'KeyK' }]],
+  ['/', [{ key: '.', code: 'Slash' }]],
+  ['?', [{ key: ',', code: 'Slash', shiftKey: true }]],
+  ['?', [{ key: '?', code: 'Digit7', shiftKey: true }]],
+  ['g o', [{ key: 'п', code: 'KeyG' }, { key: 'щ', code: 'KeyO' }]],
+  ['g o', [{ key: 'g', code: 'KeyG' }, { key: 'щ', code: 'KeyO' }]],
+  ['k', [{ key: 'k', code: 'KeyK' }]],
+] as const)('handles %s once for %j outside editable fields', (binding, presses) => {
+  const handler = vi.fn()
+  function Page() {
+    useHotkeys({ [binding]: handler })
+    return <><button>Target</button><input aria-label="Draft" /><textarea aria-label="Notes" /></>
+  }
+  render(<Page />)
+  const mac = /Mac|iPod|iPhone|iPad/.test(navigator.platform)
+  for (const target of [screen.getByLabelText('Draft'), screen.getByLabelText('Notes'), screen.getByRole('button')]) {
+    target.focus()
+    for (const press of presses) {
+      fireEvent.keyDown(target, {
+        ...press,
+        metaKey: 'mod' in press && mac,
+        ctrlKey: 'mod' in press && !mac,
+      })
+    }
+    expect(handler).toHaveBeenCalledTimes(target.tagName === 'BUTTON' ? 1 : 0)
+  }
+})
+
+it('opens shortcut help for the Russian Shift+Digit7 question mark', () => {
+  render(<ShortcutHelpDialog />)
+  fireEvent.keyDown(document.body, { key: '?', code: 'Digit7', shiftKey: true })
+  expect(screen.getByRole('dialog', { name: 'Горячие клавиши' })).toBeVisible()
+})

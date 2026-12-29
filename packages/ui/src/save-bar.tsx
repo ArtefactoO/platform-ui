@@ -1,5 +1,5 @@
 import { useUIStrings } from '@sintezza/platform-ui-core/i18n'
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
+import { AnimatePresence, motion } from 'motion/react'
 import { createContext, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { Dispatch, ReactNode, RefObject, SetStateAction } from 'react'
 import { createPortal } from 'react-dom'
@@ -9,7 +9,7 @@ import { ChevronUp, Info } from './icons'
 import { Input } from './input'
 import { Kbd } from './kbd'
 import { ModalSaveBarContext } from './modal-save-bar'
-import { motionTransition } from './motion'
+import { motionTransition, useReducedMotion } from './motion'
 import { Spinner } from './spinner'
 import { Tooltip } from './tooltip'
 
@@ -131,7 +131,9 @@ export function SaveBar({
   const modalSlot = useContext(ModalSaveBarContext)
   const [anchor, setAnchor] = useState<HTMLSpanElement | null>(null)
   // The native top layer only includes descendants of its own dialog.
-  const modalTarget = anchor?.closest('dialog') ? undefined : modalSlot
+  const modal = anchor?.closest('dialog') ? undefined : modalSlot
+  const modalTarget = modal?.target
+  const register = modal?.register
   const inModal = modalTarget !== undefined
   const hotkeyEnabled = hotkey && tone !== 'danger'
   const reasonBlocked = Boolean(reason && ((reason.required && !reason.value.trim()) || reason.invalid))
@@ -146,6 +148,33 @@ export function SaveBar({
   const macShortcut = /Mac|iPhone|iPad|iPod/.test(globalThis.navigator?.platform ?? '')
   const resolvedShortcut = shortcut ?? (hotkeyEnabled ? (macShortcut ? '⌘S' : 'Ctrl+S') : undefined)
   const resolvedKeyShortcuts = keyShortcuts ?? (hotkeyEnabled ? 'Control+S Meta+S' : undefined)
+
+  useLayoutEffect(() => {
+    if (!open || !anchor || !register) return
+    let clearNudge: (() => void) | undefined
+    const unregister = register(() => {
+      const bar = barRef.current
+      if (!bar || bar.hasAttribute('inert')) return
+      if (clearNudge) {
+        clearNudge()
+        // Commit the removal before reapplying so another dismissal restarts the animation.
+        getComputedStyle(bar).animationName
+      }
+      bar.setAttribute('data-nudging', '')
+      const timer = window.setTimeout(() => {
+        bar.removeAttribute('data-nudging')
+        clearNudge = undefined
+      }, 320)
+      clearNudge = () => {
+        window.clearTimeout(timer)
+        bar.removeAttribute('data-nudging')
+      }
+    })
+    return () => {
+      unregister()
+      clearNudge?.()
+    }
+  }, [open, anchor, register])
 
   useLayoutEffect(() => {
     barRef.current?.toggleAttribute('inert', !visible)
@@ -321,7 +350,7 @@ export function SaveBar({
             onClick={() => setExpanded(value => !value)}
           >
             {heading}
-            <ChevronUp aria-hidden="true" className={cn('size-3.5 shrink-0 whitespace-nowrap text-muted transition-transform duration-(--motion-fast) motion-reduce:transition-none', expandedDiff && 'rotate-180')} />
+            <ChevronUp aria-hidden="true" className={cn('size-3.5 shrink-0 whitespace-nowrap text-muted transition-transform duration-(--motion-fast) ui-motion-reduce:transition-none', expandedDiff && 'rotate-180')} />
           </button>
         ) : <div className={headingClassName} role="status">{heading}</div>}
         {hasDiff && (

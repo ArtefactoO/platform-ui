@@ -11,7 +11,7 @@ const CONTROL_CLASSES =
 
 export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(
   function Input({ className, ...rest }, ref) {
-    return <input ref={ref} className={cn('h-9', CONTROL_CLASSES, className)} {...rest} />
+    return <input ref={ref} className={cn('h-8', CONTROL_CLASSES, className)} {...rest} />
   },
 )
 

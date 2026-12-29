@@ -46,7 +46,7 @@ export function ProgressBar({
         className={cn('overflow-hidden rounded-full bg-panel2', trackHeight[size])}
       >
         <div
-          className={cn('h-full rounded-full', progressFill[tone], indeterminate ? 'ui-progress-wave' : 'transition-[width] duration-300 motion-reduce:transition-none')}
+          className={cn('h-full rounded-full', progressFill[tone], indeterminate ? 'ui-progress-wave' : 'transition-[width] duration-300 ui-motion-reduce:transition-none')}
           style={indeterminate ? undefined : { width: percent + '%' }}
         />
       </div>

@@ -26,7 +26,7 @@ function bootstrap(settings: Record<string, string> = {}, light = true) {
 afterEach(() => {
   vi.restoreAllMocks()
   localStorage.clear()
-  for (const key of ['app-palette', 'app-theme', 'app-theme-contrast', 'app-palette:custom', 'app-palette:custom:recent']) {
+  for (const key of ['app-palette', 'app-theme', 'app-theme-contrast', 'app-theme-motion', 'app-motion', 'app-palette:custom', 'app-palette:custom:recent']) {
     cookie(key, '', '; Max-Age=0')
   }
   for (const name of root.getAttributeNames()) root.removeAttribute(name)
@@ -83,4 +83,24 @@ it('ignores a corrupt custom cookie, bad storage and an invalid default palette'
   expect(root.dataset.theme).toBe('dark')
   expect(root.dataset.contrast).toBe('balanced')
   expect(root.style.getPropertyValue('--accent')).toBe('')
+})
+
+it('restores motion before React, preferring a valid shared cookie over stale local storage', () => {
+  const controller = createThemeController({ ...options, motionStorageKey: 'app-motion' })
+  expect(controller.readPreferences().motion).toBe('system')
+  controller.applyMotion('on')
+  expect(root.dataset.motion).toBe('full')
+  expect(localStorage.getItem('app-motion')).toBe('on')
+  expect(document.cookie).toContain('app-motion=on')
+
+  localStorage.setItem('app-motion', 'off')
+  bootstrap({ 'motion-key': 'app-motion', 'cookie-domain': 'example.org' })
+  expect(root.dataset.motion).toBe('full')
+  expect(localStorage.getItem('app-motion')).toBe('off')
+
+  cookie('app-motion', 'invalid')
+  bootstrap({ 'motion-key': 'app-motion', 'cookie-domain': 'example.org' })
+  expect(root.dataset.motion).toBe('reduced')
+  controller.applyMotion('system')
+  expect(root).not.toHaveAttribute('data-motion')
 })

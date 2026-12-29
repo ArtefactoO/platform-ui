@@ -1,78 +1,90 @@
-import { useCallback, useLayoutEffect, useState } from 'react'
+import { useUIStrings } from '@sintezza/platform-ui-core/i18n'
+import { useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from 'react'
 
 export function hasOpenModalPopover(content: HTMLElement | null): boolean {
   return content !== null && content.querySelector('[data-modal-popover][data-state="open"]') !== null
 }
 
+export function useModalPopoverDismissal(contentRef: RefObject<HTMLElement | null>) {
+  const popoverPointers = useRef(new WeakSet<PointerEvent>())
+  return {
+    onOverlayPointerDown(event: ReactPointerEvent) {
+      // A child layer can close on pointerdown before Radix asks the modal to dismiss on click.
+      if (hasOpenModalPopover(contentRef.current)) popoverPointers.current.add(event.nativeEvent)
+    },
+    isDismissingPopover(event: PointerEvent) {
+      return popoverPointers.current.has(event) || hasOpenModalPopover(contentRef.current)
+    },
+  }
+}
+
+export function modalPopoverContainer(anchor: HTMLElement | null | undefined) {
+  return anchor?.closest<HTMLElement>('[data-slot="dialog-content"], [data-slot="drawer-content"], dialog')
+}
+
 export function useModalPopoverPortal<T extends HTMLElement = HTMLButtonElement>() {
   const [trigger, triggerRef] = useState<T | null>(null)
-  // Dialog scroll lock allows wheel and touch events inside its content.
-  const container = trigger?.closest<HTMLElement>('[data-slot="dialog-content"], [data-slot="drawer-content"]')
-  return { trigger, triggerRef, container }
+  // Modal scroll locks and the native top layer rely on the content staying inside.
+  return { trigger, triggerRef, container: modalPopoverContainer(trigger) }
 }
 
-function findOverlayLandmark(element: HTMLElement | null | undefined) {
-  return element?.closest<HTMLElement>(
-    'main, header, nav, aside, footer, [role="main"], [role="navigation"], [role="banner"], [role="contentinfo"], [role="complementary"], [role="region"], [role="dialog"], [role="alertdialog"], dialog',
-  )
+interface OverlayLandmark {
+  element: HTMLDivElement
+  users: number
+  checkEmpty: () => void
 }
 
-function needsTopLayer(landmark: HTMLElement) {
-  for (let element: HTMLElement | null = landmark; element; element = element.parentElement) {
-    const css = getComputedStyle(element)
-    if ([css.transform, css.perspective, css.filter, css.backdropFilter, css.translate, css.rotate, css.scale, css.clipPath]
-      .some(value => value && value !== 'none') ||
-      /layout|paint|strict|content/.test(css.contain) ||
-      /transform|translate|rotate|scale|perspective|filter|contain/.test(css.willChange) ||
-      css.contentVisibility === 'auto' || (css.containerType && css.containerType !== 'normal')) return true
+const landmarks = new WeakMap<Document, OverlayLandmark>()
+
+function acquireLandmark(doc: Document, label: string) {
+  const existing = landmarks.get(doc)
+  if (existing) {
+    existing.users++
+    existing.element.setAttribute('aria-label', label)
+    return existing
   }
-  return false
-}
 
-interface OverlayPlacement {
-  landmark: HTMLElement
-  container: HTMLElement
-  host?: HTMLElement
-  ready: boolean
+  const element = doc.createElement('div')
+  element.dataset.slot = 'ui-overlay-landmark'
+  element.className = 'ui-overlay-landmark'
+  element.setAttribute('role', 'region')
+  element.setAttribute('aria-label', label)
+  const landmark: OverlayLandmark = { element, users: 1, checkEmpty }
+  const observer = new MutationObserver(checkEmpty)
+
+  function checkEmpty() {
+    // Radix retains the mounted surface during its exit animation.
+    if (landmark.users || element.childElementCount) return
+    observer.disconnect()
+    element.remove()
+    landmarks.delete(doc)
+  }
+
+  observer.observe(element, { childList: true })
+  landmarks.set(doc, landmark)
+  const topLayer = typeof element.showPopover === 'function'
+  if (topLayer) element.setAttribute('popover', 'manual')
+  doc.body.append(element)
+  if (topLayer) element.showPopover()
+  return landmark
 }
 
 export function useOverlayLandmark(anchor: HTMLElement | null, open: boolean) {
-  const landmark = findOverlayLandmark(anchor)
-  const [placement, setPlacement] = useState<OverlayPlacement>()
-  const current = placement?.landmark === landmark ? placement : undefined
-  const host = current?.host
+  const { t } = useUIStrings()
+  const label = t('overlayLandmark')
+  const doc = anchor?.ownerDocument
+  const [element, setElement] = useState<HTMLDivElement>()
 
   useLayoutEffect(() => {
-    if (!open) {
-      // Keep the previous container until Radix finishes its exit animation.
-      setPlacement(previous => previous?.ready ? { ...previous, ready: false } : previous)
-      return
+    if (!doc || !open) return
+    const landmark = acquireLandmark(doc, label)
+    setElement(landmark.element)
+    return () => {
+      landmark.users--
+      landmark.checkEmpty()
     }
-    if (!landmark) return
-    if (!needsTopLayer(landmark)) {
-      setPlacement({ landmark, container: landmark, ready: true })
-      return
-    }
-    const host = landmark.ownerDocument.createElement('div')
-    // Keep the popup inside its semantic container while painting it above clipping ancestors.
-    if (typeof host.showPopover !== 'function') {
-      setPlacement({ landmark, container: landmark.ownerDocument.body, ready: true })
-      return
-    }
-    host.className = 'ui-overlay-portal'
-    host.setAttribute('popover', 'manual')
-    landmark.append(host)
-    setPlacement({ landmark, container: host, host, ready: true })
-  }, [landmark, open])
+  }, [doc, label, open])
 
-  useLayoutEffect(() => () => host?.remove(), [host])
-
-  const showSurface = useCallback((surface: HTMLElement | null) => {
-    if (!host?.isConnected) return
-    const visible = host.matches(':popover-open')
-    if (surface && host.contains(surface) && !visible) host.showPopover()
-    if (!surface && visible) host.hidePopover()
-  }, [host])
-
-  return { container: current?.container ?? landmark, ready: !landmark || current?.ready, showSurface }
+  const container = element?.isConnected && element.ownerDocument === doc ? element : undefined
+  return { container, ready: !doc || container !== undefined }
 }

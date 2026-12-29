@@ -26,6 +26,7 @@ import {
 } from '@sintezza/platform-ui-core'
 import { languageNames as defaultLanguageNames, languages as defaultLanguages, useUILanguage, useUILanguageControl, useUIStrings } from '@sintezza/platform-ui-core/i18n'
 import { AboutDialog, type AboutDialogProps } from './about-dialog'
+import { AccountMotionSwitch } from './account-motion-switch'
 import { TimezonePicker, TimezoneTrigger } from './account-timezone-selector'
 import { Button } from './button'
 import { cn } from './cn'
@@ -238,12 +239,12 @@ export function AccountMenu<L extends string = Language>({
     return () => doc.removeEventListener(BEFORE_REPLAYED_SELECT_PRESS, dismissFromOutside)
   }, [open, setOpen, trigger])
 
-  const { paletteStorageKey, themeStorageKey, contrastStorageKey, defaultPalette, customThemeStorageKey, recentCustomThemesStorageKey, cookieDomain } = themeOptions ?? {}
+  const { paletteStorageKey, themeStorageKey, contrastStorageKey, motionStorageKey, defaultPalette, customThemeStorageKey, recentCustomThemesStorageKey, cookieDomain } = themeOptions ?? {}
   const normalizedThemeOptions = useMemo<ThemeControllerOptions | null>(
     () => paletteStorageKey !== undefined && themeStorageKey !== undefined
-      ? { paletteStorageKey, themeStorageKey, contrastStorageKey, defaultPalette, customThemeStorageKey, recentCustomThemesStorageKey, cookieDomain }
+      ? { paletteStorageKey, themeStorageKey, contrastStorageKey, motionStorageKey, defaultPalette, customThemeStorageKey, recentCustomThemesStorageKey, cookieDomain }
       : null,
-    [paletteStorageKey, themeStorageKey, contrastStorageKey, defaultPalette, customThemeStorageKey, recentCustomThemesStorageKey, cookieDomain],
+    [paletteStorageKey, themeStorageKey, contrastStorageKey, motionStorageKey, defaultPalette, customThemeStorageKey, recentCustomThemesStorageKey, cookieDomain],
   )
   const controller = useMemo(
     () => normalizedThemeOptions ? createThemeController(normalizedThemeOptions) : null,
@@ -601,6 +602,7 @@ export function AccountMenu<L extends string = Language>({
                             }))}
                           />
                         </div>
+                        <AccountMotionSwitch applyMotion={controller.applyMotion} />
                       </>
                     )}
 

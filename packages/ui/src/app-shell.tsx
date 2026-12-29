@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } from 'react'
-import { motion, useReducedMotion } from 'motion/react'
+import { motion } from 'motion/react'
 import { useUIStrings } from '@sintezza/platform-ui-core/i18n'
 import { cn } from './cn'
 import { AppSwitcher, type AppSwitcherProps } from './app-switcher'
 import { Drawer } from './drawer'
 import { IconButton } from './icon-button'
 import { Menu } from './icons'
-import { motionTransition } from './motion'
+import { motionTransition, useReducedMotion } from './motion'
 import { useToastTopOffset } from './use-toast-top-offset'
 
 export interface SidebarNavItem {

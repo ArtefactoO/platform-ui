@@ -132,7 +132,6 @@ export function TagInput({
       {expanded && overlay.ready && (
         <Popover.Portal container={container ?? overlay.container}>
           <Popover.Content
-            ref={overlay.showSurface}
             id={listId}
             role="listbox"
             aria-label={t('tagSuggestions')}

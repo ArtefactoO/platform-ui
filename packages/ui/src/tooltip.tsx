@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { cn } from './cn'
-import { useOverlayLandmark } from './modal-popover-portal'
+import { modalPopoverContainer, useOverlayLandmark } from './modal-popover-portal'
 
 export type TooltipSide = 'top' | 'right' | 'bottom' | 'left'
 
@@ -14,7 +14,7 @@ export interface TooltipProps {
   delay?: number
   disabled?: boolean
   className?: string
-  /** Resolves the portal container on open, for example inside a modal. */
+  /** Resolves a dedicated portal container on open, inside the modal when applicable. */
   getContainer?: () => HTMLElement | null | undefined
   /** Makes a disabled control's wrapper keyboard reachable for its explanation. */
   disabledTarget?: boolean
@@ -93,14 +93,14 @@ export function Tooltip({
   const isOpen = requestedOpen && !disabled
   const [position, setPosition] = useState<Position | null>(null)
   const viewport = isOpen ? viewportSize() : undefined
-  const modal = anchor?.closest('[data-slot="dialog-content"], [data-slot="drawer-content"]')
-  const preferred = isOpen ? getContainer?.() ?? modal : null
+  const modal = modalPopoverContainer(anchor)
+  const requestedContainer = isOpen ? getContainer?.() : null
+  const preferred = requestedContainer?.isConnected &&
+    (!modal || modal.contains(requestedContainer)) &&
+    !requestedContainer.matches('header, nav, main, aside, footer, [role="region"]')
+    ? requestedContainer : modal
   const overlay = useOverlayLandmark(preferred ? null : anchor, isOpen)
-  const container = isOpen && overlay.ready ? preferred ?? overlay.container ?? document.body : null
-  const setSurface = useCallback((surface: HTMLSpanElement | null) => {
-    tooltipRef.current = surface
-    overlay.showSurface(surface)
-  }, [overlay.showSurface])
+  const container = isOpen && overlay.ready ? preferred ?? overlay.container : null
 
   const clearTimer = () => {
     if (timerRef.current !== null) {
@@ -191,7 +191,7 @@ export function Tooltip({
       {container &&
         createPortal(
           <span
-            ref={setSurface}
+            ref={tooltipRef}
             id={id}
             role="tooltip"
             data-side={position?.side}

@@ -11,6 +11,43 @@ function isEditable(target: EventTarget | null) {
 
 const DIALOG = '[role="dialog"][data-state="open"]:not([aria-modal="false"]), [role="dialog"][aria-modal="true"]:not([data-state="closed"]), dialog[open]'
 
+const PUNCTUATION_CODES: Readonly<Record<string, string>> = {
+  '/': 'Slash',
+  '.': 'Period',
+  ',': 'Comma',
+  '-': 'Minus',
+  '=': 'Equal',
+  '[': 'BracketLeft',
+  ']': 'BracketRight',
+  ';': 'Semicolon',
+  "'": 'Quote',
+  '`': 'Backquote',
+  '\\': 'Backslash',
+}
+
+function withPhysicalKeys(binding: string) {
+  return binding.split(' ').map(press => {
+    const split = press.lastIndexOf('+') + 1
+    const key = press.slice(split)
+    if (key.length !== 1) return press
+
+    const code = /^[a-z]$/i.test(key) ? `Key${key.toUpperCase()}`
+      : /^\d$/.test(key) ? `Digit${key}`
+      : PUNCTUATION_CODES[key]
+    // A single tinykeys expression matches either key or code, including each step of a sequence.
+    return code ? `${press.slice(0, split)}(\\x${key.charCodeAt(0).toString(16)}|${code})` : press
+  }).join(' ')
+}
+
+function createLayoutIndependentHandler(bindings: HotkeyBindings) {
+  const resolved = Object.entries(bindings).map(([binding, handler]) => [
+    binding === '?' ? '[Shift]+?' : withPhysicalKeys(binding),
+    handler,
+  ] as const)
+  if (bindings['?'] && !bindings['Shift+Slash']) resolved.push(['Shift+Slash', bindings['?']])
+  return createKeybindingsHandler(Object.fromEntries(resolved), { ignore: () => false })
+}
+
 export interface UseHotkeysOptions {
   description?: string | Readonly<Record<string, string>>
   group?: string
@@ -34,7 +71,7 @@ export function useHotkeys(bindings: HotkeyBindings, { enabled = true, ignoreInD
   }, [enabled, description, register, keys, group])
 
   const handleBindings = useMemo(
-    () => enabled ? createKeybindingsHandler(bindings, { ignore: () => false }) : null,
+    () => enabled ? createLayoutIndependentHandler(bindings) : null,
     [bindings, enabled],
   )
   useHotkeyListener(handleBindings, { enabled, ignoreInDialog, allowInDialog, scopeRef })
