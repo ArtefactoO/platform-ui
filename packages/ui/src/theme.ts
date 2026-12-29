@@ -34,7 +34,7 @@ type ThemeTransitionOrigin = { x: number; y: number } | MouseEvent | HTMLElement
 const CREEP_DURATION = 2800
 const CREEP_CLIP = '--ui-theme-vt-clip'
 const STOLEN_CLICK_TTL = 1500
-const themeControls = '[data-slot="account-menu-content"], [data-slot="custom-theme-editor"], [data-slot="account-trigger"]'
+const themeControls = '[data-slot="account-menu-content"], [data-slot="custom-theme-editor"], [data-slot="account-trigger"], [data-slot="setup-preferences"]'
 let finishActiveTransition: (() => void) | undefined
 
 function isPageTarget(target: EventTarget | null): boolean {

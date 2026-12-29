@@ -27,8 +27,8 @@ blocks.push(`:root {
   --danger-soft: color-mix(in srgb, var(--danger) 12%, transparent);
   --unmg-soft: color-mix(in srgb, var(--unmg) 10%, transparent);
   --accent-soft: color-mix(in srgb, var(--accent) 11%, transparent);
-  --control-border: color-mix(in srgb, var(--panel2), var(--muted) 60%);
-  --control-border-hover: color-mix(in srgb, var(--control-border) 68%, color-mix(in srgb, var(--line-strong), var(--muted) 55%));
+  --control-border: var(--line);
+  --control-border-hover: color-mix(in srgb, var(--line), var(--line-strong) 24%);
   --selection-outline: color-mix(in srgb, var(--accent) 24%, var(--line));
   --highlight-inset: inset 0 1px 0 color-mix(in srgb, var(--topline) 34%, transparent);
   --elevation-0: none;
@@ -50,8 +50,13 @@ blocks.push(`:root {
     Menlo, Consolas, monospace;
 }`)
 
+// High contrast retains a visible control boundary against the elevated surfaces.
+blocks.push(`:root[data-contrast='high'] {
+  --control-border: color-mix(in srgb, var(--line-strong), var(--muted) 10%);
+  --control-border-hover: color-mix(in srgb, var(--line-strong), var(--muted) 22%);
+}`)
+
 blocks.push(`:root[data-theme='light'] {
-  --control-border: color-mix(in srgb, var(--panel2), var(--muted) 70%);
   --elevation-1: 0 1px 2px color-mix(in srgb, var(--shadow-color) 14%, transparent), 0 2px 6px -2px color-mix(in srgb, var(--shadow-color) 18%, transparent);
   --elevation-2: 0 1px 2px color-mix(in srgb, var(--shadow-color) 16%, transparent), 0 8px 18px -6px color-mix(in srgb, var(--shadow-color) 26%, transparent);
   --elevation-3: 0 2px 4px color-mix(in srgb, var(--shadow-color) 18%, transparent), 0 14px 28px -8px color-mix(in srgb, var(--shadow-color) 30%, transparent);

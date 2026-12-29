@@ -81,6 +81,16 @@ function mix(foreground: string, background: string, opacity: number) {
 }
 
 describe('palette surface contract', () => {
+  it('derives control borders from the active surface tokens', () => {
+    const defaults = declarations(':root')
+    const high = declarations(":root[data-contrast='high']")
+    expect(defaults.get('control-border')).toBe('var(--line)')
+    expect(defaults.get('control-border-hover')).toContain('var(--line-strong)')
+    expect(high.get('control-border')).toBe('color-mix(in srgb, var(--line-strong), var(--muted) 10%)')
+    expect(high.get('control-border-hover')).toBe('color-mix(in srgb, var(--line-strong), var(--muted) 22%)')
+    expect(declarations(":root[data-theme='light']").has('control-border')).toBe(false)
+  })
+
   it('preserves all Orange tokens from 0.17.3', () => {
     const baseline = JSON.parse(readFileSync('packages/ui/test/fixtures/orange-0.17.3.json', 'utf8'))
     const orange = Object.fromEntries(themeContrasts.map(level => [level, themeTokensByContrast[level].orange]))
@@ -378,6 +388,12 @@ describe('custom OKLCH themes', () => {
         expect(tokens[role]).toBe(themeTokensByContrast[level].signal[mode][role])
       }
       expect(contrast(tokens['line-strong'], tokens.panel), `${key} line-strong on panel`).toBeGreaterThanOrEqual(3.0)
+      if (level === 'high') {
+        const border = mix(tokens.muted, tokens['line-strong'], 0.1)
+        for (const surface of ['bg', 'panel', 'panel2'] as const) {
+          expect(contrast(border, tokens[surface]), `${key} control border on ${surface}`).toBeGreaterThanOrEqual(3)
+        }
+      }
     }
   })
 

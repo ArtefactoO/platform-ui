@@ -31,6 +31,15 @@ interface Position {
 const VIEWPORT_PADDING = 8
 const ANCHOR_GAP = 8
 
+// The pointer event can precede mounting the tooltip, for example when opening a dialog.
+let pointerFocus = false
+if (typeof window !== 'undefined') {
+  window.addEventListener('pointerdown', () => { pointerFocus = true }, true)
+  window.addEventListener('keydown', event => {
+    if (!event.metaKey && !event.altKey && !event.ctrlKey) pointerFocus = false
+  }, true)
+}
+
 function viewportSize() {
   return {
     width: document.documentElement.clientWidth || window.innerWidth,
@@ -88,7 +97,6 @@ export function Tooltip({
   const [anchor, setAnchor] = useState<HTMLSpanElement | null>(null)
   const tooltipRef = useRef<HTMLSpanElement>(null)
   const timerRef = useRef<number | null>(null)
-  const pointerDownRef = useRef(false)
   const [requestedOpen, setIsOpen] = useState(false)
   const isOpen = requestedOpen && !disabled
   const [position, setPosition] = useState<Position | null>(null)
@@ -171,18 +179,10 @@ export function Tooltip({
         aria-label={targetLabel}
         aria-describedby={isOpen && typeof children !== 'function' ? id : undefined}
         onPointerEnter={() => open(delay)}
-        onPointerLeave={() => {
-          pointerDownRef.current = false
-          close()
-        }}
-        onPointerDownCapture={() => {
-          pointerDownRef.current = true
-          close()
-        }}
-        onPointerUpCapture={() => { pointerDownRef.current = false }}
-        onPointerCancelCapture={() => { pointerDownRef.current = false }}
-        onFocusCapture={() => {
-          if (!pointerDownRef.current) open(0)
+        onPointerLeave={close}
+        onPointerDownCapture={close}
+        onFocusCapture={event => {
+          if (!pointerFocus && event.target.matches(':focus-visible')) open(0)
         }}
         onBlurCapture={close}
       >

@@ -1,6 +1,6 @@
 import {
   AppShell, Breadcrumbs, Button, HelpTip, NotificationBell, PageSurfaceHeader, SaveBar,
-  SidebarNav, StatTile, ToastProvider, useNotificationFeed,
+  SidebarNav, StatTile, ToastProvider, useNotificationFeed, useOnboarding,
   type BreadcrumbItem, type NotificationEntry, type SaveBarConfirm, type SaveBarReason, type SidebarNavGroup, type SidebarNavItem,
 } from '@sintezza/platform-ui-react'
 
@@ -28,4 +28,14 @@ export function OperatorExtensions() {
       </AppShell>
     </ToastProvider>
   )
+}
+
+export function OnboardingActions() {
+  const controls = useOnboarding()
+  return <>
+    <button onClick={controls?.restartTour}>Restart</button>
+    <button onClick={() => controls?.restartTour?.()}>Restart welcome</button>
+    <button onClick={() => controls?.restartTour?.('context')}>Restart context</button>
+    <button onClick={() => controls?.startTour?.('context')}>Start context</button>
+  </>
 }

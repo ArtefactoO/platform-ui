@@ -21,12 +21,14 @@ export interface OnboardingItem {
   kind: 'tour' | 'spotlight'
   steps: readonly OnboardingStep[]
   minVersion?: string
+  enabled?: boolean
 }
 
 export interface OnboardingTourProps {
   open: boolean
   item: OnboardingItem
   onFinish: (result: 'completed' | 'unavailable') => void
+  onDismissAll?: () => void
 }
 
 function isVisibleTarget(target: Element) {
@@ -36,8 +38,10 @@ function isVisibleTarget(target: Element) {
 
 function visibleTarget(selector: string): Element | null {
   try {
-    const target = document.querySelector(selector)
-    return target && isVisibleTarget(target) ? target : null
+    for (const target of document.querySelectorAll(selector)) {
+      if (isVisibleTarget(target)) return target
+    }
+    return null
   } catch {
     return null
   }
@@ -73,8 +77,8 @@ function positionTour(card: HTMLElement, target: Element, shade: SVGPathElement,
   card.style.top = `${clamp(y, gap, height - gap - cardHeight)}px`
 }
 
-export function OnboardingTour({ open, item, onFinish }: OnboardingTourProps) {
-  return open ? <TourRun key={item.id} item={item} onFinish={onFinish} /> : null
+export function OnboardingTour({ open, item, onFinish, onDismissAll }: OnboardingTourProps) {
+  return open ? <TourRun key={item.id} item={item} onFinish={onFinish} onDismissAll={onDismissAll} /> : null
 }
 
 interface StepRequest {
@@ -90,7 +94,7 @@ interface ResolvedStep {
   previousFocus?: HTMLElement
 }
 
-function TourRun({ item, onFinish }: Pick<OnboardingTourProps, 'item' | 'onFinish'>) {
+function TourRun({ item, onFinish, onDismissAll }: Omit<OnboardingTourProps, 'open'>) {
   const { t } = useUIStrings()
   const reducedMotion = useReducedMotion()
   const latest = useRef({ item, onFinish, reducedMotion })
@@ -122,7 +126,7 @@ function TourRun({ item, onFinish }: Pick<OnboardingTourProps, 'item' | 'onFinis
             if (step.beforeShow) {
               await step.beforeShow()
               // A state update from beforeShow may commit several frames after the callback returns.
-              const deadline = performance.now() + 250
+              const deadline = performance.now() + 600
               while (!cancelled) {
                 await new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
                 if (cancelled) return
@@ -268,7 +272,11 @@ function TourRun({ item, onFinish }: Pick<OnboardingTourProps, 'item' | 'onFinis
             <div className="mt-1 text-sm text-muted [overflow-wrap:anywhere]">{step.description}</div>
           </DialogPrimitive.Description>
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3">
-            {!spotlight && (
+            {onDismissAll ? (
+              <Button size="sm" variant="ghost" className="min-h-11 px-1.5" onClick={onDismissAll}>
+                {t('tourDismissAll')}
+              </Button>
+            ) : !spotlight && (
               <span aria-hidden="true" className="flex flex-wrap gap-1">
                 {candidates.current.map((id, i) => <span key={id} className={cn('h-1.5 rounded-full', i === index ? 'w-3 bg-accent' : 'w-1.5 bg-line-strong')} />)}
               </span>

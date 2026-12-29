@@ -13,6 +13,7 @@ export const uiMessages = {
   tourDone: { ru: 'Готово', en: 'Done' },
   tourNew: { ru: 'Новое', en: 'New' },
   tourGotIt: { ru: 'Понятно', en: 'Got it' },
+  tourDismissAll: { ru: 'Отключить подсказки', en: 'Disable tips' },
   relativeJustNow: { ru: 'только что', en: 'just now' },
   relativeMinutes: { ru: '{count} мин', en: '{count}m' },
   relativeHours: { ru: '{count} ч', en: '{count}h' },

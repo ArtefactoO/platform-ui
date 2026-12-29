@@ -26,6 +26,7 @@ export interface OnboardingState {
   completedTours: string[]
   seenIds: string[]
   dismissedSetup?: boolean
+  dismissedAll?: boolean
 }
 
 export function onboardingStorageKey({ appId, userId }: OnboardingStorageScope): string {
@@ -48,6 +49,7 @@ export function readOnboardingState(scope: OnboardingStorageScope): OnboardingSt
     completedTours: stringIds(state?.completedTours),
     seenIds: stringIds(state?.seenIds),
     ...(state?.dismissedSetup === true && { dismissedSetup: true }),
+    ...(state?.dismissedAll === true && { dismissedAll: true }),
   }
 }
 

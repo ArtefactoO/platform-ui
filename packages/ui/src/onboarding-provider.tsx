@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import {
   isFirstRunSetupDone, onboardingStorageKey, readOnboardingState, writeOnboardingState,
   type OnboardingState, type OnboardingStorageScope, type SetupPreferenceOptions,
@@ -17,13 +17,20 @@ export interface OnboardingProviderProps extends OnboardingStorageScope, SetupPr
 }
 
 export interface OnboardingControls {
-  restartTour?: () => void
+  restartTour?: (id?: string | { readonly type?: string }) => void
+  startTour?: (id: string) => void
+  dismissAll?: () => void
+  resetOnboarding?: () => void
 }
 
 const OnboardingContext = createContext<OnboardingControls | null>(null)
 
 export function useOnboarding(): OnboardingControls | null {
   return useContext(OnboardingContext)
+}
+
+export function useRestartWelcomeTour(): OnboardingControls['restartTour'] {
+  return useOnboarding()?.restartTour
 }
 
 export function OnboardingProvider(props: OnboardingProviderProps) {
@@ -47,7 +54,7 @@ function ScopedOnboarding({
   const [state, setState] = useState<OnboardingState | null>(null)
   const [setupOpen, setSetupOpen] = useState(false)
   const [unavailable, setUnavailable] = useState<readonly string[]>([])
-  const [manualRun, setManualRun] = useState(0)
+  const [run, setRun] = useState<{ id?: string; key: number }>({ key: 0 })
   const setupEnabled = setup !== false
 
   useEffect(() => {
@@ -55,32 +62,65 @@ function ScopedOnboarding({
     setSetupOpen(setupEnabled && !isFirstRunSetupDone({ cookieDomain: setupOptions.cookieDomain, setupKey: setupOptions.setupKey }))
   }, [appId, userId, setupEnabled, setupOptions.cookieDomain, setupOptions.setupKey])
 
-  const eligible = items.filter(item => !item.minVersion || (appVersion !== undefined && versionOrder.compare(appVersion, item.minVersion) >= 0))
+  const eligible = useMemo(() => items.filter(item => item.enabled !== false &&
+    (!item.minVersion || (appVersion !== undefined && versionOrder.compare(appVersion, item.minVersion) >= 0))), [items, appVersion])
+  useEffect(() => {
+    const ids = new Set(eligible.map(item => item.id))
+    setUnavailable(current => current.some(id => !ids.has(id)) ? current.filter(id => ids.has(id)) : current)
+    setRun(current => current.id !== undefined && !ids.has(current.id) ? { key: current.key } : current)
+  }, [eligible])
+
   const welcome = eligible.find(item => item.kind === 'tour' && item.id === welcomeId)
   const welcomeComplete = state?.completedTours.includes(welcomeId)
   const available = eligible.filter(item => !unavailable.includes(item.id))
-  const pendingTour = state && !state.dismissedSetup && available.find(item => item.kind === 'tour' &&
+  const pendingTour = state && !state.dismissedAll && !state.dismissedSetup && available.find(item => item.kind === 'tour' &&
     !state.completedTours.includes(item.id) && (item === welcome || !welcome || welcomeComplete))
-  const pendingSpotlight = state && (!welcome || welcomeComplete) && available.find(item => item.kind === 'spotlight' &&
+  const pendingSpotlight = state && !state.dismissedAll && (!welcome || welcomeComplete) && available.find(item => item.kind === 'spotlight' &&
     !state.seenIds.includes(item.id))
-  const active = !state || setupOpen ? undefined : manualRun ? welcome : (pendingTour || pendingSpotlight || undefined)
+  const manualTour = eligible.find(item => item.kind === 'tour' && item.id === run.id)
+  const active = !state || setupOpen ? undefined : manualTour || pendingTour || pendingSpotlight || undefined
+
+  function persist(next: OnboardingState) {
+    writeOnboardingState(scope, next)
+    setState(next)
+  }
 
   function save(changes: Partial<OnboardingState>) {
     if (!state) return
     const stored = readOnboardingState(scope)
-    const next = {
+    persist({
       ...stored,
       ...state,
       ...changes,
       completedTours: [...new Set([...stored.completedTours, ...state.completedTours, ...(changes.completedTours ?? [])])],
       seenIds: [...new Set([...stored.seenIds, ...state.seenIds, ...(changes.seenIds ?? [])])],
-    }
-    writeOnboardingState(scope, next)
-    setState(next)
+    })
+  }
+
+  function startTour(id: string) {
+    if (!state || !eligible.some(item => item.kind === 'tour' && item.id === id)) return
+    save({ dismissedAll: false })
+    setUnavailable(current => current.filter(unavailableId => unavailableId !== id))
+    setRun(current => ({ id, key: current.key + 1 }))
+  }
+
+  const restartTour: OnboardingControls['restartTour'] = welcome
+    ? id => startTour(typeof id === 'string' ? id : welcomeId)
+    : undefined
+
+  function dismissAll() {
+    save({ dismissedAll: true })
+    setRun(current => ({ key: current.key }))
+  }
+
+  function resetOnboarding() {
+    persist({ completedTours: [], seenIds: [], dismissedSetup: false, dismissedAll: false })
+    setUnavailable([])
+    setRun(current => ({ key: current.key + 1 }))
   }
 
   return (
-    <OnboardingContext.Provider value={{ restartTour: welcome ? () => setManualRun(run => run + 1) : undefined }}>
+    <OnboardingContext.Provider value={{ restartTour, startTour: eligible.some(item => item.kind === 'tour') ? startTour : undefined, dismissAll, resetOnboarding }}>
       {children}
       {setup !== false && (
         <FirstRunSetupDialog {...setupOptions} open={setupOpen} onComplete={() => {
@@ -92,17 +132,22 @@ function ScopedOnboarding({
           setup?.onSkip?.()
         }} />
       )}
-      {active && <OnboardingTour key={`${active.id}:${manualRun}`} open item={active} onFinish={result => {
-        if (result === 'unavailable') setUnavailable(current => [...current, active.id])
-        else if (active.kind === 'tour') save({
-          completedTours: [active.id],
-          seenIds: active === welcome && !welcomeComplete && markFeaturesSeenOnWelcome
-            ? eligible.filter(item => item.kind === 'spotlight').map(item => item.id)
-            : [],
-        })
-        else save({ seenIds: [active.id] })
-        setManualRun(0)
-      }} />}
+      {active && (
+        <OnboardingTour key={`${active.id}:${run.key}`} open item={active}
+          onDismissAll={!manualTour && (items.length > 1 || active !== welcome) ? dismissAll : undefined}
+          onFinish={result => {
+            if (result === 'unavailable') setUnavailable(current => [...current, active.id])
+            else if (active.kind === 'tour') save({
+              completedTours: [active.id],
+              seenIds: active === welcome && !welcomeComplete && markFeaturesSeenOnWelcome
+                ? eligible.filter(item => item.kind === 'spotlight').map(item => item.id)
+                : [],
+            })
+            else save({ seenIds: [active.id] })
+            if (manualTour) setRun(current => ({ key: current.key }))
+          }}
+        />
+      )}
     </OnboardingContext.Provider>
   )
 }

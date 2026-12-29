@@ -16,7 +16,7 @@
 | Module | Files | Key Exported Symbols / Notes |
 |---|---:|---|
 | `packages/core/src` | 16 | Общий пакет токенов, иконок, локализации и часовых поясов. — `AdaptivePollOptions` (iface), `AdaptivePollStage` (iface), `CustomTheme` (iface), `FormatDateTimeInTimeZoneOptions` (iface), `I18nOptions` (iface), `OnboardingState` (iface), `OnboardingStorageScope` (iface), `RelativeTimeOptions` (iface), `SetupPreferenceOptions` (iface), `SmartDateTimeOptions` (iface) (+73) |
-| `packages/ui/src` | 111 | React-компоненты на токенах @sintezza/platform-ui-core. Для своих карточек используйте класс `ui-spotlight` и публичные обработчики `spotlightHandlers` из `@sintezza/platform-ui-react`. — `AboutDialogEntry` (iface), `AboutDialogProps` (iface), `AccountMenuAction` (iface), `AccountMenuProps` (iface), `AccountMenuUser` (iface), `AccountTriggerProps` (iface), `ActionPreviewProps` (iface), `AnimatedNumberProps` (iface), `AppShellProps` (iface), `AppShellSidebarContext` (iface) (+346) |
+| `packages/ui/src` | 112 | React-компоненты на токенах @sintezza/platform-ui-core. Для своих карточек используйте класс `ui-spotlight` и публичные обработчики `spotlightHandlers` из `@sintezza/platform-ui-react`. За контекстные туры отвечает `OnboardingItem.enabled`. Управление доступно через `useOnboarding()` с методами `restartTour(id?)`, `startTour(id)`, `dismissAll()` и `resetOnboarding()`. — `AboutDialogEntry` (iface), `AboutDialogProps` (iface), `AccountMenuAction` (iface), `AccountMenuProps` (iface), `AccountMenuUser` (iface), `AccountTriggerProps` (iface), `ActionPreviewProps` (iface), `AnimatedNumberProps` (iface), `AppShellProps` (iface), `AppShellSidebarContext` (iface) (+349) |
 
 ## Frontend
 

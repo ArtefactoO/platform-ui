@@ -30,7 +30,7 @@ it.each(['topbar', 'sidebar'] as const)('uses the same idle and interactive styl
   expect(trigger).not.toHaveClass('border-line-strong')
   expect(trigger).toHaveClass(
     'border-transparent', 'bg-transparent', 'hover:border-line', 'hover:bg-hover',
-    'data-[state=open]:border-line-strong', 'data-[state=open]:bg-selected',
+    'data-[state=open]:border-line', 'data-[state=open]:bg-selected',
   )
   rerender(<AccountTrigger user={account} placement={placement} open />)
   expect(trigger).toHaveAttribute('data-state', 'open')

@@ -17,6 +17,28 @@ const columns: ColumnDef<(typeof rows)[number]>[] = [
 const base = { label: 'Events', rows, columns, getRowId: ({ id }: (typeof rows)[number]) => id }
 
 describe('data table controls', () => {
+  it.each([
+    [undefined, 'Нет данных'],
+    ['No matching events', 'No matching events'],
+  ])('centers the empty message for empty=%s', (empty, message) => {
+    render(<DataTable {...base} rows={[]} empty={empty} />)
+
+    const text = screen.getByText(message)
+    const cell = screen.getByRole('cell')
+    expect(text).toHaveClass('py-8', 'text-center', 'text-sm', 'text-muted')
+    expect(cell).toContainElement(text)
+    expect(cell).toHaveAttribute('colspan', '2')
+    expect(cell.closest('tr')).toHaveClass('hover:bg-transparent!')
+  })
+
+  it('renders a custom empty element directly in the spanning cell', () => {
+    render(<DataTable {...base} rows={[]} empty={<strong>Custom empty state</strong>} />)
+
+    const cell = screen.getByRole('cell')
+    expect(cell).toHaveAttribute('colspan', '2')
+    expect(cell.firstElementChild).toBe(screen.getByText('Custom empty state'))
+  })
+
   it('anchors live copy announcements inside the horizontal scroll container', () => {
     render(<DataTable {...base} columns={[...columns, {
       id: 'copy', header: 'Copy',

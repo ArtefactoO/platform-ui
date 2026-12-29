@@ -26,6 +26,7 @@ export function NotificationBell({ className, contentClassName }: NotificationBe
   const heading = useRef<HTMLHeadingElement>(null)
   const pendingFocus = useRef<HTMLButtonElement | null>(null)
   const label = t('notifications')
+  const canClear = entries.some(entry => !entry.persistent || !entry.actions.some(action => action.keepOpen === true))
   useEffect(() => {
     if (open && unreadCount > 0) markAllRead()
   }, [open, unreadCount, markAllRead])
@@ -72,7 +73,8 @@ export function NotificationBell({ className, contentClassName }: NotificationBe
       <div className="sticky top-0 z-10 flex min-h-11 items-center justify-between gap-2 border-b border-line bg-panel px-3 py-1">
         <h2 ref={heading} tabIndex={entries.length === 0 ? 0 : -1}
           className="rounded-sm text-sm font-semibold text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">{label}</h2>
-        {entries.length > 0 && <Button variant="ghost" size="sm" onClick={event => activate(event.currentTarget, clearHistory)}>
+        {canClear && <Button variant="ghost" size="sm"
+          onClick={event => activate(event.currentTarget, () => clearHistory({ keepPersistentActions: true }))}>
           {t('clearNotifications')}
         </Button>}
       </div>

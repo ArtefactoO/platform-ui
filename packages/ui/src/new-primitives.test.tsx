@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, it, vi } from 'vitest'
 import { Card } from './card'
@@ -9,6 +9,8 @@ import { ActionList } from './action-list'
 import { KeyValueGrid } from './key-value-grid'
 import { SidebarNav } from './app-shell'
 import { ThemeControls } from './theme-controls'
+import { NotificationBell } from './notification-bell'
+import { ToastProvider, useToast } from './toast'
 
 it('wires field names, required state and errors to native and Radix controls', async () => {
   const user = userEvent.setup()
@@ -81,6 +83,21 @@ it('composes a Card with named facts and actionable native links and buttons', a
   expect(run).toHaveBeenCalledOnce()
 })
 
+it('makes key-value items span the requested grid columns', () => {
+  render(<KeyValueGrid items={[
+    { id: 'default', label: 'Default', value: 'sample-1' },
+    { id: 'one', label: 'One', value: 'sample-2', span: 1 },
+    { id: 'two', label: 'Two', value: 'sample-3', span: 2 },
+    { id: 'full', label: 'Full', value: 'sample-4', span: 'full' },
+  ]} />)
+
+  for (const label of ['Default', 'One']) {
+    expect(screen.getByText(label).parentElement).toHaveAttribute('class', 'min-w-0')
+  }
+  expect(screen.getByText('Two').parentElement).toHaveClass('sm:col-span-2')
+  expect(screen.getByText('Full').parentElement).toHaveClass('col-span-full')
+})
+
 it('imports and applies a custom theme through keyboard-accessible controls', async () => {
   const user = userEvent.setup()
   const paletteStorageKey = 'editor-palette'
@@ -119,4 +136,39 @@ it('imports and applies a custom theme through keyboard-accessible controls', as
     delete root.dataset.themePreference
     delete root.dataset.customTheme
   }
+})
+
+it('keeps the bell action after closing the toast and restores focus after clearing', async () => {
+  const inspect = vi.fn()
+  function App() {
+    const toast = useToast()
+    return <>
+      <button onClick={() => {
+        toast.show({ title: 'Ongoing', duration: 0, action: { label: 'Inspect', keepOpen: true, onAct: inspect } })
+        toast.show({ title: 'Event' })
+      }}>Send</button>
+      <NotificationBell />
+    </>
+  }
+
+  render(<ToastProvider keepHistory><App /></ToastProvider>)
+  fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+  for (const dismiss of screen.getAllByRole('button', { name: 'Закрыть уведомление' })) fireEvent.click(dismiss)
+  await waitFor(() => expect(screen.queryByText('Event')).not.toBeInTheDocument())
+  fireEvent.click(screen.getByRole('button', { name: /Уведомления: непрочитанных/ }))
+  const panel = within(screen.getByRole('dialog', { name: 'Уведомления' }))
+  expect(panel.getByText('Event')).toBeVisible()
+  fireEvent.click(panel.getByRole('button', { name: 'Inspect' }))
+  expect(inspect).toHaveBeenCalledOnce()
+
+  const clear = panel.getByRole('button', { name: 'Очистить уведомления' })
+  act(() => clear.focus())
+  expect(clear).toHaveFocus()
+  fireEvent.click(clear)
+  expect(panel.queryByText('Event')).not.toBeInTheDocument()
+  expect(clear).not.toBeInTheDocument()
+  expect(panel.getByText('Ongoing')).toBeVisible()
+  await waitFor(() => expect(panel.getByRole('heading', { name: 'Уведомления' })).toHaveFocus())
+  fireEvent.click(panel.getByRole('button', { name: 'Inspect' }))
+  expect(inspect).toHaveBeenCalledTimes(2)
 })

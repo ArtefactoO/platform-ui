@@ -1,7 +1,13 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { Dialog } from './dialog'
+import { Drawer } from './drawer'
 import { Tooltip } from './tooltip'
 import type { TooltipSide } from './tooltip'
+
+beforeEach(() => {
+  fireEvent.keyDown(window, { key: 'Tab' })
+})
 
 describe('Tooltip', () => {
   let anchor: DOMRect
@@ -31,7 +37,7 @@ describe('Tooltip', () => {
 
   function focusHint(side: TooltipSide = 'top', content = 'Подсказка') {
     render(<Tooltip content={content} side={side}><button type="button">Действие</button></Tooltip>)
-    fireEvent.focus(screen.getByRole('button', { name: 'Действие' }))
+    act(() => screen.getByRole('button', { name: 'Действие' }).focus())
     return screen.getByRole('tooltip')
   }
 
@@ -67,7 +73,7 @@ describe('Tooltip', () => {
         <button type="button">Copy</button>
       </Tooltip>,
     )
-    fireEvent.focus(screen.getByRole('button', { name: 'Copy' }))
+    act(() => screen.getByRole('button', { name: 'Copy' }).focus())
     expect(screen.getByRole('tooltip')).toHaveTextContent('Копировать')
   })
 
@@ -115,7 +121,7 @@ describe('Tooltip', () => {
     anchor = new DOMRect(205, 12, 32, 32)
     tooltip = new DOMRect(0, 0, 224, 64)
     const { rerender } = render(<Tooltip content={'ДлиннаяПодсказка'.repeat(20)}><button type="button">Действие</button></Tooltip>)
-    fireEvent.focus(screen.getByRole('button', { name: 'Действие' }))
+    act(() => screen.getByRole('button', { name: 'Действие' }).focus())
     const hint = screen.getByRole('tooltip')
     expect(hint.style.maxWidth).toBe('min(16rem, 224px)')
     expect(hint.style.overflowWrap).toBe('anywhere')
@@ -166,7 +172,7 @@ describe('Tooltip', () => {
     render(<Tooltip content="Нет доступа" disabledTarget targetLabel="Недоступное действие"><button type="button" disabled>Действие</button></Tooltip>)
     const wrapper = screen.getByLabelText('Недоступное действие')
     expect(wrapper).toHaveAttribute('tabindex', '0')
-    fireEvent.focus(wrapper)
+    act(() => wrapper.focus())
     const hint = screen.getByRole('tooltip')
     expect(wrapper).toHaveAttribute('aria-describedby', hint.id)
     fireEvent.keyDown(window, { key: 'Escape' })
@@ -177,7 +183,7 @@ describe('Tooltip', () => {
   it('does not open a disabled tooltip or retain its timer after unmount', () => {
     const { rerender, unmount } = render(<Tooltip content="Отключено" disabled><button type="button">Действие</button></Tooltip>)
     const button = screen.getByRole('button', { name: 'Действие' })
-    fireEvent.focus(button)
+    act(() => button.focus())
     fireEvent.pointerEnter(button)
     act(() => vi.advanceTimersByTime(350))
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
@@ -197,7 +203,7 @@ it.each(['anchor', 'elsewhere'] as const)('dismisses an open tooltip on pointerd
     </>,
   )
   const anchor = screen.getByRole('button', { name: 'Settings trigger' })
-  fireEvent.focus(anchor)
+  act(() => anchor.focus())
   expect(screen.getByRole('tooltip')).toBeVisible()
 
   fireEvent.pointerDown(target === 'anchor' ? anchor : screen.getByRole('button', { name: 'Account trigger' }))
@@ -212,14 +218,44 @@ it('stays closed when a pointer press focuses the anchor, and still opens for ke
   expect(screen.getByRole('tooltip')).toBeVisible()
 
   fireEvent.pointerDown(anchor)
-  fireEvent.focus(anchor)
+  act(() => anchor.focus())
   fireEvent.pointerUp(anchor)
   expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
 
-  fireEvent.blur(anchor)
-  fireEvent.focus(anchor)
+  act(() => anchor.blur())
+  fireEvent.keyDown(window, { key: 'Tab' })
+  act(() => anchor.focus())
   expect(screen.getByRole('tooltip')).toBeVisible()
 })
+
+it.each([['Drawer', Drawer], ['Dialog', Dialog]] as const)(
+  'suppresses mouse-driven autofocus in %s mounted after the pointer event',
+  (name, Modal) => {
+    const surface = (open: boolean) => <>
+      <button type="button">Open details</button>
+      <Modal open={open} title={name} onClose={() => {}}>
+        <Tooltip content="Copy path" delay={0}><button type="button">Copy</button></Tooltip>
+        <button type="button">Next</button>
+      </Modal>
+    </>
+    const { rerender } = render(surface(false))
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'Open details' }))
+    rerender(surface(true))
+    const panel = within(screen.getByRole('dialog', { name }))
+    const copy = panel.getByRole('button', { name: 'Copy' })
+    expect(copy).toHaveFocus()
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+
+    fireEvent.pointerEnter(copy)
+    expect(panel.getByRole('tooltip')).toHaveTextContent('Copy path')
+    fireEvent.pointerLeave(copy)
+
+    act(() => panel.getByRole('button', { name: 'Next' }).focus())
+    fireEvent.keyDown(window, { key: 'Tab', shiftKey: true })
+    act(() => copy.focus())
+    expect(panel.getByRole('tooltip')).toHaveTextContent('Copy path')
+  },
+)
 
 it('uses a separate landmark and associates the visible tooltip with its control', () => {
   render(
@@ -230,7 +266,7 @@ it('uses a separate landmark and associates the visible tooltip with its control
     </main>,
   )
   const trigger = screen.getByRole('button', { name: 'Timestamp' })
-  fireEvent.focus(trigger)
+  act(() => trigger.focus())
   const tooltip = screen.getByRole('tooltip')
   expect(screen.getByRole('region', { name: 'Всплывающие элементы' })).toContainElement(tooltip)
   expect(screen.getByRole('main')).not.toContainElement(tooltip)
@@ -255,7 +291,7 @@ it('uses an explicit outside container nested within a landmark', () => {
   const header = screen.getByRole('banner')
   const children = [...header.children]
   expect(getContainer).not.toHaveBeenCalled()
-  fireEvent.focus(screen.getByRole('button', { name: 'Timestamp' }))
+  act(() => screen.getByRole('button', { name: 'Timestamp' }).focus())
   const tooltip = screen.getByRole('tooltip')
   expect(tooltip.parentElement).toBe(document.getElementById('local-host'))
   expect(tooltip.closest('[dir]')).toHaveAttribute('dir', 'rtl')
@@ -275,7 +311,7 @@ it.each(['missing', 'disconnected', 'header'] as const)('uses the default landma
       </Tooltip>
     </header>,
   )
-  fireEvent.focus(screen.getByRole('button', { name: 'Timestamp' }))
+  act(() => screen.getByRole('button', { name: 'Timestamp' }).focus())
   expect(screen.getByRole('region', { name: 'Всплывающие элементы' })).toContainElement(screen.getByRole('tooltip'))
   expect(screen.getByRole('banner').childElementCount).toBe(1)
 })
@@ -290,7 +326,7 @@ it('keeps a modal tooltip out of an explicit header container', () => {
       </header>
     </div>,
   )
-  fireEvent.focus(screen.getByRole('button', { name: 'Timestamp' }))
+  act(() => screen.getByRole('button', { name: 'Timestamp' }).focus())
   expect(screen.getByRole('tooltip').parentElement).toBe(container.firstElementChild)
   expect(container.querySelector('header')?.childElementCount).toBe(1)
 })

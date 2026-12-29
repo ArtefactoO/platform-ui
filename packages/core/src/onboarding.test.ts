@@ -10,11 +10,12 @@ it('validates stored arrays and isolates state by account and application', () =
   localStorage.setItem(key, 'invalid JSON')
   expect(readOnboardingState(scope)).toEqual({ completedTours: [], seenIds: [] })
   localStorage.setItem(key, JSON.stringify({
-    completedTours: ['welcome', 'welcome', false], seenIds: 'old', dismissedSetup: 'false',
+    completedTours: ['welcome', 'welcome', false], seenIds: 'old', dismissedSetup: 'false', dismissedAll: 'true',
   }))
   expect(readOnboardingState(scope)).toEqual({ completedTours: ['welcome'], seenIds: [] })
-  writeOnboardingState(scope, { completedTours: ['welcome'], seenIds: ['feature'], dismissedSetup: true })
-  expect(readOnboardingState(scope)).toEqual({ completedTours: ['welcome'], seenIds: ['feature'], dismissedSetup: true })
+  const state = { completedTours: ['welcome'], seenIds: ['feature'], dismissedSetup: true, dismissedAll: true }
+  writeOnboardingState(scope, state)
+  expect(readOnboardingState(scope)).toEqual(state)
   expect(readOnboardingState({ ...scope, userId: 'other' }).completedTours).toEqual([])
   expect(readOnboardingState({ ...scope, appId: 'other' }).seenIds).toEqual([])
 })

@@ -1,18 +1,20 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
-  BROWSER_TIMEZONE, createThemeController, isFirstRunSetupDone, markFirstRunSetupDone, palettes, useTimezone,
-  type SetupPreferenceOptions, type ThemeControllerOptions, type ThemePreference,
+  createThemeController, isFirstRunSetupDone, markFirstRunSetupDone, useTimezone,
+  type CustomTheme, type SetupPreferenceOptions, type ThemeControllerOptions,
 } from '@sintezza/platform-ui-core'
 import { languageNames, useUILanguage, useUILanguageControl, useUIStrings } from '@sintezza/platform-ui-core/i18n'
+import { TimezonePicker } from './account-timezone-selector'
+import { CustomThemeEditor } from './custom-theme-editor'
+import { ChevronLeft } from './icons'
+import { PreferencesControls, useAppearancePreferences } from './preferences-controls'
 import { Button } from './button'
 import { Dialog } from './dialog'
 import { OnboardingPreferences } from './onboarding-preferences'
 
 const defaultLanguages = ['ru', 'en'] as const
-const defaultZones = ['UTC', 'Europe/London', 'Europe/Berlin', 'Europe/Moscow', 'Asia/Dubai', 'Asia/Tashkent', 'America/New_York']
 const defaultThemeKeys = { themeStorageKey: 'app-theme', paletteStorageKey: 'app-palette' }
-const schemes = ['light', 'dark', 'system'] as const
-const schemeLabels = { light: 'themeLight', dark: 'themeDark', system: 'themeSystem' } as const
+type SetupView = 'preferences' | 'timezone' | { theme: CustomTheme }
 
 export interface FirstRunSetupDialogProps extends SetupPreferenceOptions {
   open?: boolean
@@ -38,7 +40,7 @@ export function FirstRunSetupDialog(props: FirstRunSetupDialogProps) {
 
 function SetupDialog({
   open, cookieDomain, setupKey, title, description, languages, language, onLanguageChange,
-  timeZones = defaultZones, themeOptions, onComplete, onSkip, persistFallbackLanguage,
+  timeZones, themeOptions, onComplete, onSkip, persistFallbackLanguage,
 }: FirstRunSetupDialogProps & { persistFallbackLanguage: boolean }) {
   const languageControl = useUILanguageControl<string>()
   const fallbackLanguage = useUILanguage<string>()
@@ -52,15 +54,31 @@ function SetupDialog({
   const controller = useMemo(() => createThemeController({
     ...defaultThemeKeys, cookieDomain, ...themeOptions,
   }), [themeOptions, cookieDomain])
-  const [appearance, setAppearance] = useState(controller.readPreferences)
+  const appearance = useAppearancePreferences(controller, visible)
+  const [view, setView] = useState<SetupView>('preferences')
+  const timezoneTriggerRef = useRef<HTMLButtonElement>(null)
+  const customThemeTriggerRef = useRef<HTMLButtonElement>(null)
+  const backRef = useRef<HTMLButtonElement>(null)
+  const editingTheme = typeof view === 'object'
+  const inPreferences = view === 'preferences'
+
+  const closeView = () => {
+    const trigger = editingTheme ? customThemeTriggerRef : timezoneTriggerRef
+    setView('preferences')
+    window.requestAnimationFrame(() => trigger.current?.focus({ preventScroll: true }))
+  }
 
   useEffect(() => {
     if (open === undefined) setAutomaticOpen(!isFirstRunSetupDone({ cookieDomain, setupKey }))
   }, [open, cookieDomain, setupKey])
 
   useEffect(() => {
-    if (visible) setAppearance(controller.readPreferences())
-  }, [controller, visible])
+    if (!visible) setView('preferences')
+  }, [visible])
+
+  useEffect(() => {
+    if (editingTheme) backRef.current?.focus({ preventScroll: true })
+  }, [editingTheme])
 
   const finish = (skip: boolean) => {
     markFirstRunSetupDone({ cookieDomain, setupKey })
@@ -68,69 +86,84 @@ function SetupDialog({
     if (skip) onSkip?.()
     else onComplete?.()
   }
-  const zones = [...new Set([BROWSER_TIMEZONE, timezone.preference, ...timeZones])]
   const names: Readonly<Record<string, string>> = { ...languageNames, ...languageControl?.languageNames }
 
   return (
     <Dialog
       open={visible}
-      title={title ?? t('setupTitle')}
-      description={description ?? t('setupDescription')}
+      title={editingTheme ? t('customTheme') : title ?? t('setupTitle')}
+      description={inPreferences ? description ?? t('setupDescription') : undefined}
       descriptionVisible
       closeDisabled
+      hideCloseButton
       scrollLock="css"
       onClose={() => {}}
       size="compact"
-      footer={<div className="flex flex-wrap justify-end gap-2">
+      footer={inPreferences ? <div className="flex flex-wrap justify-end gap-2">
         <Button variant="ghost" onClick={() => finish(true)}>{t('setupSkip')}</Button>
         <Button onClick={() => finish(false)}>{t('setupContinue')}</Button>
-      </div>}
+      </div> : undefined}
     >
-      <div className="grid gap-3">
-        <SetupSelect label={t('language')} value={currentLanguage}
-          options={availableLanguages.map(value => ({ value, label: names[value] ?? value }))}
-          onChange={value => {
-            if (!onLanguageChange || persistFallbackLanguage) languageControl?.setLanguage(value)
-            onLanguageChange?.(value)
-          }}
-        />
-        <SetupSelect label={t('themeMode')} value={appearance.theme}
-          options={schemes.map(value => ({ value, label: t(schemeLabels[value]) }))}
-          onChange={value => {
-            controller.applyTheme(value as ThemePreference)
-            setAppearance(controller.readPreferences())
-          }}
-        />
-        <SetupSelect label={t('setupPalette')} value={appearance.palette}
-          options={palettes.map(({ id, label }) => ({ value: id, label }))}
-          onChange={value => {
-            controller.applyPalette(value)
-            setAppearance(controller.readPreferences())
-          }}
-        />
-        <SetupSelect label={t('timezone')} value={timezone.preference}
-          options={zones.map(value => ({ value, label: value === BROWSER_TIMEZONE ? t('setupBrowserTimezone') : value }))}
-          onChange={timezone.setPreference}
-        />
+      <div
+        data-slot="setup-preferences"
+        className="max-[360px]:-mx-2 max-[360px]:[&_[role=radiogroup]>button]:px-0.5"
+        onKeyDown={event => {
+          if (event.key === 'Escape' && !inPreferences) {
+            event.preventDefault()
+            closeView()
+          }
+        }}
+      >
+        {view === 'timezone' && (
+          <TimezonePicker preference={timezone.preference} onChange={timezone.setPreference}
+            onBack={closeView} timeZones={timeZones} language={currentLanguage} />
+        )}
+        {editingTheme && appearance && (
+          <div className="space-y-3">
+            <Button ref={backRef} variant="ghost" size="sm" onClick={closeView}>
+              <ChevronLeft aria-hidden="true" className="size-4" />
+              {t('back')}
+            </Button>
+            <CustomThemeEditor
+              initialTheme={view.theme}
+              language={currentLanguage}
+              contrast={appearance.preferences.contrast}
+              recentThemes={appearance.recentCustomThemes}
+              activeTheme={appearance.customTheme}
+              onApply={theme => appearance.applyCustom(theme, closeView)}
+              onSelectRecent={theme => appearance.applyCustom(theme, closeView)}
+              onRemoveRecent={appearance.removeRecent}
+              onReset={() => {
+                appearance.choosePreset(appearance.preferences.palette)
+                closeView()
+              }}
+            />
+          </div>
+        )}
+        {inPreferences && (
+          <div className="space-y-2 max-[360px]:space-y-1">
+            <PreferencesControls
+              appearance={appearance}
+              localeLanguage={currentLanguage}
+              customThemeTriggerRef={customThemeTriggerRef}
+              onOpenCustomTheme={() => {
+                if (appearance) setView({ theme: appearance.readEditorTheme() })
+              }}
+              languageMenu
+              language={{
+                value: currentLanguage,
+                values: availableLanguages,
+                names,
+                onChange: value => {
+                  if (!onLanguageChange || persistFallbackLanguage) languageControl?.setLanguage(value)
+                  onLanguageChange?.(value)
+                },
+              }}
+              timezone={{ preference: timezone.preference, triggerRef: timezoneTriggerRef, onOpen: () => setView('timezone') }}
+            />
+          </div>
+        )}
       </div>
     </Dialog>
-  )
-}
-
-function SetupSelect({ label, value, options, onChange }: {
-  label: string
-  value: string
-  options: readonly { value: string; label: string }[]
-  onChange: (value: string) => void
-}) {
-  return (
-    <label className="grid gap-1">
-      <span className="text-xs font-medium text-muted">{label}</span>
-      <select value={value} onChange={event => onChange(event.target.value)}
-        className="ui-touch-target h-8 w-full min-w-0 rounded-md border border-control bg-panel2 px-2 text-sm text-text hover:border-control-hover focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-      >
-        {options.map(option => <option value={option.value} key={option.value}>{option.label}</option>)}
-      </select>
-    </label>
   )
 }
