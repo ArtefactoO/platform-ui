@@ -26,6 +26,8 @@ blocks.push(`:root {
   --ok-soft: color-mix(in srgb, var(--ok) 12%, transparent);
   --warn-soft: color-mix(in srgb, var(--warn) 12%, transparent);
   --danger-soft: color-mix(in srgb, var(--danger) 12%, transparent);
+  --info-soft: color-mix(in srgb, var(--info) 12%, transparent);
+  --ui-info-soft: var(--info-soft);
   --unmg-soft: color-mix(in srgb, var(--unmg) 10%, transparent);
   --accent-soft: color-mix(in srgb, var(--accent) 11%, transparent);
   --control-border: var(--line);

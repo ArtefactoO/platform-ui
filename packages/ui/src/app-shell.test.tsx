@@ -602,6 +602,8 @@ it('pins the optional search between the header and scrollable navigation on des
   const search = header?.nextElementSibling
   expect(header).toHaveClass('h-14')
   expect(search).toHaveAttribute('data-slot', 'app-shell-sidebar-search')
+  expect(search).toHaveClass('scrollbar-gutter-stable', 'px-3')
+  expect(search?.nextElementSibling).toHaveClass('scrollbar-gutter-stable', 'px-3')
   expect(search).toContainElement(screen.getByRole('button', { name: 'Search desktop' }))
   expect(search?.nextElementSibling).toHaveClass('overflow-y-auto')
 
@@ -609,6 +611,8 @@ it('pins the optional search between the header and scrollable navigation on des
   const drawer = screen.getByRole('dialog', { name: 'Навигация' })
   const mobileSearch = drawer.querySelector('[data-slot="drawer-header"]')?.nextElementSibling
   expect(mobileSearch).toHaveAttribute('data-slot', 'app-shell-sidebar-search')
+  expect(mobileSearch).toHaveClass('scrollbar-gutter-stable', 'px-4')
+  expect(mobileSearch?.nextElementSibling).toHaveClass('scrollbar-gutter-stable', 'p-4')
   expect(mobileSearch?.nextElementSibling).toHaveAttribute('data-slot', 'drawer-body')
   await user.click(within(drawer).getByRole('button', { name: 'Search mobile' }))
   expect(screen.queryByRole('dialog', { name: 'Навигация' })).not.toBeInTheDocument()

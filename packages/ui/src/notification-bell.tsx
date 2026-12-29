@@ -8,7 +8,7 @@ import { useNotificationFeed } from './toast'
 import { OPEN_MODAL_DIALOG } from './use-hotkeys'
 
 const appearance = {
-  info: { Icon: Info, color: 'text-accent-text', label: 'notificationInfo' },
+  info: { Icon: Info, color: 'text-info', label: 'notificationInfo' },
   success: { Icon: CheckCircle2, color: 'text-ok', label: 'notificationSuccess' },
   warning: { Icon: TriangleAlert, color: 'text-warn', label: 'notificationWarning' },
   danger: { Icon: CircleAlert, color: 'text-danger', label: 'notificationDanger' },

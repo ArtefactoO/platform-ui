@@ -69,6 +69,8 @@ export interface DataTableProps<T extends RowData> {
   state?: DataTableState
   empty?: ReactNode
   onRowClick?: (row: T) => void
+  /** Show a trailing indicator when onRowClick is provided. */
+  rowChevron?: boolean
   selectedRowId?: string | null
   keyboardNavigation?: boolean
   onRowSelect?: (row: T) => void
@@ -126,6 +128,7 @@ export function DataTable<T extends RowData>({
   state = { kind: 'ready' },
   empty,
   onRowClick,
+  rowChevron = false,
   selectedRowId,
   keyboardNavigation = false,
   onRowSelect,
@@ -151,7 +154,19 @@ export function DataTable<T extends RowData>({
   const preferences = useTablePreferences(persistedIds, persistKey, defaultSorting, sorting, sizing?.limits)
   const headingText = 'text-xs font-medium text-muted normal-case tracking-normal'
   const cellSizing = density === 'comfortable' ? 'h-12 px-4' : undefined
+  const showChevron = rowChevron && onRowClick !== undefined
   const scrollRef = useRef<HTMLDivElement>(null)
+  const [viewportWidth, setViewportWidth] = useState(0)
+  useEffect(() => {
+    const viewport = scrollRef.current
+    if ((!enableColumnResizing && !showChevron) || state.kind === 'error' || !viewport) return
+    const measure = () => setViewportWidth(viewport.clientWidth)
+    measure()
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(measure)
+    observer.observe(viewport)
+    return () => observer.disconnect()
+  }, [enableColumnResizing, showChevron, state.kind])
   const table = useTable({
     features,
     data: rows,
@@ -169,7 +184,24 @@ export function DataTable<T extends RowData>({
     enableMultiSort: false,
   })
   const { rows: visibleRows } = table.getRowModel()
-  const span = Math.max(1, table.getVisibleLeafColumns().length)
+  const chevronWidth = 28
+  const leafColumns = table.getVisibleLeafColumns()
+  const dataWidth = enableColumnResizing ? table.getTotalSize() : 0
+  // Only the last data column fills spare space so earlier resize boundaries stay in place.
+  const spareWidth = Math.max(0, viewportWidth - dataWidth - (showChevron ? chevronWidth : 0))
+  const span = Math.max(1, leafColumns.length + Number(showChevron))
+  const emptyContent = (
+    <div
+      className={cn(
+        'sticky start-0 max-w-full px-3 text-center',
+        density === 'comfortable' && 'px-4',
+        empty == null || typeof empty === 'string' ? 'py-8 text-sm text-muted' : 'py-2',
+      )}
+      style={showChevron && viewportWidth > 0 ? { width: viewportWidth } : undefined}
+    >
+      {empty ?? t('noData')}
+    </div>
+  )
   const virtualEnabled = virtual !== undefined && state.kind === 'ready'
   const stickyHeader = sticky || virtualEnabled
   const virtualizer = useVirtualizer({
@@ -266,18 +298,21 @@ export function DataTable<T extends RowData>({
     >
       <Table
         className={enableColumnResizing ? 'min-w-0 table-fixed' : undefined}
-        style={enableColumnResizing ? { width: table.getTotalSize() } : undefined}
+        style={enableColumnResizing ? { width: dataWidth + spareWidth + (showChevron ? chevronWidth : 0), minWidth: '100%' } : undefined}
         aria-label={label}
         aria-busy={state.kind === 'loading'}
         aria-rowcount={virtualEnabled ? visibleRows.length + headers.length : undefined}
       >
         {enableColumnResizing && (
-          <colgroup>{table.getVisibleLeafColumns().map(column => (
-            <col key={column.id} style={{ width: column.getSize() }} />
-          ))}</colgroup>
+          <colgroup>
+            {leafColumns.map((column, index) => (
+              <col key={column.id} style={{ width: column.getSize() + (index === leafColumns.length - 1 ? spareWidth : 0) }} />
+            ))}
+            {showChevron && <col style={{ width: chevronWidth }} />}
+          </colgroup>
         )}
         <TableHeader className={stickyHeader ? 'sticky top-0 z-10 bg-panel2' : undefined}>
-          {headers.map((group) => (
+          {headers.map((group, index) => (
             <TableRow key={group.id}>
               {group.headers.map((header) => {
                 const sort = header.column.getIsSorted()
@@ -330,6 +365,9 @@ export function DataTable<T extends RowData>({
                   </TableHead>
                 )
               })}
+              {showChevron && index === 0 && (
+                <TableHead aria-hidden="true" rowSpan={headers.length} className="w-7 px-1.5" />
+              )}
             </TableRow>
           ))}
         </TableHeader>
@@ -341,6 +379,8 @@ export function DataTable<T extends RowData>({
                 <Skeleton aria-hidden="true" className="my-2 h-5 w-full" />
               </TableCell>
             </TableRow>
+          ) : showChevron && !visibleRows.length ? (
+            <TableRow><TableCell colSpan={span} className="p-0">{emptyContent}</TableCell></TableRow>
           ) : (
             <>
               {paddingStart > 0 && <tr aria-hidden="true"><td colSpan={span} style={{ height: paddingStart }} /></tr>}
@@ -352,11 +392,19 @@ export function DataTable<T extends RowData>({
                 return (
                   <TableRow
                     key={row.id}
-                    className={grouped ? 'bg-panel2' : undefined}
+                    className={grouped ? 'bg-panel2' : showChevron ? 'group/row' : undefined}
                     data-keyboard-row-id={keyboardNavigation && !grouped ? row.id : undefined}
                     rowRef={keyboardNavigation && activeRowId === row.id ? setActiveRowRef : undefined}
                     interaction={!grouped && (onRowClick || keyboardNavigation) ? 'selectable' : 'static'}
-                    onClick={!grouped && (onRowClick || keyboardNavigation) ? () => {
+                    onClick={!grouped && (onRowClick || keyboardNavigation) ? (event) => {
+                      const { currentTarget, target } = event
+                      if (event.defaultPrevented || !(target instanceof Node) || !currentTarget.contains(target)) return
+                      // TableRow activates focused rows via a synthetic click for Enter and Space.
+                      if (target !== currentTarget || event.detail !== 0) {
+                        const selection = currentTarget.ownerDocument.getSelection()
+                        if (selection?.toString() && Array.from({ length: selection.rangeCount }, (_, index) =>
+                          selection.getRangeAt(index)).some(range => range.intersectsNode(currentTarget))) return
+                      }
                       if (keyboardNavigation) {
                         pendingRowFocus.current = null
                         setLocalRowId(row.id)
@@ -394,6 +442,11 @@ export function DataTable<T extends RowData>({
                         {flexRender(cell.column.columnDef.cell, cell.getContext())}
                       </TableCell>
                     ))}
+                    {showChevron && !grouped && (
+                      <TableCell aria-hidden="true" className="w-7 px-1.5 text-right" style={rowStyle}>
+                        <ChevronRight aria-hidden="true" className="ms-auto size-3.5 text-faint transition-colors group-hover/row:text-muted ui-motion-reduce:transition-none" />
+                      </TableCell>
+                    )}
                   </TableRow>
                 )
               })}
@@ -402,15 +455,7 @@ export function DataTable<T extends RowData>({
           )}
         </TableBody>
       </Table>
-      {state.kind === 'ready' && !visibleRows.length && (
-        <div className={cn(
-          'sticky start-0 px-3 text-center',
-          density === 'comfortable' && 'px-4',
-          empty == null || typeof empty === 'string' ? 'py-8 text-sm text-muted' : 'py-2',
-        )}>
-          {empty ?? t('noData')}
-        </div>
-      )}
+      {state.kind === 'ready' && !visibleRows.length && !showChevron && emptyContent}
     </div>
   )
 }

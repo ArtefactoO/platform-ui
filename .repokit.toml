@@ -1,5 +1,5 @@
 [project]
-name = "Platform UI 0.19.1"
+name = "Platform UI 0.20.0"
 summary = "Токены, локализация, иконки и React-компоненты для операторских интерфейсов."
 
 [codemap]
@@ -38,6 +38,7 @@ primitives_files = [
   "packages/ui/src/tooltip.tsx",
   "packages/ui/src/table.tsx",
   "packages/ui/src/data-table.tsx",
+  "packages/ui/src/api-reference.tsx",
   "packages/ui/src/save-bar.tsx",
   "packages/ui/src/target-selector.tsx",
   "packages/ui/src/runtime-apps.tsx",

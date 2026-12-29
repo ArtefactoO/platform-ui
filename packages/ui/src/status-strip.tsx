@@ -16,7 +16,7 @@ export const statusFill: Record<StatusTone, string> = {
   success: 'bg-ok',
   warning: 'bg-warn',
   danger: 'bg-danger',
-  info: 'bg-accent-text',
+  info: 'bg-info',
 }
 
 export function StatusStrip({ segments, label, size = 'md', className }: StatusStripProps) {

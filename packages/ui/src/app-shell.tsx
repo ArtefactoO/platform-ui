@@ -191,7 +191,12 @@ export function AppShell({
   const sidebarSearchContent = (ctx: AppShellSidebarContext) => {
     const content = resolveSidebarSlot(sidebarSearch, ctx)
     return content == null ? null : (
-      <div data-slot="app-shell-sidebar-search" className="shrink-0 px-3 pt-3 pb-1">{content}</div>
+      <div
+        data-slot="app-shell-sidebar-search"
+        className={cn('shrink-0 overflow-hidden scrollbar-gutter-stable pt-3 pb-1', ctx.mobile ? 'px-4' : 'px-3')}
+      >
+        {content}
+      </div>
     )
   }
   const mobileSearch = showMobileDrawer ? sidebarSearchContent(mobileCtx) : null

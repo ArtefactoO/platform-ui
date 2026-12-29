@@ -1,4 +1,5 @@
 import type { RefObject } from 'react'
+import { hasNestedInteractiveTarget } from './interactive-target'
 import { OPEN_MODAL_DIALOG, useHotkeys, type HotkeyBindings } from './use-hotkeys'
 
 export interface UseListHotkeysOptions {
@@ -21,7 +22,6 @@ const openOverlay = [
   '[role="dialog"][aria-modal="false"][data-state="open"]',
   '[data-radix-popper-content-wrapper] [role="dialog"][data-state="open"]',
 ].join(', ')
-const activationControl = 'button, a[href], [role="button"], [role="link"], [role="checkbox"], [role="switch"]'
 
 export function useListHotkeys({
   ids, selectedId, onSelect, onOpen, onClear, orientation = 'vertical', loop = false, enabled = true, scopeRef, getFocusedId,
@@ -34,8 +34,14 @@ export function useListHotkeys({
         .find(dialog => !dialog.closest('[hidden], [inert], [aria-hidden="true"]'))
       if ((topModal && (!scopeRef?.current || !topModal.contains(scopeRef.current))) || focused?.closest(widget) ||
         path.some(node => node instanceof Element && node.matches(widget))) return
-      if (Array.from(document.querySelectorAll(openOverlay)).some(overlay => overlay.getClientRects().length > 0) ||
-        (activation && (focused?.closest(activationControl) || path.some(node => node instanceof Element && node.matches(activationControl))))) return
+      if (Array.from(document.querySelectorAll(openOverlay)).some(overlay => overlay.getClientRects().length > 0)) return
+      if (activation) {
+        const scope = scopeRef?.current
+        const item = getFocusedId && path.filter(node => node instanceof Element &&
+          node !== scope && (!scope || scope.contains(node)) && getFocusedId(node) !== undefined).at(-1)
+        if ([focused, ...path].some(target => target instanceof Element &&
+          hasNestedInteractiveTarget(target, target.closest('tr') ?? scope, item instanceof Element ? item : undefined))) return
+      }
       event.preventDefault()
       action(focused)
     }

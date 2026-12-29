@@ -237,3 +237,172 @@ it('lets embedded actions work without activating their row, including a checkbo
     expect(select).toHaveBeenCalledExactlyOnceWith(rows[0])
   } finally { writeText.mockRestore() }
 })
+
+describe('row activation and chevrons', () => {
+  it('opens and selects only for ordinary clicks or row keyboard activation', () => {
+    const open = vi.fn()
+    const select = vi.fn()
+    const action = vi.fn()
+    const { container } = render(<div tabIndex={0}><DataTable {...base} rows={rows.slice(0, 1)}
+      onRowClick={open} onRowSelect={select} keyboardNavigation columns={[...columns, {
+        id: 'actions', header: 'Actions', cell: () => <>
+          <button onClick={action}><span>Copy</span></button>
+          <a href="#details">Details</a>
+          <input type="checkbox" aria-label="Mark" />
+          <span data-row-click-ignore><span>Ignore</span></span>
+          <span role="switch" aria-checked="false">Toggle</span>
+          <details><summary>Expand</summary></details>
+          <span onClick={event => event.preventDefault()}>Prevented</span>
+        </>,
+      }]} /></div>)
+    const row = container.querySelector<HTMLTableRowElement>('tbody tr')!
+    for (const text of ['Copy', 'Details', 'Ignore', 'Toggle', 'Expand', 'Prevented']) {
+      fireEvent.click(screen.getByText(text))
+    }
+    const checkbox = screen.getByRole('checkbox')
+    fireEvent.click(checkbox)
+    expect(checkbox).toBeChecked()
+    expect(action).toHaveBeenCalledOnce()
+    expect(open).not.toHaveBeenCalled()
+    expect(select).not.toHaveBeenCalled()
+
+    row.focus()
+    fireEvent.keyDown(row, { key: 'Enter' })
+    fireEvent.keyDown(row, { key: ' ' })
+    fireEvent.click(screen.getByText(rows[0].name))
+    expect(open.mock.calls).toEqual([[rows[0]], [rows[0]], [rows[0]]])
+    expect(select.mock.calls).toEqual(open.mock.calls)
+  })
+
+  it('skips clicks on a text selection intersecting the row', () => {
+    const open = vi.fn()
+    const { container } = render(<><p>Outside table</p><DataTable {...base} onRowClick={open} /></>)
+    const cell = screen.getByText(rows[0].name)
+    const selection = window.getSelection()!
+    const range = document.createRange()
+    try {
+      selection.removeAllRanges()
+      range.selectNodeContents(cell.firstChild!)
+      selection.addRange(range)
+      expect(selection.toString()).toBe(rows[0].name)
+      fireEvent.click(cell)
+      expect(open).not.toHaveBeenCalled()
+
+      selection.removeAllRanges()
+      range.selectNodeContents(container.querySelector('p')!.firstChild!)
+      selection.addRange(range)
+      fireEvent.click(cell)
+      expect(open).toHaveBeenCalledExactlyOnceWith(rows[0])
+    } finally {
+      selection.removeAllRanges()
+    }
+  })
+
+  it('adds a hidden, fixed-width column and spans it in loading, empty and group rows', () => {
+    const props = { ...base, onRowClick: vi.fn(), rowChevron: true, enableColumnResizing: true }
+    const { container, rerender } = render(<DataTable {...props} />)
+    expect(container.querySelectorAll('thead th')).toHaveLength(3)
+    expect(container.querySelector('thead th:last-child')).toHaveAttribute('aria-hidden', 'true')
+    expect(container.querySelector('tbody td:last-child svg')).toHaveAttribute('aria-hidden', 'true')
+    expect(container.querySelector('tbody td:last-child')).toHaveAttribute('aria-hidden', 'true')
+    expect(container.querySelectorAll('col')).toHaveLength(3)
+    expect(container.querySelector('col:last-child')).toHaveStyle({ width: '28px' })
+    expect(screen.getAllByRole('separator')).toHaveLength(2)
+
+    rerender(<DataTable {...props} state={{ kind: 'loading' }} />)
+    expect(container.querySelector('tbody td')).toHaveAttribute('colspan', '3')
+    rerender(<DataTable {...props} rows={[]} />)
+    expect(container.querySelector('tbody td')).toHaveAttribute('colspan', '3')
+    expect(screen.getByText('Нет данных')).toBeVisible()
+    rerender(<DataTable {...props} grouping={['group']} />)
+    const grouped = screen.getAllByRole('button', { expanded: false })[0].closest('tr')!
+    expect(grouped.cells).toHaveLength(1)
+    expect(grouped.cells[0].colSpan).toBe(3)
+  })
+
+  it('fills its container while preserving the explicit resized table width', () => {
+    const { rerender } = render(<DataTable {...base} enableColumnResizing />)
+    const table = screen.getByRole('table')
+    expect(table).toHaveStyle({ minWidth: '100%' })
+    const handle = screen.getAllByRole('separator')[0]
+    const before = parseFloat(table.style.width)
+    fireEvent.keyDown(handle, { key: 'ArrowRight' })
+    expect(table).toHaveStyle({ width: `${before + 8}px`, minWidth: '100%' })
+    rerender(<DataTable {...base} />)
+    expect(table.style.minWidth).toBe('')
+  })
+
+  it('uses the last column to fill the viewport while resizing the middle column', () => {
+    const clientWidth = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(1158)
+    try {
+      const sized: typeof columns = [
+        { ...columns[0], size: 96 }, { ...columns[1], size: 120 }, { id: 'notes', header: 'Notes', size: 120 },
+      ]
+      const { container } = render(<DataTable {...base} columns={sized} enableColumnResizing rowChevron onRowClick={vi.fn()} />)
+      const widths = () => Array.from(container.querySelectorAll('col'), col => col.style.width)
+      expect(widths()).toEqual(['96px', '120px', '914px', '28px'])
+      fireEvent.keyDown(screen.getAllByRole('separator')[1], { key: 'ArrowRight' })
+      expect(widths()).toEqual(['96px', '128px', '906px', '28px'])
+      expect(screen.getByRole('table')).toHaveStyle({ width: '1158px' })
+    } finally {
+      clientWidth.mockRestore()
+    }
+  })
+
+  it('limits the empty-state content inside the spanning cell to the viewport width', () => {
+    const clientWidth = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(283)
+    try {
+      render(<DataTable {...base} rows={[]} empty={<strong>Custom empty state</strong>}
+        enableColumnResizing rowChevron onRowClick={vi.fn()} />)
+      const content = screen.getByText('Custom empty state')
+      expect(content.parentElement).toHaveClass('sticky', 'start-0', 'text-center')
+      expect(content.parentElement).toHaveStyle({ width: '283px' })
+      expect(content.closest('td')).toHaveAttribute('colspan', '3')
+    } finally {
+      clientWidth.mockRestore()
+    }
+  })
+
+  it('keeps the existing columns when omitted or when there is no row action', () => {
+    const { container, rerender } = render(<DataTable {...base} onRowClick={vi.fn()} />)
+    expect(container.querySelectorAll('thead th')).toHaveLength(2)
+    expect(container.querySelectorAll('tbody tr:first-child td')).toHaveLength(2)
+    rerender(<DataTable {...base} rowChevron />)
+    expect(container.querySelectorAll('thead th')).toHaveLength(2)
+    expect(container.querySelectorAll('tbody tr:first-child td')).toHaveLength(2)
+  })
+})
+
+it('leaves nested keyboard controls alone when a different row is selected', () => {
+  const open = vi.fn()
+  const select = vi.fn()
+  const nested = {
+    id: 'details',
+    header: 'Details',
+    cell: ({ row }: { row: { original: typeof rows[number] } }) => row.original.id === rows[0].id ? <>
+      <details><summary>More</summary></details>
+      <span tabIndex={0} data-row-click-ignore>Custom action</span>
+    </> : null,
+  }
+  render(<DataTable {...base} rows={rows.slice(0, 2)} columns={[...columns, nested]}
+    keyboardNavigation selectedRowId={rows[1].id} onRowClick={open} onRowSelect={select} />)
+
+  for (const value of ['More', 'Custom action']) {
+    const control = screen.getByText(value)
+    control.focus()
+    expect(fireEvent.keyDown(control, { key: 'Enter', code: 'Enter' })).toBe(true)
+  }
+  expect(open).not.toHaveBeenCalled()
+  expect(select).not.toHaveBeenCalled()
+
+  const first = screen.getByText(rows[0].name).closest('tr')!
+  first.focus()
+  fireEvent.keyDown(first, { key: 'Enter', code: 'Enter' })
+  fireEvent.keyDown(first, { key: ' ', code: 'Space' })
+  expect(open.mock.calls).toEqual([[rows[0]], [rows[0]]])
+  const region = screen.getByRole('region')
+  region.focus()
+  fireEvent.keyDown(region, { key: 'Enter', code: 'Enter' })
+  expect(open).toHaveBeenLastCalledWith(rows[1])
+  expect(open).toHaveBeenCalledTimes(3)
+})

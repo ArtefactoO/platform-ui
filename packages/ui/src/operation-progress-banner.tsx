@@ -45,7 +45,7 @@ export function OperationProgressBanner({
     )}>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
         <div role="status" className="flex min-w-0 flex-1 flex-wrap items-center gap-2 text-sm [overflow-wrap:anywhere]">
-          {status === 'running' && <Spinner className="shrink-0 text-accent-text" />}
+          {status === 'running' && <Spinner className="shrink-0 text-info" />}
           <div className="min-w-0 font-medium text-text">{label}</div>
           <StatusBadge tone={tone}>{statusText ?? t(message)}</StatusBadge>
         </div>
@@ -56,7 +56,7 @@ export function OperationProgressBanner({
       {details != null && <div className="mt-2 text-sm text-muted [overflow-wrap:anywhere]">{details}</div>}
       {status === 'running' && (
         <div className="pointer-events-none absolute inset-x-px bottom-0.5">
-          <ProgressBar indeterminate size="sm" />
+          <ProgressBar indeterminate size="sm" tone="info" />
         </div>
       )}
     </div>
