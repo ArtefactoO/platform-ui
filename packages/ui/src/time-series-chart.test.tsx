@@ -2,6 +2,7 @@ import { act, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ComponentProps, ReactNode } from 'react'
 import { createI18n } from './i18n'
+import { ChartCard } from './chart-card'
 import { Sparkline } from './chart-sparkline'
 import { TimeSeriesChart } from './time-series-chart'
 import type { TimeSeriesChartProps } from './chart-shared'
@@ -102,4 +103,23 @@ describe('TimeSeriesChart', () => {
     await act(async () => { document.documentElement.dataset.motion = 'reduced' })
     for (const plot of plots) expect(plot).toHaveAttribute('data-animated', 'false')
   })
+})
+
+it('summarizes weekly points by sum, last available value, or a caller function', () => {
+  const props = {
+    ...chart, granularity: 'week' as const,
+    points: [...chart.points,
+      { timestamp: '2026-03-08T10:00:00Z', values: { completed: 5 } },
+      { timestamp: '2026-03-15T10:00:00Z', values: { completed: null } },
+    ],
+  }
+  const { container, rerender } = render(<ChartCard {...props} />)
+  const values = () => [...container.querySelectorAll('dd')].map(element => (element.querySelector('.sr-only') ?? element).textContent)
+  expect(values()).toEqual(['8', '0', '–'])
+  rerender(<ChartCard key="last" {...props} summary="last" />)
+  expect(values()).toEqual(['5', '0', '–'])
+  rerender(<ChartCard key="custom" {...props} summary={(points, key) => key === 'completed' ? points.length : null} />)
+  expect(values()).toEqual(['3', '–', '–'])
+  rerender(<ChartCard {...props} summary="none" />)
+  expect(values()).toEqual([])
 })

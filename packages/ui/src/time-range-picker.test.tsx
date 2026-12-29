@@ -233,7 +233,8 @@ it('uses the provider fallback for a custom preset in the trigger and the list',
   })
   render(<Uzbek><Fixture value={{ kind: 'preset', preset: 'custom', durationMs: 9000 }}
     presets={[{ id: 'custom', durationMs: 9000, label: { ru: 'Русский', en: 'English' } }]} /></Uzbek>)
-  const picker = openPicker('Русский')
+  fireEvent.click(screen.getByRole('button', { name: 'Русский' }))
+  const picker = screen.getByRole('dialog', { name: 'Vaqt oralig‘i' })
   expect(within(picker).getByRole('button', { name: 'Русский' })).toBeVisible()
   expect(within(picker).queryByText('English')).not.toBeInTheDocument()
 })

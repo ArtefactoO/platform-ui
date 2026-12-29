@@ -1,3 +1,8 @@
+import { createRef } from 'react'
+import type { PaletteId } from '@sintezza/platform-ui-core'
+import { AccountMenu, ChangeMark, ConfirmDialog, Countdown, DataTable, DiffBlock, FirstRunSetupDialog,
+  SecretRevealDialog, Select, type DataTableHandle, type SelectOptionGroup } from '@sintezza/platform-ui-react'
+import { createThemeController, initTheme, type ThemeControllerOptions } from '@sintezza/platform-ui-react/theme'
 import {
   AppShell, Breadcrumbs, Button, HelpTip, NotificationBell, PageSurfaceHeader, SaveBar,
   AppSwitcher, Drawer, RemoteAppIcon, SidebarNav, StatTile, TargetSelector, ToastProvider,
@@ -57,3 +62,32 @@ export function TargetControls() {
     </TargetSelector>
   </>
 }
+
+const customPalettes = [{ id: 'mist', label: 'Mist', accent: '#725591' }] as const
+const themeOptions: ThemeControllerOptions<typeof customPalettes> = {
+  paletteStorageKey: 'example-palette', themeStorageKey: 'example-theme',
+  defaultPalette: 'mist', customPalettes,
+}
+const builtinOptions: ThemeControllerOptions = { paletteStorageKey: 'example-palette', themeStorageKey: 'example-theme' }
+export const initialize = () => initTheme(themeOptions)
+export const readBuiltinPalette = (): PaletteId => createThemeController(builtinOptions).readPreferences().palette
+export const readCustomPalette = (): PaletteId | 'mist' => createThemeController(themeOptions).readPreferences().palette
+// @ts-expect-error A controller configured with custom palettes can return a custom ID.
+export const readCustomAsBuiltin = (): PaletteId => createThemeController(themeOptions).readPreferences().palette
+const ref = createRef<DataTableHandle>()
+const optionGroup: SelectOptionGroup = { label: 'State', options: [{ value: 'open', label: 'Open' }] }
+
+export const componentUpdates = <AppShell sidebarStatus={<span>Ready</span>}>
+  <AccountMenu user={{ name: 'Operator' }} themeOptions={themeOptions} />
+  <FirstRunSetupDialog themeOptions={themeOptions} />
+  <Select options={[optionGroup, { value: 'any', label: 'Any' }]} />
+  <Countdown deadline={0} onExpire={() => ref.current?.focusRow('one')} />
+  <ChangeMark kind="change" />
+  <DiffBlock lines={[{ type: 'change', content: 'state' }]} />
+  <ConfirmDialog open={false} onClose={() => {}} onConfirm={() => {}} title="Remove?"
+    tone="danger" role="alertdialog" confirmLabel="Remove" />
+  <SecretRevealDialog open={false} onClose={() => {}} title="Result" value={null} warning="Save the result"
+    verifying verificationError={<span>Try again</span>} onRetryVerify={() => {}} />
+  <DataTable ref={ref} label="Items" rows={[{ id: 'one' }]} columns={[{ accessorKey: 'id' }]}
+    getRowId={row => row.id} onColumnSizingChange={() => {}} />
+</AppShell>

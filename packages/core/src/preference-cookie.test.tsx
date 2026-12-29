@@ -117,7 +117,7 @@ it('persists and restores an additional language with configured locale and fall
 
   const { unmount } = render(<Provider><Control /></Provider>)
   fireEvent.click(screen.getByRole('button'))
-  expect(screen.getByRole('button')).toHaveTextContent('uz / uz-Cyrl-UZ / uz-Cyrl-UZ / Sozlamalar / Владелец / Yopish / Сохранить')
+  expect(screen.getByRole('button')).toHaveTextContent('uz / uz-Cyrl-UZ / uz-Cyrl-UZ / Sozlamalar / Владелец / Yopish / Saqlash')
   expect(document.documentElement.lang).toBe('uz')
   expect(localStorage.getItem(storageKey)).toBe('uz')
   expect(document.cookie).toContain(`${encodedKey}=uz`)

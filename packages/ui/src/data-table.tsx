@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode, type TouchEvent } from 'react'
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type ForwardedRef, type MouseEvent, type ReactElement, type ReactNode, type RefAttributes, type TouchEvent } from 'react'
 import {
   flexRender,
   aggregationFns,
@@ -19,6 +19,7 @@ import {
   tableFeatures,
   useTable,
   type ColumnDef as TanStackColumnDef,
+  type ColumnSizingState,
   type GroupingState,
   type OnChangeFn,
   type SortingState,
@@ -61,6 +62,10 @@ export type DataTableState =
   | { kind: 'loading' }
   | { kind: 'error'; message: string; onRetry?: () => void }
 
+export interface DataTableHandle {
+  focusRow(id: string): void
+}
+
 export interface DataTableProps<T extends RowData> {
   label: string
   rows: T[]
@@ -77,6 +82,7 @@ export interface DataTableProps<T extends RowData> {
   onClearSelection?: () => void
   persistKey?: string
   enableColumnResizing?: boolean
+  onColumnSizingChange?: OnChangeFn<ColumnSizingState>
   defaultSorting?: SortingState
   sorting?: SortingState
   onSortingChange?: OnChangeFn<SortingState>
@@ -120,7 +126,7 @@ function sizeColumns<T extends RowData>(columns: readonly ColumnDef<T>[], limits
 const unsorted: SortingState = []
 const ungrouped: GroupingState = []
 
-export function DataTable<T extends RowData>({
+export const DataTable = forwardRef(function DataTable<T extends RowData>({
   label,
   rows,
   columns,
@@ -135,6 +141,7 @@ export function DataTable<T extends RowData>({
   onClearSelection,
   persistKey,
   enableColumnResizing = false,
+  onColumnSizingChange,
   defaultSorting = unsorted,
   sorting,
   onSortingChange,
@@ -143,7 +150,7 @@ export function DataTable<T extends RowData>({
   embedded = false,
   virtual,
   sticky = false,
-}: DataTableProps<T>) {
+}: DataTableProps<T>, ref: ForwardedRef<DataTableHandle>) {
   const { t } = useUIStrings()
   const persistedIds = useMemo(() => persistKey ? new Set(leafIds(columns)) : undefined, [columns, persistKey])
   const sizing = useMemo(() => {
@@ -174,7 +181,7 @@ export function DataTable<T extends RowData>({
     getRowId,
     state: { sorting: preferences.sorting, grouping, columnSizing: preferences.columnSizing },
     enableColumnResizing,
-    onColumnSizingChange: preferences.setColumnSizing,
+    onColumnSizingChange: commitColumnSizing,
     onSortingChange: (update) => {
       if (sorting === undefined) preferences.setLocalSorting(update)
       onSortingChange?.(update)
@@ -183,6 +190,13 @@ export function DataTable<T extends RowData>({
     groupedColumnMode: false,
     enableMultiSort: false,
   })
+  function commitColumnSizing(update: Parameters<OnChangeFn<ColumnSizingState>>[0]) {
+    const resize = table.atoms.columnResizing?.get()
+    if (resize?.isResizingColumn && resize.deltaOffset === 0) return
+    preferences.setColumnSizing(update)
+    onColumnSizingChange?.(update)
+  }
+
   const { rows: visibleRows } = table.getRowModel()
   const chevronWidth = 28
   const leafColumns = table.getVisibleLeafColumns()
@@ -216,6 +230,34 @@ export function DataTable<T extends RowData>({
     overscan: 8,
     initialRect: virtual ? { height: virtual.height, width: 0 } : undefined,
   })
+  const requestedRowFocus = useRef<string | null>(null)
+  function focusRenderedRow(id: string) {
+    const element = Array.from(scrollRef.current?.querySelectorAll<HTMLTableRowElement>(':scope > table > tbody > tr[data-row-id]') ?? [])
+      .find(row => row.dataset.rowId === id)
+    if (!element) return
+    requestedRowFocus.current = null
+    element.focus()
+  }
+  useImperativeHandle(ref, () => ({
+    focusRow(id) {
+      requestedRowFocus.current = null
+      if (state.kind !== 'ready') return
+      const index = visibleRows.findIndex(row => row.id === id)
+      if (index < 0) return
+      requestedRowFocus.current = id
+      if (virtualEnabled) virtualizer.scrollToIndex(index, { align: 'auto' })
+      focusRenderedRow(id)
+    },
+  }))
+  useEffect(() => {
+    if (requestedRowFocus.current === null) return
+    if (state.kind !== 'ready' || !visibleRows.some(row => row.id === requestedRowFocus.current)) {
+      requestedRowFocus.current = null
+      return
+    }
+    focusRenderedRow(requestedRowFocus.current)
+  })
+
   const [localRowId, setLocalRowId] = useState<string | null>(null)
   const activeRowId = selectedRowId === undefined && keyboardNavigation ? localRowId : selectedRowId
   const selectableRows = keyboardNavigation ? visibleRows.filter(row => !row.getIsGrouped()) : []
@@ -235,16 +277,18 @@ export function DataTable<T extends RowData>({
     const row = table.getRow(id)
     if (row && !row.getIsGrouped()) onRowClick?.(row.original)
   }
+  function getFocusedRow(element: Element | null | undefined) {
+    if (element instanceof HTMLTableRowElement && element.dataset.keyboardRowId !== undefined &&
+      element.closest('table')?.parentElement === scrollRef.current) return element
+  }
+
   useListHotkeys({
     ids: selectableRows.map(row => row.id),
     selectedId: activeRowId,
+    getFocusedId: (element) => getFocusedRow(element)?.dataset.keyboardRowId,
     onSelect: (id) => {
-      const focused = scrollRef.current?.ownerDocument.activeElement
-      pendingRowFocus.current = focused instanceof HTMLTableRowElement &&
-        focused.dataset.keyboardRowId !== undefined &&
-        focused.closest('table')?.parentElement === scrollRef.current
-        ? { id, source: focused }
-        : null
+      const focused = getFocusedRow(scrollRef.current?.ownerDocument.activeElement)
+      pendingRowFocus.current = focused ? { id, source: focused } : null
       setLocalRowId(id)
       const row = table.getRow(id)
       if (row) onRowSelect?.(row.original)
@@ -412,7 +456,11 @@ export function DataTable<T extends RowData>({
                 return (
                   <TableRow
                     key={row.id}
-                    className={grouped ? 'bg-panel2' : showChevron ? 'group/row' : undefined}
+                    className={cn(
+                      grouped ? 'bg-panel2' : showChevron && 'group/row',
+                      ref && 'focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus',
+                    )}
+                    data-row-id={ref ? row.id : undefined}
                     data-keyboard-row-id={keyboardNavigation && !grouped ? row.id : undefined}
                     rowRef={keyboardNavigation && activeRowId === row.id ? setActiveRowRef : undefined}
                     interaction={!grouped && (onRowClick || keyboardNavigation) ? 'selectable' : 'static'}
@@ -432,7 +480,7 @@ export function DataTable<T extends RowData>({
                       }
                       onRowClick?.(row.original)
                     } : undefined}
-                    tabIndex={keyboardNavigation && !grouped ? -1 : undefined}
+                    tabIndex={(keyboardNavigation && !grouped) || (ref && (grouped || !onRowClick)) ? -1 : undefined}
                     selected={!grouped && activeRowId !== undefined ? row.id === activeRowId : undefined}
                     style={rowStyle}
                     aria-rowindex={virtualEnabled ? virtualRows[index].index + headers.length + 1 : undefined}
@@ -478,4 +526,4 @@ export function DataTable<T extends RowData>({
       {state.kind === 'ready' && !visibleRows.length && !showChevron && emptyContent}
     </div>
   )
-}
+}) as <T extends RowData>(props: DataTableProps<T> & RefAttributes<DataTableHandle>) => ReactElement

@@ -1,7 +1,7 @@
 import { useEffect, useState, type RefObject } from 'react'
 import {
-  generateTheme, palettes, serializeTheme, themeTokensByContrast,
-  type CustomTheme, type LanguageCode, type PaletteId, type ThemeContrast, type ThemePreference,
+  generateTheme, serializeTheme,
+  type CustomTheme, type LanguageCode, type ThemePaletteId, type ThemeContrast, type ThemePreference,
 } from '@sintezza/platform-ui-core'
 import { useUIStrings } from '@sintezza/platform-ui-core/i18n'
 import { AccountMotionSwitch } from './account-motion-switch'
@@ -29,7 +29,7 @@ export function useAppearancePreferences(controller: ThemeController | null, ope
     setPreferences(stored)
     setCustomTheme(active)
     setRecentCustomThemes(source.readRecentCustomThemes())
-    return active ?? { accent: themeTokensByContrast[stored.contrast][stored.palette].dark.accent }
+    return active ?? { accent: source.presetTokens(stored.palette, 'dark', stored.contrast).accent }
   }
 
   useEffect(() => {
@@ -44,6 +44,8 @@ export function useAppearancePreferences(controller: ThemeController | null, ope
 
   return {
     preferences,
+    palettePresets: controller.palettePresets,
+    presetTokens: controller.presetTokens,
     customTheme,
     recentCustomThemes,
     readEditorTheme: () => refresh(controller),
@@ -55,7 +57,7 @@ export function useAppearancePreferences(controller: ThemeController | null, ope
       controller.applyContrast(contrast)
       setPreferences(current => current ? { ...current, contrast } : controller.readPreferences())
     }, origin),
-    choosePreset: (palette: PaletteId, origin: TransitionOrigin = focusedElement()) => runThemeTransition(() => {
+    choosePreset: (palette: ThemePaletteId, origin: TransitionOrigin = focusedElement()) => runThemeTransition(() => {
       controller.applyPalette(palette)
       setCustomTheme(null)
       setPreferences(current => current ? { ...current, palette } : controller.readPreferences())
@@ -140,9 +142,9 @@ export function PreferencesControls({
         <div className={cn(preferenceRowClassName, 'max-sm:flex-wrap [@media(pointer:coarse)]:flex-wrap')}>
           <span className={preferenceLabelClassName}>{t('accountPalette')}</span>
           <div className="flex min-w-0 flex-wrap items-center justify-end" role="group" aria-label={t('palette')}>
-            {palettes.map(({ id, label }) => {
+            {appearance.palettePresets.map(({ id, label }) => {
               const active = !appearance.customTheme && appearance.preferences.palette === id
-              const swatch = themeTokensByContrast[appearance.preferences.contrast][id][resolvedThemeMode]
+              const swatch = appearance.presetTokens(id, resolvedThemeMode, appearance.preferences.contrast)
               return (
                 <Tooltip key={id} content={label} side="top" delay={200}>
                   <button

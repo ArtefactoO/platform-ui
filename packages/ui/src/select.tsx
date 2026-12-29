@@ -48,8 +48,10 @@ export interface SelectOption {
   disabled?: boolean
 }
 
+export type SelectOptionGroup = { label: string; options: readonly SelectOption[] }
+
 export interface SelectProps extends AriaAttributes {
-  options: readonly SelectOption[]
+  options: readonly (SelectOption | SelectOptionGroup)[]
   value?: string
   defaultValue?: string
   onValueChange?: (value: string) => void
@@ -78,6 +80,18 @@ export function Select({
     if (disabled) setOpen(false)
   }, [disabled])
 
+  const renderOption = (option: SelectOption) => (
+    <Primitive.Item
+      key={`option-${option.value}`}
+      value={option.value}
+      disabled={disabled || option.disabled}
+      className="ui-pointer-focus-target ui-touch-target flex min-h-7 items-center justify-between gap-2 rounded px-2.5 py-1 text-sm text-text outline-none data-[highlighted]:bg-selected focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus data-[disabled]:opacity-50"
+    >
+      <Primitive.ItemText>{option.label}</Primitive.ItemText>
+      <Primitive.ItemIndicator><Check aria-hidden="true" className="size-4 shrink-0" /></Primitive.ItemIndicator>
+    </Primitive.Item>
+  )
+
   const content = (
     <Primitive.Content
       {...focus}
@@ -91,17 +105,16 @@ export function Select({
     >
       <Primitive.ScrollUpButton className="grid place-items-center py-1"><ChevronUp className="size-4" /></Primitive.ScrollUpButton>
       <Primitive.Viewport nonce={nonce} className="max-h-[var(--radix-select-content-available-height)] p-1">
-        {options.map((option) => (
-          <Primitive.Item
-            key={option.value}
-            value={option.value}
-            disabled={disabled || option.disabled}
-            className="ui-pointer-focus-target ui-touch-target flex min-h-7 items-center justify-between gap-2 rounded px-2.5 py-1 text-sm text-text outline-none data-[highlighted]:bg-selected focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus data-[disabled]:opacity-50"
-          >
-            <Primitive.ItemText>{option.label}</Primitive.ItemText>
-            <Primitive.ItemIndicator><Check aria-hidden="true" className="size-4 shrink-0" /></Primitive.ItemIndicator>
-          </Primitive.Item>
-        ))}
+        {options.map((option, index) => {
+          if ('value' in option) return renderOption(option)
+          if (!('options' in option) || !Array.isArray(option.options)) return null
+          return (
+            <Primitive.Group key={`group-${index}`}>
+              <Primitive.Label className="px-2.5 py-1 text-xs font-medium text-muted">{option.label}</Primitive.Label>
+              {option.options.map(renderOption)}
+            </Primitive.Group>
+          )
+        })}
       </Primitive.Viewport>
       <Primitive.ScrollDownButton className="grid place-items-center py-1"><ChevronDown className="size-4" /></Primitive.ScrollDownButton>
     </Primitive.Content>

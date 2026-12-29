@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
-import { palettes, themeContrasts, themeTokensByContrast, type CustomTheme, type PaletteId, type ThemeContrast, type ThemePreference } from '@sintezza/platform-ui-core'
+import { themeContrasts, type CustomPalette, type CustomTheme, type ThemePaletteId, type ThemeContrast, type ThemePreference } from '@sintezza/platform-ui-core'
 import { useUIStrings } from '@sintezza/platform-ui-core/i18n'
 import { Button } from './button'
 import { CustomThemeEditor } from './custom-theme-editor'
@@ -10,19 +10,19 @@ import { Check, Monitor, Moon, Palette, Sun } from './icons'
 import { Tabs } from './tabs'
 import { createThemeController, initTheme, runThemeTransition, type ThemeControllerOptions } from './theme'
 
-export interface ThemeControlsProps extends ThemeControllerOptions {}
+export interface ThemeControlsProps extends ThemeControllerOptions<readonly CustomPalette[] | undefined> {}
 
 const schemeIcons = { light: Sun, dark: Moon, system: Monitor } as const
 const schemeLabels = { light: 'themeLight', dark: 'themeDark', system: 'themeSystem' } as const
 const schemes = ['light', 'dark', 'system'] as const
 const contrastLabels = { soft: 'themeContrastSoft', balanced: 'themeContrastBalanced', high: 'themeContrastHigh' } as const
 
-export function ThemeControls({ paletteStorageKey, themeStorageKey, defaultPalette, customThemeStorageKey, recentCustomThemesStorageKey, contrastStorageKey, motionStorageKey, cookieDomain }: ThemeControlsProps) {
+export function ThemeControls({ paletteStorageKey, themeStorageKey, defaultPalette, customPalettes, customThemeStorageKey, recentCustomThemesStorageKey, contrastStorageKey, motionStorageKey, cookieDomain }: ThemeControlsProps) {
   const { t } = useUIStrings()
   const contrastLabelId = useId()
   const options = useMemo(
-    () => ({ paletteStorageKey, themeStorageKey, defaultPalette, customThemeStorageKey, recentCustomThemesStorageKey, contrastStorageKey, motionStorageKey, cookieDomain }),
-    [paletteStorageKey, themeStorageKey, defaultPalette, customThemeStorageKey, recentCustomThemesStorageKey, contrastStorageKey, motionStorageKey, cookieDomain],
+    () => ({ paletteStorageKey, themeStorageKey, defaultPalette, customPalettes, customThemeStorageKey, recentCustomThemesStorageKey, contrastStorageKey, motionStorageKey, cookieDomain }),
+    [paletteStorageKey, themeStorageKey, defaultPalette, customPalettes, customThemeStorageKey, recentCustomThemesStorageKey, contrastStorageKey, motionStorageKey, cookieDomain],
   )
   const controller = useMemo(() => createThemeController(options), [options])
   const [preferences, setPreferences] = useState(controller.readPreferences)
@@ -39,7 +39,7 @@ export function ThemeControls({ paletteStorageKey, themeStorageKey, defaultPalet
     return dispose
   }, [controller, options])
 
-  const choosePreset = (palette: PaletteId, origin: HTMLElement | MouseEvent | null = document.activeElement instanceof HTMLElement ? document.activeElement : null) => {
+  const choosePreset = (palette: ThemePaletteId, origin: HTMLElement | MouseEvent | null = document.activeElement instanceof HTMLElement ? document.activeElement : null) => {
     runThemeTransition(() => {
       controller.applyPalette(palette)
       setCustom(null)
@@ -68,13 +68,13 @@ export function ThemeControls({ paletteStorageKey, themeStorageKey, defaultPalet
             setCustom(active)
             setPreferences(stored)
             setRecentThemes(controller.readRecentCustomThemes())
-            setEditor(active ?? { accent: themeTokensByContrast[stored.contrast][stored.palette].dark.accent })
+            setEditor(active ?? { accent: controller.presetTokens(stored.palette, 'dark', stored.contrast).accent })
           })
         }}
         trigger={<IconButton label={t('palette')} icon={<Palette aria-hidden="true" className="size-4" />} />}
       >
-        <DropdownMenuRadioGroup aria-label={t('palette')} value={custom ? '' : preferences.palette} onValueChange={(value) => choosePreset(value as PaletteId)}>
-          {palettes.map(({ id, label }) => <DropdownMenuRadioItem key={id} value={id}>{label}</DropdownMenuRadioItem>)}
+        <DropdownMenuRadioGroup aria-label={t('palette')} value={custom ? '' : preferences.palette} onValueChange={(value) => choosePreset(value)}>
+          {controller.palettePresets.map(({ id, label }) => <DropdownMenuRadioItem key={id} value={id}>{label}</DropdownMenuRadioItem>)}
         </DropdownMenuRadioGroup>
         <DropdownMenuSeparator />
         <DropdownMenuItem onSelect={() => { openEditor.current = true }}>
@@ -122,7 +122,7 @@ export function ThemeControls({ paletteStorageKey, themeStorageKey, defaultPalet
           items={[{
             value: 'presets',
             label: t('themePresets'),
-            content: <div className="flex flex-wrap gap-2 pt-4">{palettes.map(({ id, label }) => (
+            content: <div className="flex flex-wrap gap-2 pt-4">{controller.palettePresets.map(({ id, label }) => (
               <Button key={id} variant="outline" aria-pressed={!custom && preferences.palette === id} onClick={(event) => {
                 choosePreset(id, event.detail ? event.nativeEvent : event.currentTarget)
                 setEditor(null)

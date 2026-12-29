@@ -9,7 +9,7 @@ function isEditable(target: EventTarget | null) {
     target.matches('input, textarea, select, [role="textbox"], [contenteditable=""], [contenteditable="true"], [contenteditable="plaintext-only"]'))
 }
 
-export const OPEN_MODAL_DIALOG = '[role="dialog"][data-state="open"]:not([aria-modal="false"]), [role="dialog"][aria-modal="true"]:not([data-state="closed"]), dialog[open]'
+export const OPEN_MODAL_DIALOG = ':is([role="dialog"], [role="alertdialog"])[data-state="open"]:not([aria-modal="false"]), :is([role="dialog"], [role="alertdialog"])[aria-modal="true"]:not([data-state="closed"]), dialog[open]'
 
 const PUNCTUATION_CODES: Readonly<Record<string, string>> = {
   '/': 'Slash',

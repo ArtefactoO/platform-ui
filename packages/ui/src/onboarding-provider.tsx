@@ -53,6 +53,7 @@ function ScopedOnboarding({
   const setupOptions = { ...setupProps, cookieDomain: setupProps?.cookieDomain ?? cookieDomain, setupKey: setupProps?.setupKey ?? setupKey }
   const [state, setState] = useState<OnboardingState | null>(null)
   const [setupOpen, setSetupOpen] = useState(false)
+  const [handoffFromSetup, setHandoffFromSetup] = useState(false)
   const [unavailable, setUnavailable] = useState<readonly string[]>([])
   const [run, setRun] = useState<{ id?: string; key: number }>({ key: 0 })
   const setupEnabled = setup !== false
@@ -99,6 +100,7 @@ function ScopedOnboarding({
 
   function startTour(id: string) {
     if (!state || !eligible.some(item => item.kind === 'tour' && item.id === id)) return
+    setHandoffFromSetup(false)
     save({ dismissedAll: false })
     setUnavailable(current => current.filter(unavailableId => unavailableId !== id))
     setRun(current => ({ id, key: current.key + 1 }))
@@ -109,11 +111,13 @@ function ScopedOnboarding({
     : undefined
 
   function dismissAll() {
+    setHandoffFromSetup(false)
     save({ dismissedAll: true })
     setRun(current => ({ key: current.key }))
   }
 
   function resetOnboarding() {
+    setHandoffFromSetup(false)
     persist({ completedTours: [], seenIds: [], dismissedSetup: false, dismissedAll: false })
     setUnavailable([])
     setRun(current => ({ key: current.key + 1 }))
@@ -124,6 +128,7 @@ function ScopedOnboarding({
       {children}
       {setup !== false && (
         <FirstRunSetupDialog {...setupOptions} open={setupOpen} onComplete={() => {
+          setHandoffFromSetup(true)
           setSetupOpen(false)
           setup?.onComplete?.()
         }} onSkip={() => {
@@ -133,9 +138,10 @@ function ScopedOnboarding({
         }} />
       )}
       {active && (
-        <OnboardingTour key={`${active.id}:${run.key}`} open item={active}
+        <OnboardingTour key={`${active.id}:${run.key}`} open item={active} handoffFromSetup={handoffFromSetup}
           onDismissAll={!manualTour && (items.length > 1 || active !== welcome) ? dismissAll : undefined}
           onFinish={result => {
+            setHandoffFromSetup(false)
             if (result === 'unavailable') setUnavailable(current => [...current, active.id])
             else if (active.kind === 'tour') save({
               completedTours: [active.id],

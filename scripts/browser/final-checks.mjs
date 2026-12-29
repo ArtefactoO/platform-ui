@@ -120,13 +120,24 @@ async function verifyTypedConfirmation(page, audit, screenshot) {
   const modal = page.getByRole('dialog', { name: 'Edit operations' })
   const bar = modal.getByRole('complementary', { name: 'Unsaved changes' })
   const input = bar.getByRole('textbox', { name: 'Type archive-17 to confirm' })
+  const copy = bar.getByRole('button', { name: 'Copy confirmation text' })
   const toggle = bar.getByRole('button', { name: '+ Add reason', exact: true })
   const reason = bar.getByRole('textbox', { name: 'Reason for the change' })
   const save = bar.getByRole('button', { name: 'Save' })
   const match = bar.locator('[data-slot="save-bar-confirm-match"]')
   await expect(toggle).toHaveAttribute('aria-expanded', 'false')
   await expect(reason).toHaveCount(0)
+  const panel = modal.locator('[data-slot=dialog-panel]')
+  const body = modal.locator('[data-slot=dialog-body]')
+  const initialHeight = await panel.evaluate(element => element.offsetHeight)
   await expect(save).toBeDisabled()
+  await expect(input).toHaveAttribute('placeholder', '  archive-17  ')
+  await copy.focus()
+  await page.keyboard.press('Tab')
+  await expect(toggle).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(input).toBeFocused()
+  await expect(input).toHaveValue('')
   await expect(input).toHaveAttribute('autocomplete', 'off')
   await expect(input).toHaveAttribute('spellcheck', 'false')
   await expect(input).toHaveAttribute('data-1p-ignore', '')
@@ -153,6 +164,12 @@ async function verifyTypedConfirmation(page, audit, screenshot) {
   await expect(reason).toBeFocused()
   await expect(bar.getByRole('button', { name: '− Hide reason', exact: true })).toHaveAttribute('aria-expanded', 'true')
   await reason.fill('Scheduled maintenance')
+  await expect(body).toHaveCSS('padding-bottom', '16px')
+  await expect.poll(async () => {
+    const [frame, floatingBar] = await Promise.all([panel.boundingBox(), bar.boundingBox()])
+    return floatingBar.y - (frame.y + frame.height)
+  }).toBeGreaterThanOrEqual(11)
+  assert.equal(await panel.evaluate(element => element.offsetHeight), initialHeight)
   await audit(page)
   if (screenshot) await page.screenshot({ path: screenshot })
   await page.keyboard.press('Shift+Tab')
@@ -216,6 +233,20 @@ async function verifyFeedFocus(page, audit) {
   await audit(page)
   await page.keyboard.press('Escape')
   await expect(details).toHaveCount(0)
+}
+
+export async function checkDialogSaveBar({ browser, newPage, audit, assertClean, version, mode, width }) {
+  const context = await browser.newContext({ colorScheme: mode, reducedMotion: 'reduce' })
+  try {
+    const run = await newPage(context, { final: 'bottom-center', mode, width, nonce: true })
+    const evidence = process.env.PLATFORM_BROWSER_EVIDENCE
+    const screenshot = evidence && join(evidence, `dialog-save-bar-${version}-${mode}-${width}.png`)
+    await verifyTypedConfirmation(run.page, audit, screenshot)
+    await assertClean(run)
+    console.log(`Dialog and SaveBar: React ${version}, ${mode}, ${width}px, clearance and trimmed confirmation OK`)
+  } finally {
+    await context.close()
+  }
 }
 
 export async function checkFinal({ browser, newPage, audit, assertClean, version, mode, width }) {

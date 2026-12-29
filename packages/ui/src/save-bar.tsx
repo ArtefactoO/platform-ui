@@ -5,6 +5,7 @@ import type { Dispatch, KeyboardEvent as ReactKeyboardEvent, ReactNode, RefObjec
 import { createPortal } from 'react-dom'
 import { Button } from './button'
 import { cn } from './cn'
+import { CopyButton } from './copy-button'
 import { Check, ChevronUp, Info } from './icons'
 import { Input } from './input'
 import { Kbd } from './kbd'
@@ -31,7 +32,7 @@ export interface SaveBarReason {
 }
 
 export interface SaveBarConfirm {
-  /** Exact text required to enable saving. */
+  /** Case-sensitive text required to enable saving after trimming both values. */
   expected: string
   label?: ReactNode
   placeholder?: string
@@ -100,7 +101,7 @@ function canHandleKey(bar: HTMLElement, event: KeyboardEvent) {
   if (!isVisible(bar)) return false
   const doc = bar.ownerDocument
   const view = doc.defaultView
-  const selector = '[role="dialog"]:not(dialog), dialog[open]'
+  const selector = ':is([role="dialog"], [role="alertdialog"]):not(dialog), dialog[open]'
   const ownDialog = bar.closest(selector)
   const targetDialog = view && event.composedPath().find(
     (target): target is HTMLElement => target instanceof view.HTMLElement && target.matches(selector),
@@ -110,7 +111,7 @@ function canHandleKey(bar: HTMLElement, event: KeyboardEvent) {
     return (!targetDialog || targetDialog === ownDialog) && (!activeDialog || activeDialog === ownDialog)
   }
 
-  const modalSelector = '[role="dialog"][aria-modal="true"]:not(dialog), dialog[open]'
+  const modalSelector = ':is([role="dialog"], [role="alertdialog"])[aria-modal="true"]:not(dialog), dialog[open]'
   if (ownDialog && !ownDialog.matches(modalSelector)) return false
 
   // DOM order does not describe the native modal stack when focus is outside it.
@@ -157,7 +158,7 @@ export function SaveBar({
   const [confirmDraft, setConfirmDraft] = useState('')
   const [reasonExpanded, setReasonExpanded] = useState<boolean | null>(null)
   const confirmValue = confirm?.value ?? confirmDraft
-  const confirmMatches = confirm !== undefined && confirmValue.trim() === confirm.expected
+  const confirmMatches = confirm !== undefined && confirmValue.trim() === confirm.expected.trim()
   const canCollapseReason = Boolean(reason?.collapsible && !reason.required)
   const reasonOpen = !canCollapseReason || (reasonExpanded ?? Boolean(reason?.value.trim()))
   const group = useContext(SaveBarGroupContext)
@@ -368,6 +369,11 @@ export function SaveBar({
     </Button>
   )
 
+  const copyConfirmation = confirm && (
+    <CopyButton compact className="shrink-0" value={confirm.expected.trim()} label={t('saveBarCopyConfirmation')}
+      disabled={disabled || saving || confirm.disabled} />
+  )
+
   const bar = visible && (
     <motion.aside
       ref={barRef}
@@ -392,7 +398,12 @@ export function SaveBar({
     >
       {(summary != null || targetLabel != null) && (
         <div className="mb-1.5 grid min-w-0 gap-0.5 border-b border-line/60 pb-1.5 text-xs [overflow-wrap:anywhere]">
-          {targetLabel != null && <div data-slot="save-bar-target" className="font-semibold text-text">{targetLabel}</div>}
+          {targetLabel != null && (
+            <div data-slot="save-bar-target" className="flex min-w-0 items-center gap-1 font-semibold text-text">
+              <span className="min-w-0">{targetLabel}</span>
+              {copyConfirmation}
+            </div>
+          )}
           {summary != null && <div data-slot="save-bar-summary" className="text-muted">{summary}</div>}
         </div>
       )}
@@ -402,6 +413,7 @@ export function SaveBar({
             <label htmlFor={confirmId} className="min-w-0 flex-1 text-xs font-medium text-text [overflow-wrap:anywhere]">
               {confirm.label ?? t('saveBarConfirmLabel', { expected: confirm.expected })}
             </label>
+            {targetLabel == null && copyConfirmation}
             {reasonToggle}
           </div>
           <div className="relative min-w-0">
@@ -412,7 +424,7 @@ export function SaveBar({
               spellCheck={false}
               data-1p-ignore=""
               className={cn('font-mono pr-9 text-xs placeholder:text-muted sm:text-sm', confirmMatches && 'border-ok focus:border-ok')}
-              placeholder={confirm.placeholder}
+              placeholder={confirm.placeholder ?? confirm.expected}
               disabled={disabled || saving || confirm.disabled}
               value={confirmValue}
               onChange={event => {

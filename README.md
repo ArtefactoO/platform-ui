@@ -4,14 +4,14 @@
 
 <p align="center">
   <a href="https://github.com/ArtefactoO/platform-ui/actions/workflows/ci.yml"><img src="https://github.com/ArtefactoO/platform-ui/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status"></a>
-  <a href="https://www.npmjs.com/package/@sintezza/platform-ui-react"><img src="./assets/readme/badge-npm.svg" alt="npm version v0.20.1"></a>
+  <a href="https://www.npmjs.com/package/@sintezza/platform-ui-react"><img src="./assets/readme/badge-npm.svg" alt="npm version v0.21.0"></a>
   <a href="https://artefactoo.github.io/platform-ui/"><img src="./assets/readme/badge-storybook.svg" alt="Storybook live"></a>
   <a href="LICENSE"><img src="./assets/readme/badge-license.svg" alt="MIT License"></a>
 </p>
 
-Дизайн-система и набор React-компонентов для плотных операторских интерфейсов: админок, консолей доступа, дашбордов доставки и мониторинга. Пять встроенных палитр (`signal`, `cobalt`, `orange`, `emerald`, `violet`), светлый и темный режимы, три уровня контраста (`soft`, `balanced`, `high`), расширяемая локализация со встроенными переводами RU/EN и встроенные гарантии доступности.
+Дизайн-система и набор React-компонентов для плотных операторских интерфейсов: админок, консолей доступа, дашбордов доставки и мониторинга. Пять встроенных палитр (`signal`, `cobalt`, `orange`, `emerald`, `violet`), светлый и темный режимы, три уровня контраста (`soft`, `balanced`, `high`), расширяемая локализация со встроенными переводами RU/EN/UZ и встроенные гарантии доступности.
 
-**Версия пакетов 0.20.1.** Журналы изменений [@sintezza/platform-ui-react](packages/ui/CHANGELOG.md#0201) и [@sintezza/platform-ui-core](packages/core/CHANGELOG.md#0201). Интерактивная витрина: [Storybook](https://artefactoo.github.io/platform-ui/).
+**Версия пакетов 0.21.0.** Журналы изменений [@sintezza/platform-ui-react](packages/ui/CHANGELOG.md#0210) и [@sintezza/platform-ui-core](packages/core/CHANGELOG.md#0210). Интерактивная витрина: [Storybook](https://artefactoo.github.io/platform-ui/).
 
 В React-пакет входят навигационная цепочка, контекстная справка, лента уведомлений и опциональная нижняя навигация и `TargetSelector` для выбора цели с поиском и фильтрами. Примеры подключения есть в [каталоге React-компонентов](packages/ui/README.md).
 
@@ -93,6 +93,23 @@ await copyFile(
 ```
 
 Передайте те же ключи в `initTheme`. Скрипт по умолчанию использует `app-theme`, `app-palette`, `app-theme-contrast`, `app-theme-motion` и `app-palette:custom`. Ключи можно задать через `data-theme-key`, `data-palette-key`, `data-contrast-key`, `data-motion-key` и `data-custom-theme-key`. При замене ключа темы или палитры производные ключи меняются вместе с ним. Для настроек между поддоменами задайте `data-cookie-domain` и такой же `cookieDomain` в приложении.
+
+Чтобы добавить штатные палитры, передайте `customPalettes` и `defaultPalette` в `initTheme` и в `themeOptions` компонентов `AccountMenu` и `FirstRunSetupDialog`:
+
+```ts
+const customPalettes = [{ id: 'mist', label: 'Mist', accent: '#725591', tintSurfaces: true }]
+const options = { ...themeKeys, customPalettes, defaultPalette: 'mist' }
+```
+
+Передайте те же пресеты классическому скрипту как JSON в HTML-атрибуте `data-custom-palettes`, а идентификатор по умолчанию в `data-default-palette`:
+
+```html
+<script src="/theme-init.js"
+  data-default-palette="mist"
+  data-custom-palettes='[{"id":"mist","label":"Mist","accent":"#725591","tintSurfaces":true}]'></script>
+```
+
+При генерации HTML экранируйте значение атрибута средствами шаблонизатора. `tokens` позволяет переопределить семантические токены по уровню контраста и режиму. Встроенные идентификаторы и `custom` зарезервированы. Для узбекских строк передайте список `languages: ['ru', 'en', 'uz']` в `createI18n`.
 
 </details>
 

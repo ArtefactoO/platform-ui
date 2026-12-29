@@ -9,7 +9,7 @@ import { DropdownMenu, DropdownMenuItem, SplitButton } from './dropdown-menu'
 import { Kbd } from './kbd'
 import { Popover } from './popover'
 import { usePopoverSurfaceExit } from './popover-motion'
-import { Select } from './select'
+import { Select, type SelectOption } from './select'
 import { SegmentedControl, Tabs } from './tabs'
 import { ThemeControls } from './theme-controls'
 import { Checkbox, Switch } from './toggles'
@@ -193,6 +193,27 @@ describe('operator controls', () => {
     await waitFor(() => expect(trigger).toHaveFocus())
     expect(container).not.toHaveAttribute('inert')
     expect(container).not.toHaveAttribute('aria-hidden')
+  })
+
+  it('preserves flat options with options metadata in a mixed list', async () => {
+    interface Item extends SelectOption { options?: { pinned: boolean } }
+    const items: readonly Item[] = [
+      { value: 'one', label: 'One', options: undefined },
+      { value: 'two', label: 'Two', options: { pinned: true } },
+    ]
+    const user = userEvent.setup()
+    const changed = vi.fn()
+    render(<Select aria-label="Task" defaultValue="one" onValueChange={changed}
+      options={[...items, { label: 'More', options: [{ value: 'three', label: 'Three' }] }]} />)
+    const trigger = screen.getByRole('combobox', { name: 'Task' })
+    expect(trigger).toHaveTextContent('One')
+    trigger.focus()
+    await user.keyboard('{Enter}')
+    expect(screen.getByRole('option', { name: 'Two' })).toBeVisible()
+    expect(within(screen.getByRole('group', { name: 'More' })).getByRole('option', { name: 'Three' })).toBeVisible()
+    await user.keyboard('{ArrowDown}{Enter}')
+    expect(changed).toHaveBeenCalledExactlyOnceWith('two')
+    expect(trigger).toHaveTextContent('Two')
   })
 
   it('suspends the drawer scroll area while select owns focus and restores its trigger', async () => {

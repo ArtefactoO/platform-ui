@@ -21,7 +21,7 @@ export interface TimeSeriesPoint {
 export interface TimeSeriesChartProps {
   points: readonly TimeSeriesPoint[]
   series: readonly TimeSeriesDef[]
-  granularity: 'hour' | 'day'
+  granularity: 'hour' | 'day' | 'week'
   label: string
   height?: number
   formatValue?: (value: number) => string

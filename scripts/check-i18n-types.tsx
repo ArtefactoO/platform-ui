@@ -85,3 +85,5 @@ export function ReleaseControls() {
 }
 
 export const releaseStrings = [uiMessages.relativeMinutes.en, uiMessages.shortcutHelp.ru]
+
+export const uzLocale: string = uiMessages.save.uz

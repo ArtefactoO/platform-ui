@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   createThemeController, isFirstRunSetupDone, markFirstRunSetupDone, useTimezone,
-  type CustomTheme, type SetupPreferenceOptions, type ThemeControllerOptions,
+  type CustomPalette, type CustomTheme, type SetupPreferenceOptions, type ThemeControllerOptions,
 } from '@sintezza/platform-ui-core'
 import { languageNames, useUILanguage, useUILanguageControl, useUIStrings } from '@sintezza/platform-ui-core/i18n'
 import { TimezonePicker } from './account-timezone-selector'
@@ -24,7 +24,7 @@ export interface FirstRunSetupDialogProps extends SetupPreferenceOptions {
   language?: string
   onLanguageChange?: (language: string) => void
   timeZones?: readonly string[]
-  themeOptions?: ThemeControllerOptions
+  themeOptions?: ThemeControllerOptions<readonly CustomPalette[] | undefined>
   onComplete?: () => void
   onSkip?: () => void
 }
@@ -97,6 +97,7 @@ function SetupDialog({
       closeDisabled
       hideCloseButton
       scrollLock="css"
+      overlayClassName="ui-onboarding-scrim"
       onClose={() => {}}
       size="compact"
       footer={inPreferences ? <div className="flex flex-wrap justify-end gap-2">

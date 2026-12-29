@@ -23,7 +23,7 @@ export const PALETTES: readonly Palette[] = palettes.map(({ id }) => ({
 
 export {
   createThemeController, currentPalette, currentTheme, initTheme, systemTheme,
-  type ThemeControllerOptions,
+  type ThemeControllerOptions, type CustomPalette, type ThemePaletteId, type ThemePaletteMatrix,
 } from '@sintezza/platform-ui-core'
 
 export { syncThemedFavicon, useThemedFavicon, useTabBadge, type FaviconBadge, type UseThemedFaviconOptions, type UseTabBadgeOptions } from './themed-favicon'

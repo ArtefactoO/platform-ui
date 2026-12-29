@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { uiMessages } from './ui-strings'
+import { languages, languageNames, uiMessages } from './ui-strings'
 
 describe('UI message catalog', () => {
   it.each([
@@ -13,10 +13,11 @@ describe('UI message catalog', () => {
     'saveBarReasonPlaceholder',
     'saveBarReasonRequiredPlaceholder',
     'saveBarReasonHintLabel',
-  ] as const)('defines both translations for %s', key => {
+  ] as const)('defines all translations for %s', key => {
     expect(uiMessages[key]).toEqual({
       ru: expect.stringMatching(/\S/),
       en: expect.stringMatching(/\S/),
+      uz: expect.stringMatching(/\S/),
     })
   })
 
@@ -27,4 +28,14 @@ describe('UI message catalog', () => {
       expect(en.trim(), key).not.toBe('')
     }
   })
+})
+
+it('keeps Uzbek opt-in and preserves interpolation parameters across all translations', () => {
+  const placeholders = (message: string) => message.match(/\{[a-zA-Z0-9_]+\}/g)?.sort() ?? []
+  expect(languages).toEqual(['ru', 'en'])
+  expect(languageNames.uz).toBe("O'zbekcha")
+  for (const [key, { en, uz }] of Object.entries(uiMessages)) {
+    expect(uz.trim(), key).not.toBe('')
+    expect(placeholders(uz), key).toEqual(placeholders(en))
+  }
 })
