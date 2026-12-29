@@ -16,7 +16,7 @@
 | Module | Files | Key Exported Symbols / Notes |
 |---|---:|---|
 | `packages/core/src` | 15 | Общий пакет токенов, иконок, локализации и часовых поясов. — `AdaptivePollOptions` (iface), `AdaptivePollStage` (iface), `CustomTheme` (iface), `FormatDateTimeInTimeZoneOptions` (iface), `I18nOptions` (iface), `RelativeTimeOptions` (iface), `SmartDateTimeOptions` (iface), `ThemeControllerOptions` (iface), `TimeFormatOptions` (iface), `TimeZoneOption` (iface) (+63) |
-| `packages/ui/src` | 99 | React-компоненты на токенах @sintezza/platform-ui-core. Для своих карточек используйте класс `ui-spotlight` и публичные обработчики `spotlightHandlers` из `@sintezza/platform-ui-react`. — `AboutDialogEntry` (iface), `AboutDialogProps` (iface), `AccountMenuAction` (iface), `AccountMenuProps` (iface), `AccountMenuUser` (iface), `AccountTriggerProps` (iface), `ActionPreviewProps` (iface), `AnimatedNumberProps` (iface), `AppShellProps` (iface), `AppShellSidebarContext` (iface) (+304) |
+| `packages/ui/src` | 100 | React-компоненты на токенах @sintezza/platform-ui-core. Для своих карточек используйте класс `ui-spotlight` и публичные обработчики `spotlightHandlers` из `@sintezza/platform-ui-react`. — `AboutDialogEntry` (iface), `AboutDialogProps` (iface), `AccountMenuAction` (iface), `AccountMenuProps` (iface), `AccountMenuUser` (iface), `AccountTriggerProps` (iface), `ActionPreviewProps` (iface), `AnimatedNumberProps` (iface), `AppShellProps` (iface), `AppShellSidebarContext` (iface) (+306) |
 
 ## Frontend
 

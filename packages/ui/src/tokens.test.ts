@@ -80,6 +80,49 @@ function mix(foreground: string, background: string, opacity: number) {
   ).join('')
 }
 
+describe('shared palette surfaces', () => {
+  const neutralRoles = [
+    'bg', 'panel', 'panel2', 'hover', 'line', 'line-strong', 'topline',
+    'text', 'muted', 'faint', 'unmg', 'accent-ink', 'shadow-color',
+  ] as const
+
+  it.each(themeCases.filter(({ id }) => id !== 'orange'))(
+    '$selector shares the neutral base and preserves readable text on selected rows',
+    ({ id, mode, level }) => {
+      const currentLevel = themeTokensByContrast[level]
+      const tokens = currentLevel[id][mode]
+      for (const role of neutralRoles) {
+        expect(tokens[role], role).toBe(currentLevel.signal[mode][role])
+      }
+
+      if (mode === 'light') {
+        expect(tokens.bg).toBe(currentLevel.orange.light.bg)
+        expect(tokens.panel).toBe(currentLevel.orange.light.panel)
+      } else {
+        for (const role of ['bg', 'panel', 'panel2', 'hover', 'text', 'muted'] as const) {
+          const channels = rgb(tokens[role]).map(channel => channel / 255)
+          const min = Math.min(...channels)
+          const max = Math.max(...channels)
+          const lightness = (max + min) / 2
+          const saturation = (max - min) / (1 - Math.abs(2 * lightness - 1))
+          const maxSaturation = role === 'text' ? 0.06 : role === 'muted' ? 0.02 : 0.04
+          expect(saturation, role).toBeLessThanOrEqual(maxSaturation)
+          if (role === 'text' && level === 'balanced') {
+            expect(lightness).toBeGreaterThanOrEqual(0.87)
+            expect(lightness).toBeLessThanOrEqual(0.88)
+          }
+        }
+        if (level !== 'high') expect(contrast(tokens.muted, tokens.panel)).toBeGreaterThanOrEqual(7)
+      }
+
+      for (const surface of CONTENT_SURFACES) {
+        expect(contrast(tokens.text, tokens[surface]), surface).toBeGreaterThanOrEqual(7)
+        expect(contrast(tokens.faint, tokens[surface]), surface).toBeGreaterThanOrEqual(4.7)
+      }
+    },
+  )
+})
+
 describe('theme text contrast contract', () => {
   it.each(THEME_SELECTORS)('%s keeps text readable on semantic fills', (selector) => {
     const values = declarations(selector)

@@ -1,5 +1,6 @@
 import {
   forwardRef,
+  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -44,7 +45,7 @@ import {
   Sun,
 } from './icons'
 import { useModalPopoverPortal } from './modal-popover-portal'
-import { usePopoverSurfaceExit } from './popover-motion'
+import { BEFORE_REPLAYED_SELECT_PRESS, usePopoverSurfaceExit } from './popover-motion'
 import { Select } from './select'
 import { Tabs } from './tabs'
 import { createThemeController, currentTheme, initTheme, runThemeTransition, type ThemeControllerOptions } from './theme'
@@ -213,13 +214,29 @@ export function AccountMenu<L extends string = Language>({
   const languageControl = useUILanguageControl<LanguageCode>()
   const timezoneContext = useOptionalTimezone()
   const { trigger, triggerRef, container } = useModalPopoverPortal()
-  const surfaceExit = usePopoverSurfaceExit(trigger)
+  const { ref: exitRef, onCloseAutoFocus } = usePopoverSurfaceExit(trigger)
+  const contentRef = useRef<HTMLDivElement | null>(null)
+  const setContent = useCallback((element: HTMLDivElement | null) => {
+    contentRef.current = element
+    exitRef(element)
+  }, [exitRef])
   const [uncontrolledOpen, setUncontrolledOpen] = useState(defaultOpen ?? false)
   const open = controlledOpen ?? uncontrolledOpen
-  const setOpen = (next: boolean) => {
+  const setOpen = useCallback((next: boolean) => {
     if (controlledOpen === undefined) setUncontrolledOpen(next)
     onOpenChange?.(next)
-  }
+  }, [controlledOpen, onOpenChange])
+
+  useEffect(() => {
+    if (!open || !trigger) return
+    const doc = trigger.ownerDocument
+    const dismissFromOutside = (event: Event) => {
+      const content = contentRef.current
+      if (content && !event.composedPath().includes(content)) setOpen(false)
+    }
+    doc.addEventListener(BEFORE_REPLAYED_SELECT_PRESS, dismissFromOutside)
+    return () => doc.removeEventListener(BEFORE_REPLAYED_SELECT_PRESS, dismissFromOutside)
+  }, [open, setOpen, trigger])
 
   const { paletteStorageKey, themeStorageKey, contrastStorageKey, defaultPalette, customThemeStorageKey, recentCustomThemesStorageKey, cookieDomain } = themeOptions ?? {}
   const normalizedThemeOptions = useMemo<ThemeControllerOptions | null>(
@@ -374,7 +391,7 @@ export function AccountMenu<L extends string = Language>({
         </PopoverPrimitive.Trigger>
         <PopoverPrimitive.Portal container={container}>
           <PopoverPrimitive.Content
-            ref={surfaceExit.ref}
+            ref={setContent}
             side={isSidebar ? 'top' : 'bottom'}
             align={isSidebar ? 'start' : 'end'}
             sideOffset={6}
@@ -399,7 +416,7 @@ export function AccountMenu<L extends string = Language>({
               const target = pendingDialogRef.current
               const pendingAction = pendingActionRef.current
               if (!target && !pendingAction) {
-                surfaceExit.onCloseAutoFocus(event)
+                onCloseAutoFocus(event)
                 return
               }
               pendingDialogRef.current = null
@@ -469,11 +486,11 @@ export function AccountMenu<L extends string = Language>({
                         <InlineRadioGroup
                           label={t('themeMode')}
                           value={preferences.theme}
-                          onValueChange={(theme) => {
+                          onValueChange={(theme, origin) => {
                             runThemeTransition(() => {
                               controller.applyTheme(theme)
                               setPreferences((current) => (current ? { ...current, theme } : controller.readPreferences()))
-                            }, document.activeElement instanceof HTMLElement ? document.activeElement : null)
+                            }, origin)
                           }}
                           items={SCHEME_OPTIONS.map(({ value, labelKey, Icon }) => ({
                             value,
@@ -572,11 +589,11 @@ export function AccountMenu<L extends string = Language>({
                             className="min-w-0 w-[196px]"
                             label={t('themeContrast')}
                             value={preferences.contrast}
-                            onValueChange={(contrast) => {
+                            onValueChange={(contrast, origin) => {
                               runThemeTransition(() => {
                                 controller.applyContrast(contrast)
                                 setPreferences((current) => (current ? { ...current, contrast } : controller.readPreferences()))
-                              }, document.activeElement instanceof HTMLElement ? document.activeElement : null)
+                              }, origin)
                             }}
                             items={CONTRAST_OPTIONS.map(({ value, labelKey }) => ({
                               value,

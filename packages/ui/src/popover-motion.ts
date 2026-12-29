@@ -1,6 +1,8 @@
 import { useCallback, useRef, useState, type RefObject } from 'react'
 import { focusModalContent, focusReopenedPopover } from './modal-focus'
 
+export const BEFORE_REPLAYED_SELECT_PRESS = 'ui-before-replayed-select-press'
+
 function focusReopenedSurface(surface: HTMLElement) {
   // Repeat the Radix autofocus event when Presence reuses the mounted surface.
   let target: HTMLElement | null
