@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext } from 'react'
 import { localeName, translateMessage, type Language, type LanguageCode, type MessageValues } from './messages.mjs'
-import { uiMessages } from './ui-messages'
+import { uiMessages } from './ui-strings'
 
 type UIMessageKey = keyof typeof uiMessages
 export type UIMessageOverrides<Lang extends string = LanguageCode> = Partial<Record<UIMessageKey, Partial<Record<Lang, string>>>>

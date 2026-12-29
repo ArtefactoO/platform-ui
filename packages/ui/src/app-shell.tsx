@@ -1,66 +1,14 @@
 import { useCallback, useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } from 'react'
-import { motion } from 'motion/react'
 import { useUIStrings } from '@sintezza/platform-ui-core/i18n'
 import { cn } from './cn'
 import { AppSwitcher, type AppSwitcherProps } from './app-switcher'
 import { Drawer } from './drawer'
 import { IconButton } from './icon-button'
 import { Menu } from './icons'
-import { motionTransition, useReducedMotion } from './motion'
+import { MobileBottomNav, type SidebarNavItem } from './sidebar-nav'
 import { useToastTopOffset } from './use-toast-top-offset'
 
-export interface SidebarNavItem {
-  id: string
-  label: ReactNode
-  href: string
-  icon?: ReactNode
-  onClick?: (event: MouseEvent<HTMLAnchorElement>) => void
-}
-
-export interface SidebarNavProps {
-  items: readonly SidebarNavItem[]
-  activeId?: string
-  label?: string
-  className?: string
-}
-
-export function SidebarNav({ items, activeId, label, className }: SidebarNavProps) {
-  const { t } = useUIStrings()
-  const marker = useId()
-  const reducedMotion = useReducedMotion()
-  return (
-    <nav aria-label={label ?? t('navigation')} className={className}>
-      <ul className="space-y-1">
-        {items.map(({ id, label, href, icon, onClick }) => {
-          const active = id === activeId
-          return (
-            <li key={id}>
-              <a
-                href={href}
-                onClick={onClick}
-                aria-current={active ? 'page' : undefined}
-                className={cn(
-                  'ui-touch-target relative isolate flex min-h-9 min-w-0 items-center gap-2 rounded-md px-3 py-1.5 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus',
-                  active ? 'font-medium text-accent-text' : 'text-muted hover:bg-hover hover:text-text',
-                )}
-              >
-                {active && <motion.span
-                  aria-hidden="true"
-                  data-slot="sidebar-nav-active"
-                  layoutId={reducedMotion ? undefined : marker}
-                  transition={motionTransition('layout', reducedMotion)}
-                  className="pointer-events-none absolute inset-0 -z-10 rounded-md border border-[color:var(--selection-outline)] bg-selected"
-                />}
-                {icon != null && <span aria-hidden="true" className="shrink-0 [&>svg]:size-4">{icon}</span>}
-                <span className="min-w-0 [overflow-wrap:anywhere]">{label}</span>
-              </a>
-            </li>
-          )
-        })}
-      </ul>
-    </nav>
-  )
-}
+export { SidebarNav, type SidebarNavGroup, type SidebarNavItem, type SidebarNavProps } from './sidebar-nav'
 
 export interface SidebarBrandProps {
   title: ReactNode
@@ -158,6 +106,8 @@ export interface AppShellProps {
   topbar?: ReactNode
   mobileBrand?: ReactNode
   mobileActions?: ReactNode
+  mobileBottomNav?: readonly SidebarNavItem[]
+  mobileBottomNavActiveId?: string
   navigationLabel?: string
   skipLabel?: string
   mainId?: string
@@ -176,6 +126,8 @@ export function AppShell({
   topbar,
   mobileBrand,
   mobileActions,
+  mobileBottomNav,
+  mobileBottomNavActiveId,
   navigationLabel,
   skipLabel,
   mainId,
@@ -191,6 +143,7 @@ export function AppShell({
 
   const closeNavigation = useCallback(() => setNavigationOpen(false), [])
   const hasSidebar = sidebar != null
+  const showMobileDrawer = hasSidebar && !mobileBottomNav?.length
   const hasTopbar = topbar != null
   const sidebarOnly = hasSidebar && !hasTopbar
   const hasAppSwitcher = Boolean(appSwitcher?.apps.length)
@@ -199,7 +152,11 @@ export function AppShell({
   useToastTopOffset(headerRef, showHeader)
 
   useEffect(() => {
-    if (!hasSidebar || typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+    if (!showMobileDrawer) {
+      setNavigationOpen(false)
+      return
+    }
+    if (typeof window.matchMedia !== 'function') {
       return
     }
     const media = window.matchMedia('(min-width: 1024px)')
@@ -213,7 +170,7 @@ export function AppShell({
     }
     media.addListener(handleChange)
     return () => media.removeListener(handleChange)
-  }, [hasSidebar])
+  }, [showMobileDrawer])
 
   const desktopCtx: AppShellSidebarContext = { mobile: false, closeNavigation }
   const mobileCtx: AppShellSidebarContext = { mobile: true, closeNavigation }
@@ -237,9 +194,9 @@ export function AppShell({
       <div data-slot="app-shell-sidebar-search" className="shrink-0 px-3 pt-3 pb-1">{content}</div>
     )
   }
-  const mobileSearch = hasSidebar ? sidebarSearchContent(mobileCtx) : null
+  const mobileSearch = showMobileDrawer ? sidebarSearchContent(mobileCtx) : null
   const desktopFooter = resolveSidebarSlot(sidebarFooter, desktopCtx)
-  const mobileFooter = resolveSidebarSlot(sidebarFooter, mobileCtx)
+  const mobileFooter = showMobileDrawer ? resolveSidebarSlot(sidebarFooter, mobileCtx) : null
 
   return (
     <div
@@ -301,7 +258,7 @@ export function AppShell({
                 : 'min-h-14 flex-wrap px-3 py-2 sm:px-4',
             )}
           >
-            {hasSidebar && (
+            {showMobileDrawer && (
               <IconButton
                 className="lg:hidden"
                 label={t('openNavigation')}
@@ -334,7 +291,10 @@ export function AppShell({
           {children}
         </main>
       </div>
-      {hasSidebar && (
+      {mobileBottomNav && mobileBottomNav.length > 0 && (
+        <MobileBottomNav items={mobileBottomNav} activeId={mobileBottomNavActiveId} label={navigationLabel} />
+      )}
+      {showMobileDrawer && (
         <Drawer
           open={navigationOpen}
           onClose={closeNavigation}

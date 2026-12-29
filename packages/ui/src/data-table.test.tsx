@@ -1,6 +1,8 @@
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
+import { CopyButton } from './copy-button'
+import { Checkbox } from './toggles'
 import { DataTable, type ColumnDef, type SortingState } from './data-table'
 
 const rows = [
@@ -15,6 +17,38 @@ const columns: ColumnDef<(typeof rows)[number]>[] = [
 const base = { label: 'Events', rows, columns, getRowId: ({ id }: (typeof rows)[number]) => id }
 
 describe('data table controls', () => {
+  it('anchors live copy announcements inside the horizontal scroll container', () => {
+    render(<DataTable {...base} columns={[...columns, {
+      id: 'copy', header: 'Copy',
+      cell: ({ row }) => <CopyButton value={row.original.name} />,
+    }]} />)
+    const region = screen.getByRole('region', { name: 'Events' })
+    expect(region).toHaveClass('relative', 'overflow-x-auto')
+    for (const live of within(region).getAllByRole('status')) {
+      expect(live.parentElement).toHaveClass('relative', 'inline-flex')
+    }
+  })
+
+  it('selects sorted visible rows by physical keys and keeps open and clear separate', () => {
+    const select = vi.fn()
+    const open = vi.fn()
+    const clear = vi.fn()
+    render(<DataTable {...base} keyboardNavigation onRowSelect={select} onRowClick={open} onClearSelection={clear}
+      defaultSorting={[{ id: 'name', desc: false }]} />)
+    const region = screen.getByRole('region')
+    region.focus()
+    fireEvent.keyDown(region, { key: 'ArrowDown', code: 'ArrowDown' })
+    expect(select).toHaveBeenLastCalledWith(rows[0])
+    fireEvent.keyDown(region, { key: 'о', code: 'KeyJ' })
+    expect(select).toHaveBeenLastCalledWith(rows[2])
+    expect(screen.getByRole('row', { name: /Queue throughput/ })).toHaveAttribute('aria-selected', 'true')
+    expect(open).not.toHaveBeenCalled()
+    fireEvent.keyDown(region, { key: 'Enter', code: 'Enter' })
+    expect(open).toHaveBeenCalledExactlyOnceWith(rows[2])
+    fireEvent.keyDown(region, { key: 'Escape', code: 'Escape' })
+    expect(clear).toHaveBeenCalledOnce()
+  })
+
   it('uses the initial sort and delegates controlled updates to the caller', async () => {
     const changed = vi.fn()
     const descending: SortingState = [{ id: 'name', desc: true }]
@@ -147,4 +181,38 @@ it.each([undefined, 108])('clamps a narrow stored width before rendering and per
       columnSizing: { name: minSize ?? 96 }, sorting: [{ id: 'name', desc: false }],
     })
   } finally { localStorage.removeItem(key) }
+})
+
+it('lets embedded actions work without activating their row, including a checkbox label', async () => {
+  const user = userEvent.setup()
+  const open = vi.fn()
+  const select = vi.fn()
+  const checked = vi.fn()
+  const action = vi.fn()
+  const copied = vi.fn().mockResolvedValue(undefined)
+  const writeText = vi.spyOn(navigator.clipboard, 'writeText').mockImplementation(copied)
+  try {
+    render(<DataTable {...base} rows={[rows[0]]} keyboardNavigation onRowClick={open} onRowSelect={select} columns={[
+      ...columns,
+      { id: 'actions', header: 'Actions', cell: () => <>
+        <Checkbox label="Select event" onCheckedChange={checked} />
+        <CopyButton value="Queue latency" label="Copy event" />
+        <button type="button" onClick={action}>Inspect event</button>
+      </> },
+    ]} />)
+    const row = screen.getByRole('row', { name: /Queue latency/ })
+    expect(row).toHaveAttribute('tabindex', '-1')
+    await user.click(screen.getByText('Select event'))
+    await user.click(screen.getByRole('checkbox', { name: 'Select event' }))
+    await user.click(screen.getByRole('button', { name: 'Copy event' }))
+    await user.click(screen.getByRole('button', { name: 'Inspect event' }))
+    expect(checked.mock.calls).toEqual([[true], [false]])
+    expect(copied).toHaveBeenCalledExactlyOnceWith('Queue latency')
+    expect(action).toHaveBeenCalledOnce()
+    expect(open).not.toHaveBeenCalled()
+    expect(select).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('cell', { name: 'Queue latency' }))
+    expect(open).toHaveBeenCalledExactlyOnceWith(rows[0])
+    expect(select).toHaveBeenCalledExactlyOnceWith(rows[0])
+  } finally { writeText.mockRestore() }
 })

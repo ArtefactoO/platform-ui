@@ -47,3 +47,9 @@ React-интеграции доступны в `@sintezza/platform-ui-core/icons
 `--shadow-floating` остается псевдонимом уровня 2.
 
 `formatRelative(date, { locale, now })` форматирует время относительно текущего момента. `formatDuration(ms, { locale })` показывает до двух значащих единиц длительности. `formatSmartDateTime(date, { locale, timeZone, now })` показывает часы и минуты для сегодняшней даты, для других дат добавляет число и месяц. Все три функции поддерживают `ru` и `en`.
+
+## Состояние первого входа
+
+`isFirstRunSetupDone` и `markFirstRunSetupDone` используют ключ `platform-ui:setup-done`. С общим `cookieDomain` завершение первого входа видно на соседних поддоменах. Локальное хранилище служит запасным вариантом.
+
+`readOnboardingState` и `writeOnboardingState` принимают `appId` и необязательный `userId`. Используйте стабильный идентификатор аккаунта, например непрозрачный `sub`. Ключ для `localStorage` включает хэш идентификатора. Состояние хранит ID завершенных туров и просмотренных подсказок.

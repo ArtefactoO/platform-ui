@@ -36,7 +36,7 @@ export function Checkbox({ label, className, disabled, ...props }: CheckboxProps
   return (
     <ToggleWithLabel label={label} disabled={disabled}>
       <CheckboxPrimitive.Root {...props} disabled={disabled} className={cn(toggleClassName, 'size-7', className)}>
-        <span aria-hidden="true" className="grid size-4 place-items-center rounded border border-focus bg-panel2 group-data-[state=checked]:bg-accent group-data-[state=indeterminate]:bg-accent">
+        <span aria-hidden="true" className="grid size-4 place-items-center rounded border border-control bg-panel2 group-hover:border-control-hover group-data-[state=checked]:border-accent group-data-[state=checked]:bg-accent group-data-[state=indeterminate]:border-accent group-data-[state=indeterminate]:bg-accent">
           <CheckboxPrimitive.Indicator className="group/mark text-accent-ink">
             <Check className="size-3 group-data-[state=indeterminate]/mark:hidden" />
             <Minus className="hidden size-3 group-data-[state=indeterminate]/mark:block" />

@@ -1,11 +1,11 @@
 import { useUIStrings } from '@sintezza/platform-ui-core/i18n'
 import { AnimatePresence, motion } from 'motion/react'
 import { createContext, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import type { Dispatch, ReactNode, RefObject, SetStateAction } from 'react'
+import type { Dispatch, KeyboardEvent as ReactKeyboardEvent, ReactNode, RefObject, SetStateAction } from 'react'
 import { createPortal } from 'react-dom'
 import { Button } from './button'
 import { cn } from './cn'
-import { ChevronUp, Info } from './icons'
+import { Check, ChevronUp, Info } from './icons'
 import { Input } from './input'
 import { Kbd } from './kbd'
 import { ModalSaveBarContext } from './modal-save-bar'
@@ -20,6 +20,8 @@ export interface SaveBarReason {
   placeholder?: string
   /** Locks saving when the trimmed value is empty. */
   required?: boolean
+  /** Allow the optional reason to collapse. */
+  collapsible?: boolean
   /** Locks saving when consumer validation fails. */
   invalid?: boolean
   hint?: string
@@ -28,8 +30,21 @@ export interface SaveBarReason {
   id?: string
 }
 
+export interface SaveBarConfirm {
+  /** Exact text required to enable saving. */
+  expected: string
+  label?: ReactNode
+  placeholder?: string
+  disabled?: boolean
+  /** Optional controlled value. Otherwise, closing or discarding clears the input. */
+  value?: string
+  onChange?: (value: string) => void
+  id?: string
+}
+
 export interface SaveBarProps {
   open: boolean
+  beforeUnload?: boolean
   message?: ReactNode
   onSave: () => void
   saveLabel?: ReactNode
@@ -40,6 +55,7 @@ export interface SaveBarProps {
   disabled?: boolean
   saveDisabled?: boolean
   reason?: SaveBarReason
+  confirm?: SaveBarConfirm
   tone?: 'default' | 'danger'
   /** Display only. Enable hotkey to register Mod+S for the default tone. */
   shortcut?: string
@@ -101,6 +117,7 @@ function canHandleKey(bar: HTMLElement, event: KeyboardEvent) {
 
 export function SaveBar({
   open,
+  beforeUnload = false,
   message,
   onSave,
   saveLabel,
@@ -111,6 +128,7 @@ export function SaveBar({
   disabled = false,
   saveDisabled = false,
   reason,
+  confirm,
   tone = 'default',
   shortcut,
   'aria-keyshortcuts': keyShortcuts,
@@ -126,6 +144,16 @@ export function SaveBar({
   const reducedMotion = useReducedMotion()
   const id = useId()
   const diffId = `${id}-diff`
+  const confirmId = confirm?.id ?? `${id}-confirm`
+  const reasonPanelId = `${id}-reason`
+  const reasonInputRef = useRef<HTMLInputElement>(null)
+  const focusReason = useRef(false)
+  const [confirmDraft, setConfirmDraft] = useState('')
+  const [reasonExpanded, setReasonExpanded] = useState<boolean | null>(null)
+  const confirmValue = confirm?.value ?? confirmDraft
+  const confirmMatches = confirm !== undefined && confirmValue.trim() === confirm.expected
+  const canCollapseReason = Boolean(reason?.collapsible && !reason.required)
+  const reasonOpen = !canCollapseReason || (reasonExpanded ?? Boolean(reason?.value.trim()))
   const group = useContext(SaveBarGroupContext)
   const setOrder = group?.setOrder
   const modalSlot = useContext(ModalSaveBarContext)
@@ -137,7 +165,7 @@ export function SaveBar({
   const inModal = modalTarget !== undefined
   const hotkeyEnabled = hotkey && tone !== 'danger'
   const reasonBlocked = Boolean(reason && ((reason.required && !reason.value.trim()) || reason.invalid))
-  const isSaveDisabled = disabled || saveDisabled || saving || reasonBlocked
+  const isSaveDisabled = disabled || saveDisabled || saving || reasonBlocked || (confirm !== undefined && !confirmMatches)
   const barRef = useRef<HTMLElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
   const [expanded, setExpanded] = useState(false)
@@ -148,6 +176,39 @@ export function SaveBar({
   const macShortcut = /Mac|iPhone|iPad|iPod/.test(globalThis.navigator?.platform ?? '')
   const resolvedShortcut = shortcut ?? (hotkeyEnabled ? (macShortcut ? '⌘S' : 'Ctrl+S') : undefined)
   const resolvedKeyShortcuts = keyShortcuts ?? (hotkeyEnabled ? 'Control+S Meta+S' : undefined)
+
+  useEffect(() => {
+    if (open) return
+    setConfirmDraft('')
+    setReasonExpanded(null)
+    focusReason.current = false
+  }, [open])
+
+  useLayoutEffect(() => {
+    if (!visible || !reasonOpen || !focusReason.current) return
+    focusReason.current = false
+    reasonInputRef.current?.focus({ preventScroll: true })
+  }, [visible, reasonOpen, modalTarget])
+
+  function handleFieldEnter(event: ReactKeyboardEvent<HTMLInputElement>) {
+    if (event.key !== 'Enter') return
+    const wasDefaultPrevented = event.defaultPrevented
+    event.preventDefault()
+    if (wasDefaultPrevented || event.nativeEvent.isComposing || event.repeat ||
+        event.shiftKey || event.altKey || event.ctrlKey || event.metaKey ||
+        tone === 'danger' || isSaveDisabled) return
+    onSave()
+  }
+
+  useEffect(() => {
+    if (!open || !beforeUnload) return
+    const preventUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault()
+      event.returnValue = ''
+    }
+    window.addEventListener('beforeunload', preventUnload)
+    return () => window.removeEventListener('beforeunload', preventUnload)
+  }, [open, beforeUnload])
 
   useLayoutEffect(() => {
     if (!open || !anchor || !register) return
@@ -164,7 +225,7 @@ export function SaveBar({
       const timer = window.setTimeout(() => {
         bar.removeAttribute('data-nudging')
         clearNudge = undefined
-      }, 320)
+      }, 520)
       clearNudge = () => {
         window.clearTimeout(timer)
         bar.removeAttribute('data-nudging')
@@ -278,6 +339,25 @@ export function SaveBar({
     </>
   )
 
+  const reasonToggle = canCollapseReason && (
+    <Button
+      size="sm"
+      variant="ghost"
+      aria-expanded={reasonOpen}
+      aria-controls={reasonPanelId}
+      className="shrink-0 px-1.5"
+      onClick={event => {
+        if (reasonOpen && reasonInputRef.current === event.currentTarget.ownerDocument.activeElement) {
+          event.currentTarget.focus({ preventScroll: true })
+        }
+        focusReason.current = !reasonOpen
+        setReasonExpanded(!reasonOpen)
+      }}
+    >
+      {t(reasonOpen ? 'saveBarHideReason' : 'saveBarAddReason')}
+    </Button>
+  )
+
   const bar = visible && (
     <motion.aside
       ref={barRef}
@@ -285,16 +365,11 @@ export function SaveBar({
       data-tone={tone}
       aria-label={t('unsavedChanges')}
       className={cn(
-        'fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 w-max max-w-[calc(100%-1.5rem)] -translate-x-1/2',
+        'fixed bottom-[var(--ui-save-bar-bottom)] left-1/2 w-max max-w-[calc(100%-1.5rem)] -translate-x-1/2',
         inModal ? 'z-[60]' : 'z-40',
-        'flex flex-col rounded-xl border px-2.5 py-1.5 sm:px-3',
-        reason && 'min-w-[min(calc(100%-1.5rem),28rem)] max-w-[min(calc(100%-1.5rem),40rem)]',
-        tone === 'default' && cn(
-          'bg-[color:color-mix(in_srgb,var(--panel2)_86%,transparent)] backdrop-blur-md',
-          'border-[color:color-mix(in_srgb,var(--accent)_38%,var(--line-strong))]',
-          '[[data-theme=light]_&]:[--save-bar-halo-opacity:20%]',
-          'shadow-[var(--highlight-inset),var(--elevation-4),0_0_26px_-4px_color-mix(in_srgb,var(--accent)_var(--save-bar-halo-opacity,26%),transparent)]',
-        ),
+        'flex flex-col rounded-xl border bg-panel2 px-2.5 py-1.5 shadow-[var(--elevation-4)] sm:px-3',
+        (reason || confirm) && 'min-w-[min(calc(100%-1.5rem),28rem)] max-w-[min(calc(100%-1.5rem),40rem)]',
+        tone === 'default' && 'border-[color:color-mix(in_srgb,var(--accent)_38%,var(--line-strong))]',
         className,
       )}
       initial={reducedMotion ? false : { opacity: 0, y: motionOffset }}
@@ -302,43 +377,80 @@ export function SaveBar({
       exit={{ opacity: 0, y: motionOffset }}
       transition={motionTransition('feedback', reducedMotion)}
     >
-      {reason && (
-        <div data-slot="save-bar-reason" className="mb-1.5 flex items-center gap-1.5 border-b border-line/60 pb-1.5">
-          <Input
-            type="text"
-            id={reason.id}
-            className="h-8 min-w-0 flex-1 text-xs placeholder:text-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus aria-invalid:border-danger sm:text-sm"
-            aria-label={reason.label ?? t('saveBarReason')}
-            aria-required={reason.required || undefined}
-            aria-invalid={reason.invalid || undefined}
-            placeholder={reason.placeholder ?? t(reason.required ? 'saveBarReasonRequiredPlaceholder' : 'saveBarReasonPlaceholder')}
-            maxLength={reason.maxLength}
-            disabled={disabled || saving || reason.disabled}
-            value={reason.value}
-            onChange={event => reason.onChange(event.currentTarget.value)}
-            onKeyDown={event => {
-              if (event.key !== 'Enter') return
-              const wasDefaultPrevented = event.defaultPrevented
-              event.preventDefault()
-              if (wasDefaultPrevented || event.nativeEvent.isComposing || event.repeat ||
-                  event.shiftKey || event.altKey || event.ctrlKey || event.metaKey ||
-                  tone === 'danger' || isSaveDisabled) return
-              onSave()
-            }}
-          />
-          {reason.hint && (
-            <Tooltip content={reason.hint} getContainer={() => barRef.current?.parentElement}>
-              {description => (
-                <Button {...description} size="sm" variant="ghost" className="size-8 px-0"
-                  aria-label={t('saveBarReasonHintLabel')}>
-                  <Info aria-hidden="true" className="size-3.5" />
-                </Button>
-              )}
-            </Tooltip>
-          )}
+      {confirm && (
+        <div data-slot="save-bar-confirm" className={cn('mb-1.5 grid min-w-0 gap-1', !(reason && reasonOpen) && 'border-b border-line/60 pb-1.5')}>
+          <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-2">
+            <label htmlFor={confirmId} className="min-w-0 flex-1 text-xs font-medium text-text [overflow-wrap:anywhere]">
+              {confirm.label ?? t('saveBarConfirmLabel', { expected: confirm.expected })}
+            </label>
+            {reasonToggle}
+          </div>
+          <div className="relative min-w-0">
+            <Input
+              type="text"
+              id={confirmId}
+              autoComplete="off"
+              spellCheck={false}
+              data-1p-ignore=""
+              className={cn('font-mono pr-9 text-xs placeholder:text-muted sm:text-sm', confirmMatches && 'border-ok focus:border-ok')}
+              placeholder={confirm.placeholder}
+              disabled={disabled || saving || confirm.disabled}
+              value={confirmValue}
+              onChange={event => {
+                const value = event.currentTarget.value
+                if (confirm.value === undefined) setConfirmDraft(value)
+                confirm.onChange?.(value)
+              }}
+              onKeyDown={handleFieldEnter}
+            />
+            {confirmMatches && <Check
+              aria-hidden="true"
+              data-slot="save-bar-confirm-match"
+              className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-ok"
+            />}
+          </div>
         </div>
       )}
-      <div className="flex flex-nowrap items-center gap-2 sm:gap-2.5">
+      {reason && (
+        <div
+          id={canCollapseReason ? reasonPanelId : undefined}
+          data-slot="save-bar-reason"
+          hidden={!reasonOpen}
+          className="mb-1.5 flex items-center gap-1.5 border-b border-line/60 pb-1.5"
+        >
+          {reasonOpen && <>
+            <Input
+              ref={reasonInputRef}
+              type="text"
+              id={reason.id}
+              className="h-8 min-w-0 flex-1 text-xs placeholder:text-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus aria-invalid:border-danger sm:text-sm"
+              aria-label={reason.label ?? t('saveBarReason')}
+              aria-required={reason.required || undefined}
+              aria-invalid={reason.invalid || undefined}
+              placeholder={reason.placeholder ?? t(reason.required ? 'saveBarReasonRequiredPlaceholder' : 'saveBarReasonPlaceholder')}
+              maxLength={reason.maxLength}
+              disabled={disabled || saving || reason.disabled}
+              value={reason.value}
+              onFocus={() => {
+                if (canCollapseReason && reasonExpanded === null) setReasonExpanded(true)
+              }}
+              onChange={event => reason.onChange(event.currentTarget.value)}
+              onKeyDown={handleFieldEnter}
+            />
+            {reason.hint && (
+              <Tooltip content={reason.hint} getContainer={() => barRef.current?.parentElement}>
+                {description => (
+                  <Button {...description} size="sm" variant="ghost" className="size-8 px-0"
+                    aria-label={t('saveBarReasonHintLabel')}>
+                    <Info aria-hidden="true" className="size-3.5" />
+                  </Button>
+                )}
+              </Tooltip>
+            )}
+          </>}
+        </div>
+      )}
+      <div className={cn('flex items-center gap-2 sm:gap-2.5', !confirm && canCollapseReason ? 'flex-wrap' : 'flex-nowrap')}>
         {hasDiff ? (
           <button
             ref={triggerRef}
@@ -368,9 +480,13 @@ export function SaveBar({
             </>}
           </div>
         )}
+        {!confirm && reasonToggle}
         <div className="ml-auto flex shrink-0 items-center gap-2 whitespace-nowrap">
           {onDiscard !== undefined && (
-            <Button size="sm" variant="ghost" onClick={onDiscard} disabled={disabled || saving || discardDisabled}>
+            <Button size="sm" variant="ghost" onClick={confirm && confirm.value === undefined ? () => {
+              setConfirmDraft('')
+              onDiscard()
+            } : onDiscard} disabled={disabled || saving || discardDisabled}>
               {discardLabel ?? t('discard')}
             </Button>
           )}

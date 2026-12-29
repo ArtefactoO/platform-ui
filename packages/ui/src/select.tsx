@@ -117,7 +117,7 @@ export function Select({
         ref={triggerRef}
         {...focus}
         className={cn(
-          'ui-touch-target flex h-8 w-full items-center justify-between gap-2 rounded-md border border-line-strong bg-panel2 px-3 text-left text-sm text-text data-[placeholder]:text-faint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:opacity-50',
+          'ui-touch-target flex h-8 w-full items-center justify-between gap-2 rounded-md border border-control bg-panel2 px-3 hover:border-control-hover focus-visible:border-accent text-left text-sm text-text data-[placeholder]:text-faint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:opacity-50',
           className,
         )}
       >

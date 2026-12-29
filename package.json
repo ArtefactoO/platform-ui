@@ -9,7 +9,7 @@
   "scripts": {
     "build": "pnpm -r run build",
     "typecheck": "tsc -p tsconfig.json",
-    "check:consumer-types": "tsc --ignoreConfig --strict --skipLibCheck --moduleResolution bundler --module esnext --target es2022 --jsx react-jsx --noEmit scripts/check-i18n-types.tsx scripts/check-data-table-types.ts scripts/check-motion-types.tsx scripts/check-input-types.tsx",
+    "check:consumer-types": "tsc --ignoreConfig --strict --skipLibCheck --moduleResolution bundler --module esnext --target es2022 --jsx react-jsx --noEmit scripts/check-i18n-types.tsx scripts/check-data-table-types.ts scripts/check-motion-types.tsx scripts/check-input-types.tsx scripts/check-operator-extensions.tsx",
     "test": "vitest run",
     "pack:check": "node scripts/check-pack.mjs",
     "storybook": "storybook dev -p 6006",

@@ -1,5 +1,6 @@
 import { useId, type ReactNode } from 'react'
 import { useUIStrings } from '@sintezza/platform-ui-core/i18n'
+import { Button } from './button'
 import { cn } from './cn'
 import type { StatusTone } from './status-badge'
 import { statusFill } from './status-strip'
@@ -60,31 +61,78 @@ export interface SegmentedMeterProps {
   showLegend?: boolean
   size?: 'sm' | 'md'
   className?: string
+  selectedId?: string | null
+  onSelect?: (id: string | null) => void
 }
 
-export function SegmentedMeter({ segments, label, showLegend, size = 'md', className }: SegmentedMeterProps) {
+export function SegmentedMeter({
+  segments, label, showLegend, size = 'md', className, selectedId, onSelect,
+}: SegmentedMeterProps) {
   const { t, locale } = useUIStrings()
-  const normalized = segments.map(segment => ({
+  const normalized = segments.map((segment, index) => ({
     ...segment,
+    label: segment.label ?? t('meterSegment', { number: index + 1 }),
     value: Number.isFinite(segment.value) ? Math.max(0, segment.value) : 0,
   }))
   const scale = normalized.reduce((max, segment) => Math.max(max, segment.value), 0) || 1
+  const interactive = onSelect !== undefined
+  const selectedSegment = interactive ? normalized.find(({ id }) => id === selectedId) : undefined
+  const active = selectedSegment !== undefined
+  const focusClass = 'focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-focus'
 
   return (
     <div role="group" aria-label={label ?? t('distribution')} className={cn('min-w-0', className)}>
-      <div aria-hidden="true" className={cn('flex gap-px overflow-hidden rounded-full bg-panel2', trackHeight[size])}>
-        {normalized.filter(({ value }) => value > 0).map(({ id, tone, value }) => (
+      <div aria-hidden={interactive ? undefined : true} className={cn('flex gap-px rounded-full', interactive ? 'min-h-6' : 'overflow-hidden bg-panel2', trackHeight[size])}>
+        {normalized.filter(({ value }) => value > 0).map(({ id, tone, value, label: name }) => interactive ? (
+          <button
+            key={id}
+            type="button"
+            aria-label={name}
+            aria-pressed={id === selectedId}
+            onClick={() => onSelect(id === selectedId ? null : id)}
+            ref={element => { if (element) element.style.flex = value / scale + ' 1 0%' }}
+            className={cn(
+              'group flex min-w-0 cursor-pointer items-center rounded-sm outline-offset-1 first:rounded-l-full last:rounded-r-full',
+              focusClass,
+            )}
+          >
+            <span aria-hidden="true" className={cn(
+              'w-full rounded-[inherit]', trackHeight[size], statusFill[tone],
+              active && (id === selectedId ? 'ring-2 ring-text' : 'opacity-40 group-hover:opacity-70'),
+            )} />
+          </button>
+        ) : (
           <span key={id} className={statusFill[tone]} style={{ flex: value / scale + ' 1 0%' }} />
         ))}
       </div>
+      {onSelect && showLegend === false && selectedSegment?.value === 0 && (
+        <Button type="button" size="sm" variant="outline" aria-pressed onClick={() => onSelect(null)}>
+          {t('bulkClear')}
+        </Button>
+      )}
       {normalized.length > 0 && (
-        <ul role="list" className={showLegend ? 'mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted' : 'sr-only'}>
-          {normalized.map(({ id, label: name, tone, value }, index) => (
-            <li key={id} className="inline-flex max-w-full items-center gap-1.5 [overflow-wrap:anywhere]">
+        <ul role="list" className={(showLegend ?? interactive) ? 'mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted' : 'sr-only'}>
+          {normalized.map(({ id, label: name, tone, value }) => {
+            const selected = id === selectedId
+            const content = <>
               <span aria-hidden="true" className={cn('size-1.5 shrink-0 rounded-full', statusFill[tone])} />
-              <span>{name ?? t('meterSegment', { number: index + 1 })} <span className="tabular-nums text-text">{value.toLocaleString(locale)}</span></span>
-            </li>
-          ))}
+              <span>{name} <span className={cn('tabular-nums', (!active || selected) && 'text-text')}>{value.toLocaleString(locale)}</span></span>
+            </>
+            const classes = 'inline-flex max-w-full items-center gap-1.5 [overflow-wrap:anywhere]'
+            return interactive && showLegend !== false ? (
+              <li key={id} className="min-w-0">
+                <button
+                  type="button"
+                  aria-pressed={selected}
+                  disabled={value === 0 && !selected}
+                  onClick={() => onSelect(selected ? null : id)}
+                  className={cn(classes, focusClass, 'min-h-6 rounded px-1 hover:bg-hover', selected && 'bg-selected text-text ring-1 ring-text')}
+                >
+                  {content}
+                </button>
+              </li>
+            ) : <li key={id} className={classes}>{content}</li>
+          })}
         </ul>
       )}
     </div>

@@ -33,6 +33,7 @@ export interface DialogProps {
   initialFocusRef?: RefObject<HTMLElement | null>
   closeDisabled?: boolean
   closeOnOverlayClick?: boolean
+  scrollLock?: 'radix' | 'css'
   preventCloseWhenDirty?: boolean
   size?: keyof typeof dialogWidths
   bodyLayout?: 'scroll' | 'contained'
@@ -51,6 +52,7 @@ export function Dialog({
   initialFocusRef,
   closeDisabled = false,
   closeOnOverlayClick = true,
+  scrollLock = 'radix',
   preventCloseWhenDirty = true,
   size = 'default',
   bodyLayout = 'scroll',
@@ -64,23 +66,27 @@ export function Dialog({
     useModalLifecycle(open, reducedMotion)
   const { onOverlayPointerDown, isDismissingPopover } = useModalPopoverDismissal(contentRef)
 
+  const overlay = (
+    <motion.div
+      ref={setOverlay}
+      onPointerDownCapture={onOverlayPointerDown}
+      onMouseDown={event => {
+        if (hasDirtySaveBar()) event.preventDefault()
+      }}
+      data-slot="dialog-overlay"
+      data-ui-css-scroll-lock={scrollLock === 'css' ? '' : undefined}
+      className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px]"
+      initial={reducedMotion ? false : 'hidden'}
+      animate="visible"
+      variants={MOTION_VARIANTS.overlay}
+      transition={motionTransition('overlay', reducedMotion)}
+    />
+  )
   const portal = open ? (
     <DialogPrimitive.Portal key={key}>
-      <DialogPrimitive.Overlay asChild>
-        <motion.div
-          ref={setOverlay}
-          onPointerDownCapture={onOverlayPointerDown}
-          onMouseDown={event => {
-            if (hasDirtySaveBar()) event.preventDefault()
-          }}
-          data-slot="dialog-overlay"
-          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px]"
-          initial={reducedMotion ? false : 'hidden'}
-          animate="visible"
-          variants={MOTION_VARIANTS.overlay}
-          transition={motionTransition('overlay', reducedMotion)}
-        />
-      </DialogPrimitive.Overlay>
+      {scrollLock === 'radix'
+        ? <DialogPrimitive.Overlay asChild>{overlay}</DialogPrimitive.Overlay>
+        : overlay}
       <DialogPrimitive.Content
         asChild
         aria-modal="true"

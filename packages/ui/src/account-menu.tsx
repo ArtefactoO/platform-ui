@@ -38,6 +38,7 @@ import {
   Check,
   ChevronDown,
   ChevronsUpDown,
+  Compass,
   Info,
   LogOut,
   Monitor,
@@ -47,6 +48,7 @@ import {
 } from './icons'
 import { useModalPopoverPortal } from './modal-popover-portal'
 import { BEFORE_REPLAYED_SELECT_PRESS, usePopoverSurfaceExit } from './popover-motion'
+import { useOnboarding } from './onboarding-provider'
 import { Select } from './select'
 import { Tabs } from './tabs'
 import { createThemeController, currentTheme, initTheme, runThemeTransition, type ThemeControllerOptions } from './theme'
@@ -89,6 +91,7 @@ export interface AccountMenuProps<L extends string = Language> {
   showTimezone?: boolean
   preferencesSlot?: ReactNode
   actions?: readonly AccountMenuAction[]
+  onRestartTour?: () => void
   about?: Omit<AboutDialogProps, 'open' | 'onClose'> | (() => void)
   onLogout?: () => void | Promise<void>
   onBeforeLogout?: () => boolean
@@ -188,7 +191,6 @@ const preferenceLabelClassName = 'shrink-0 text-xs font-medium text-muted'
 const swatchButtonClassName = 'ui-touch-target ui-control-feedback inline-flex size-[24px] items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus'
 
 const preferenceSelectClassName = 'ui-touch-target ui-control-feedback h-8 gap-2 border-line bg-bg px-2.5 text-xs text-text hover:bg-hover'
-
 export function AccountMenu<L extends string = Language>({
   user,
   placement = 'topbar',
@@ -201,6 +203,7 @@ export function AccountMenu<L extends string = Language>({
   showTimezone = true,
   preferencesSlot,
   actions,
+  onRestartTour,
   about,
   onLogout,
   onBeforeLogout,
@@ -346,7 +349,15 @@ export function AccountMenu<L extends string = Language>({
     .filter((part): part is string => Boolean(part && part.trim()))
     .join(', ')
   const hasPreferences = Boolean(controller || hasLanguageControl || hasTimezoneControl)
-  const hasFooter = Boolean(actions?.length || onLogout)
+  const onboarding = useOnboarding()
+  const restartTour = onRestartTour ?? onboarding?.restartTour
+  const footerActions: readonly AccountMenuAction[] | undefined = restartTour
+    ? [...actions ?? [], { id: 'onboarding-tour', label: t('tourRestart'), icon: <Compass />, onSelect: () => {
+      trigger?.focus({ preventScroll: true })
+      restartTour()
+    } }]
+    : actions
+  const hasFooter = Boolean(footerActions?.length || onLogout)
   const aboutObject = about && typeof about === 'object' ? about : null
 
   const runActionAfterClose = (callback: () => void) => {
@@ -647,7 +658,7 @@ export function AccountMenu<L extends string = Language>({
 
                 {hasFooter && (
                   <div data-slot="account-menu-footer" className="space-y-0.5 border-t border-line p-1.5">
-                    {actions?.map((action, index) => (
+                    {footerActions?.map((action, index) => (
                       <button
                         key={action.id ?? index}
                         type="button"

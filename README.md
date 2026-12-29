@@ -4,14 +4,16 @@
 
 <p align="center">
   <a href="https://github.com/ArtefactoO/platform-ui/actions/workflows/ci.yml"><img src="https://github.com/ArtefactoO/platform-ui/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status"></a>
-  <a href="https://www.npmjs.com/package/@sintezza/platform-ui-react"><img src="./assets/readme/badge-npm.svg" alt="npm version v0.17.4"></a>
+  <a href="https://www.npmjs.com/package/@sintezza/platform-ui-react"><img src="./assets/readme/badge-npm.svg" alt="npm version v0.18.0"></a>
   <a href="https://artefactoo.github.io/platform-ui/"><img src="./assets/readme/badge-storybook.svg" alt="Storybook live"></a>
   <a href="LICENSE"><img src="./assets/readme/badge-license.svg" alt="MIT License"></a>
 </p>
 
 Дизайн-система и набор React-компонентов для плотных операторских интерфейсов: админок, консолей доступа, дашбордов доставки и мониторинга. Пять встроенных палитр (`signal`, `cobalt`, `orange`, `emerald`, `violet`), светлый и темный режимы, три уровня контраста (`soft`, `balanced`, `high`), расширяемая локализация со встроенными переводами RU/EN и встроенные гарантии доступности.
 
-**Версия пакетов 0.17.4.** Журналы изменений [@sintezza/platform-ui-react](packages/ui/CHANGELOG.md#0174) и [@sintezza/platform-ui-core](packages/core/CHANGELOG.md#0174). Интерактивная витрина: [Storybook](https://artefactoo.github.io/platform-ui/).
+**Версия пакетов 0.18.0.** Журналы изменений [@sintezza/platform-ui-react](packages/ui/CHANGELOG.md#0180) и [@sintezza/platform-ui-core](packages/core/CHANGELOG.md#0180). Интерактивная витрина: [Storybook](https://artefactoo.github.io/platform-ui/).
+
+В React-пакет входят навигационная цепочка, контекстная справка, лента уведомлений и опциональная нижняя навигация. Примеры подключения есть в [каталоге React-компонентов](packages/ui/README.md).
 
 ## Что внутри
 
@@ -107,7 +109,7 @@ await copyFile(
 | `@sintezza/platform-ui-react/styles.css` | Готовые стили компонентов, токены и шрифты |
 | `@sintezza/platform-ui-react/tailwind-theme.css` | Маппинг общих токенов в Tailwind v4 `@theme` |
 | `@sintezza/platform-ui-react/tokens.css` | Только CSS-переменные тем и контраста |
-| `@sintezza/platform-ui-react/theme` | `initTheme`, `createThemeController`, `PALETTES`, `syncThemedFavicon` |
+| `@sintezza/platform-ui-react/theme` | `initTheme`, `createThemeController`, `PALETTES`, `syncThemedFavicon`, `useTabBadge` |
 | `@sintezza/platform-ui-react/motion` | `MotionConfig`, `motionTransition`, `MOTION_TRANSITION`, `MOTION_VARIANTS` |
 | `@sintezza/platform-ui-react/i18n` | `createI18n`, `useUILanguage`, `useUILanguageControl` |
 | `@sintezza/platform-ui-react/timezone` | `TimezoneProvider`, `useTimezone`, форматирование дат |

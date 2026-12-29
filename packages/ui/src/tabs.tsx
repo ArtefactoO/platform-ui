@@ -120,7 +120,7 @@ export function SegmentedControl({ items, label, value, defaultValue, onValueCha
       aria-label={label}
       value={selected}
       onValueChange={select}
-      className={cn('inline-flex max-w-full flex-wrap gap-1 rounded-md border border-line-strong bg-panel2 p-0.5', className)}
+      className={cn('inline-flex max-w-full flex-wrap gap-1 rounded-md border border-control bg-panel2 p-0.5 hover:border-control-hover has-[:focus-visible]:border-accent', className)}
     >
       {items.map((item) => (
         <RadioGroup.Item

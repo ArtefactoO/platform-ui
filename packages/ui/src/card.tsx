@@ -1,6 +1,7 @@
 // Shared panels and stat tiles keep geometry stable while values update.
 import { useUIStrings } from '@sintezza/platform-ui-core/i18n'
 import { lazy, Suspense, type ReactNode } from 'react'
+import { Breadcrumbs, type BreadcrumbItem } from './breadcrumbs'
 import { ArrowDown, ArrowRight, ArrowUp, Minus } from './icons'
 import { spotlightHandlers } from './spotlight'
 import { cn } from './cn'
@@ -47,7 +48,8 @@ export function Card({
 
 export interface PageSurfaceHeaderProps {
   title: ReactNode
-  icon: ReactNode
+  icon?: ReactNode
+  breadcrumbs?: ReactNode | readonly BreadcrumbItem[]
   description?: ReactNode
   actions?: ReactNode
   ambient?: boolean
@@ -61,6 +63,7 @@ export interface PageSurfaceHeaderProps {
 export function PageSurfaceHeader({
   title,
   icon,
+  breadcrumbs,
   description,
   actions,
   ambient = true,
@@ -70,14 +73,22 @@ export function PageSurfaceHeader({
     <header
       className={cn(
         'flex min-h-14 flex-wrap items-center justify-between gap-3 border-b border-line bg-panel2/45 px-4 py-3',
+        breadcrumbs != null && 'gap-y-2',
         ambient && 'ui-header-ambient',
         className,
       )}
     >
+      {breadcrumbs != null && (
+        <div className="min-w-0 basis-full">
+          {isBreadcrumbList(breadcrumbs) ? <Breadcrumbs items={breadcrumbs} /> : breadcrumbs}
+        </div>
+      )}
       <div className="flex min-w-0 items-center gap-2.5">
-        <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-accent text-accent-ink shadow-[var(--highlight-inset)]">
-          {icon}
-        </span>
+        {icon != null && (
+          <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-accent text-accent-ink shadow-[var(--highlight-inset)]">
+            {icon}
+          </span>
+        )}
         <span className="min-w-0">
           <h1 className="text-sm font-semibold text-text">{title}</h1>
           {description !== undefined && (
@@ -92,6 +103,10 @@ export function PageSurfaceHeader({
       )}
     </header>
   )
+}
+
+function isBreadcrumbList(value: PageSurfaceHeaderProps['breadcrumbs']): value is readonly BreadcrumbItem[] {
+  return Array.isArray(value) && value.every(item => item && typeof item === 'object' && 'label' in item)
 }
 
 export type StatTone = 'default' | 'ok' | 'warn' | 'danger' | 'accent'
@@ -114,8 +129,9 @@ const STAT_ICON_BACKGROUNDS: Record<StatTone, string> = {
 
 export interface StatTileProps {
   label: string
-  value: number | null
-  /** Тон применяется только когда значение > 0 (нулевые метрики нейтральны). */
+  value: number | string | null
+  unit?: string
+  /** Тон применяется к положительным числам и непустым строкам. */
   tone?: StatTone
   hint?: string
   note?: ReactNode
@@ -144,6 +160,7 @@ const DELTA_TONES = {
 export function StatTile({
   label,
   value,
+  unit,
   tone = 'default',
   hint,
   note,
@@ -156,14 +173,18 @@ export function StatTile({
   spotlight = interactive,
 }: StatTileProps) {
   const { t, locale } = useUIStrings()
-  const applied = value !== null && value > 0 ? tone : 'default'
+  const hasValue = value !== null && value !== ''
+  const applied = (typeof value === 'number' ? value > 0 : hasValue) ? tone : 'default'
   const hasIcon = icon != null
   const DeltaIcon = delta?.direction ? DELTA_ICONS[delta.direction] : null
   const metric = (
     <div className={cn('mt-1 text-2xl font-semibold tabular-nums', STAT_TONE_CLASSES[applied])}>
-      {value === null
+      {!hasValue
         ? <span className="text-sm font-normal text-muted" aria-label={t('noCurrentData')}>{t('noData')}</span>
-        : animated ? <Suspense fallback={value.toLocaleString(locale)}><AnimatedNumber value={value} animated /></Suspense> : value.toLocaleString(locale)}
+        : typeof value === 'number'
+          ? animated ? <Suspense fallback={value.toLocaleString(locale)}><AnimatedNumber value={value} animated /></Suspense> : value.toLocaleString(locale)
+          : value}
+      {hasValue && unit && <span className="text-sm font-medium">{' '}{unit}</span>}
     </div>
   )
   return (

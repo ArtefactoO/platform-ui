@@ -3,13 +3,15 @@
 import { forwardRef } from 'react'
 import type { ButtonHTMLAttributes } from 'react'
 import { cn } from './cn'
+import { Spinner } from './spinner'
 
-export type ButtonVariant = 'primary' | 'outline' | 'ghost' | 'danger'
+export type ButtonVariant = 'primary' | 'outline' | 'ghost' | 'warning' | 'danger'
 export type ButtonSize = 'sm' | 'md' | 'lg'
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant
   size?: ButtonSize
+  loading?: boolean
 }
 
 const BASE_CLASSES =
@@ -17,8 +19,9 @@ const BASE_CLASSES =
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   primary: 'bg-accent text-accent-ink shadow-[var(--highlight-inset)] hover:bg-accent-hover',
-  outline: 'border border-line bg-transparent text-text hover:bg-panel2',
+  outline: 'border border-control bg-transparent text-text hover:border-control-hover hover:bg-panel2 focus-visible:border-accent',
   ghost: 'text-muted hover:bg-panel2 hover:text-text',
+  warning: 'border border-warn/40 bg-warn-soft text-warn hover:border-warn/70',
   danger: 'border border-danger/40 bg-danger-soft text-danger hover:border-danger/70',
 }
 
@@ -38,7 +41,7 @@ export function buttonClassName(
 }
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
-  { variant = 'primary', size = 'md', className, type, ...rest },
+  { variant = 'primary', size = 'md', className, type, loading = false, disabled, children, 'aria-busy': busy, ...rest },
   ref,
 ) {
   return (
@@ -49,6 +52,11 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       type={type ?? 'button'}
       className={buttonClassName(variant, size, className)}
       {...rest}
-    />
+      disabled={disabled || loading}
+      aria-busy={loading || busy}
+    >
+      {loading && <Spinner className={cn('shrink-0 text-current', size === 'sm' ? 'size-3' : size === 'lg' && 'size-5')} />}
+      {children}
+    </button>
   )
 })

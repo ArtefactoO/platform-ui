@@ -5,6 +5,7 @@ import type {
   HTMLAttributes,
   KeyboardEvent,
   MouseEvent,
+  Ref,
   TdHTMLAttributes,
   ThHTMLAttributes,
 } from 'react'
@@ -51,10 +52,11 @@ export interface TableRowProps extends HTMLAttributes<HTMLTableRowElement> {
   interaction?: TableRowInteraction
   divider?: TableRowDivider
   selected?: boolean
+  rowRef?: Ref<HTMLTableRowElement>
 }
 
 const NESTED_INTERACTIVE_SELECTOR =
-  'a,button,input,select,textarea,[role="button"],[role="link"],[tabindex]'
+  'a,button,input,select,textarea,label,[role="button"],[role="link"],[tabindex]'
 
 function hasNestedInteractiveTarget(
   event: MouseEvent<HTMLTableRowElement>,
@@ -78,6 +80,7 @@ export function TableRow({
   onClick,
   onKeyDown,
   tabIndex,
+  rowRef,
   ...rest
 }: TableRowProps) {
   const interactive = interaction === 'selectable' && onClick !== undefined
@@ -105,6 +108,7 @@ export function TableRow({
 
   return (
     <tr
+      ref={rowRef}
       className={cn(
         'ui-table-row',
         divider !== 'none' && 'border-b last:border-b-0',
@@ -116,7 +120,7 @@ export function TableRow({
         className,
       )}
       aria-selected={selected === undefined ? undefined : selected}
-      tabIndex={interactive ? 0 : tabIndex}
+      tabIndex={tabIndex ?? (interactive ? 0 : undefined)}
       onClick={interactive ? handleClick : undefined}
       onKeyDown={interactive ? handleKeyDown : onKeyDown}
       {...rest}
