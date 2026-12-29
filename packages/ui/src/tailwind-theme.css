@@ -27,3 +27,25 @@
   --font-sans: var(--ui-font-sans);
   --font-mono: var(--ui-font-mono);
 }
+
+@custom-variant ui-motion-reduce {
+  &:where(:root[data-motion='reduced'], :root[data-motion='reduced'] *) {
+    @slot;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    &:where(:root:not([data-motion='full']), :root:not([data-motion='full']) *) {
+      @slot;
+    }
+  }
+}
+
+@custom-variant ui-motion-full {
+  &:where(:root[data-motion='full'] *) {
+    @slot;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    &:where(:root:not([data-motion='reduced']) *) {
+      @slot;
+    }
+  }
+}

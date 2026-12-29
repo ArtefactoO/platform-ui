@@ -4,11 +4,12 @@ import {
   type PaletteId,
 } from '@sintezza/platform-ui-core'
 
+import { isReducedMotion, subscribeMotionPreference } from './motion-preference'
 import { BEFORE_REPLAYED_SELECT_PRESS } from './popover-motion'
 import { createThemeCreep } from './theme-creep'
 
 export { DEFAULT_CONTRAST, DEFAULT_PALETTE, themeContrasts } from '@sintezza/platform-ui-core'
-export type { ThemeContrast, ThemeMode, ThemePreference } from '@sintezza/platform-ui-core'
+export type { MotionPreference, ThemeContrast, ThemeMode, ThemePreference } from '@sintezza/platform-ui-core'
 
 export interface Palette {
   id: PaletteId
@@ -222,7 +223,7 @@ export function runThemeTransition(apply: () => void, origin?: ThemeTransitionOr
     typeof document === 'undefined' ||
     typeof document.startViewTransition !== 'function' ||
     document.hidden ||
-    window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    isReducedMotion()
   ) {
     apply()
     return
@@ -288,6 +289,8 @@ export function runThemeTransition(apply: () => void, origin?: ThemeTransitionOr
   root.dataset.uiThemeTransition = ''
   root.style.setProperty(CREEP_CLIP, `circle(5px at ${x}px ${y}px)`)
   const options = { capture: true, signal: listeners.signal }
+  const unsubscribeMotion = subscribeMotionPreference(() => { if (isReducedMotion()) finishNow() })
+  listeners.signal.addEventListener('abort', unsubscribeMotion, { once: true })
   document.addEventListener('visibilitychange', () => { if (document.hidden) finishNow() }, options)
   document.addEventListener('keydown', finishNow, options)
   document.addEventListener('pointerdown', event => {

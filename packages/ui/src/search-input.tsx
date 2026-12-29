@@ -72,7 +72,7 @@ export function SearchInput({
         disabled={disabled}
         className={cn(
           'ui-touch-target',
-          compact && 'h-8 bg-panel2/35 text-xs',
+          compact && 'bg-panel2/35 text-xs',
           shown === '' ? 'pl-8' : 'pl-8 pr-14 sm:pr-9 [@media(pointer:coarse)]:pr-14',
         )}
         aria-label={ariaLabel}

@@ -1,9 +1,9 @@
 import { useUIStrings } from '@sintezza/platform-ui-core/i18n'
 import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { animate, AnimatePresence, motion, useIsPresent, useMotionValue, useReducedMotion } from 'motion/react'
+import { animate, AnimatePresence, motion, useIsPresent, useMotionValue } from 'motion/react'
 import { CheckCircle2, ChevronDown, CircleAlert, Info, TriangleAlert, X } from './icons'
-import { motionTransition, MOTION_VARIANTS } from './motion'
+import { motionTransition, MOTION_VARIANTS, useReducedMotion } from './motion'
 import { Button, type ButtonProps } from './button'
 import { cn } from './cn'
 import { ElapsedTime } from './elapsed-time'
@@ -266,7 +266,7 @@ function ToastCard({ item, onDismiss }: Omit<ToastCardProps, 'visible'>) {
                 <ChevronDown
                   aria-hidden="true"
                   className={cn(
-                    'size-3 shrink-0 transition-transform duration-(--motion-fast) motion-reduce:transition-none',
+                    'size-3 shrink-0 transition-transform duration-(--motion-fast) ui-motion-reduce:transition-none',
                     expanded && 'rotate-180',
                   )}
                 />
@@ -279,7 +279,7 @@ function ToastCard({ item, onDismiss }: Omit<ToastCardProps, 'visible'>) {
             id={detailsId}
             aria-hidden={!expanded || undefined}
             className={cn(
-              'grid transition-[grid-template-rows] motion-reduce:transition-none',
+              'grid transition-[grid-template-rows] ui-motion-reduce:transition-none',
               expanded ? 'grid-rows-[1fr]' : 'invisible grid-rows-[0fr]',
             )}
           >

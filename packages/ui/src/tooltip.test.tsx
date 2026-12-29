@@ -221,7 +221,7 @@ it('stays closed when a pointer press focuses the anchor, and still opens for ke
   expect(screen.getByRole('tooltip')).toBeVisible()
 })
 
-it('keeps the portal in the landmark and associates the visible tooltip with its control', () => {
+it('uses a separate landmark and associates the visible tooltip with its control', () => {
   render(
     <main>
       <Tooltip content="UTC">
@@ -231,6 +231,66 @@ it('keeps the portal in the landmark and associates the visible tooltip with its
   )
   const trigger = screen.getByRole('button', { name: 'Timestamp' })
   fireEvent.focus(trigger)
-  expect(screen.getByRole('main')).toContainElement(screen.getByRole('tooltip'))
+  const tooltip = screen.getByRole('tooltip')
+  expect(screen.getByRole('region', { name: 'Всплывающие элементы' })).toContainElement(tooltip)
+  expect(screen.getByRole('main')).not.toContainElement(tooltip)
   expect(trigger).toHaveAccessibleDescription('UTC')
+})
+
+it('uses an explicit outside container nested within a landmark', () => {
+  const getContainer = vi.fn(() => document.getElementById('local-host'))
+  render(
+    <>
+      <header className="space-y-4 border-b">
+        <Tooltip content="UTC" getContainer={getContainer}>
+          <button type="button">Timestamp</button>
+        </Tooltip>
+        <p>Below</p>
+      </header>
+      <div role="region" aria-label="Custom overlays">
+        <div id="local-host" dir="rtl" />
+      </div>
+    </>,
+  )
+  const header = screen.getByRole('banner')
+  const children = [...header.children]
+  expect(getContainer).not.toHaveBeenCalled()
+  fireEvent.focus(screen.getByRole('button', { name: 'Timestamp' }))
+  const tooltip = screen.getByRole('tooltip')
+  expect(tooltip.parentElement).toBe(document.getElementById('local-host'))
+  expect(tooltip.closest('[dir]')).toHaveAttribute('dir', 'rtl')
+  expect([...header.children]).toEqual(children)
+  expect(screen.queryByRole('region', { name: 'Всплывающие элементы' })).not.toBeInTheDocument()
+})
+
+it.each(['missing', 'disconnected', 'header'] as const)('uses the default landmark for a %s requested container', kind => {
+  const getContainer = () => {
+    if (kind === 'header') return document.querySelector<HTMLElement>('header')
+    return kind === 'disconnected' ? document.createElement('div') : null
+  }
+  render(
+    <header>
+      <Tooltip content="UTC" getContainer={getContainer}>
+        <button type="button">Timestamp</button>
+      </Tooltip>
+    </header>,
+  )
+  fireEvent.focus(screen.getByRole('button', { name: 'Timestamp' }))
+  expect(screen.getByRole('region', { name: 'Всплывающие элементы' })).toContainElement(screen.getByRole('tooltip'))
+  expect(screen.getByRole('banner').childElementCount).toBe(1)
+})
+
+it('keeps a modal tooltip out of an explicit header container', () => {
+  const { container } = render(
+    <div data-slot="dialog-content">
+      <header>
+        <Tooltip content="UTC" getContainer={() => container.querySelector('header')}>
+          <button type="button">Timestamp</button>
+        </Tooltip>
+      </header>
+    </div>,
+  )
+  fireEvent.focus(screen.getByRole('button', { name: 'Timestamp' }))
+  expect(screen.getByRole('tooltip').parentElement).toBe(container.firstElementChild)
+  expect(container.querySelector('header')?.childElementCount).toBe(1)
 })

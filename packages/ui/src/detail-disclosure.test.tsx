@@ -5,8 +5,8 @@ import { DetailDisclosure } from './detail-disclosure'
 
 const motionPreference = vi.hoisted(() => ({ reduced: false }))
 
-vi.mock('motion/react', async (importOriginal) => ({
-  ...await importOriginal<typeof import('motion/react')>(),
+vi.mock('./motion-preference', async (importOriginal) => ({
+  ...await importOriginal<typeof import('./motion-preference')>(),
   useReducedMotion: () => motionPreference.reduced,
 }))
 

@@ -1,8 +1,8 @@
 import { useEffect, useId, useState } from 'react'
 import type { ReactNode } from 'react'
-import { useReducedMotion } from 'motion/react'
 import { ChevronDown } from './icons'
 import { cn } from './cn'
+import { useReducedMotion } from './motion'
 
 export interface DetailDisclosureProps {
   label: string
@@ -65,7 +65,7 @@ export function DetailDisclosure({
         <span className="min-w-0 flex-1">{summary}</span>
         <ChevronDown
           className={cn(
-            'size-4 shrink-0 text-faint motion-safe:transition-transform motion-safe:duration-200',
+            'size-4 shrink-0 text-faint ui-motion-full:transition-transform ui-motion-full:duration-200',
             visible && 'rotate-180',
           )}
           aria-hidden="true"

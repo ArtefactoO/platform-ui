@@ -10,13 +10,16 @@ vi.mock('motion/react', async (importOriginal) => {
   const actual = await importOriginal<typeof import('motion/react')>()
   return {
     ...actual,
-    useReducedMotion: () => motionPreference.reduced,
     useIsPresent: () => {
       const isPresent = actual.useIsPresent()
       return motionPreference.present ?? isPresent
     },
   }
 })
+vi.mock('./motion-preference', async (importOriginal) => ({
+  ...await importOriginal<typeof import('./motion-preference')>(),
+  useReducedMotion: () => motionPreference.reduced,
+}))
 import { ToastProvider, useToast, type ToastPosition } from './toast'
 
 afterEach(() => {

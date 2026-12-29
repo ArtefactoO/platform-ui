@@ -6,5 +6,5 @@ export * from './timezone'
 export * from './polling'
 export {
   createThemeController, currentPalette, currentTheme, initTheme, systemTheme,
-  type ThemeControllerOptions,
+  type MotionPreference, type ThemeControllerOptions,
 } from './theme-controller'

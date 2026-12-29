@@ -67,6 +67,7 @@ afterEach(() => {
   window.dispatchEvent(new Event('resize'))
   window.dispatchEvent(new Event('blur'))
   vi.useRealTimers()
+  delete root.dataset.motion
   Reflect.deleteProperty(document, 'startViewTransition')
   Reflect.deleteProperty(document, 'elementFromPoint')
   vi.unstubAllGlobals()
@@ -98,6 +99,26 @@ it('skips the animation for reduced motion even when the API is present', () => 
   runThemeTransition(apply)
   expect(apply).toHaveBeenCalledOnce()
   expect(start).not.toHaveBeenCalled()
+  expectClean()
+})
+
+it('lets full motion override the system and ends an in-flight transition when switched off', async () => {
+  const apply = vi.fn()
+  const { start, skipTransition } = mockTransition()
+  vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: true })))
+  root.dataset.motion = 'full'
+
+  runThemeTransition(apply)
+  expect(start).toHaveBeenCalledOnce()
+  expect(document.querySelector('.ui-theme-creep-canvas')).toBeInTheDocument()
+
+  root.dataset.motion = 'reduced'
+  await waitFor(() => expect(skipTransition).toHaveBeenCalledOnce())
+  expectClean()
+  vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: false })))
+  runThemeTransition(apply)
+  expect(start).toHaveBeenCalledOnce()
+  expect(apply).toHaveBeenCalledTimes(2)
   expectClean()
 })
 

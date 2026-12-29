@@ -269,7 +269,8 @@ describe('Причина изменения в SaveBar', () => {
     expect(onSave).toHaveBeenCalledOnce()
     await user.click(input)
     await user.keyboard('{Escape}')
-    expect(onClose).toHaveBeenCalledOnce()
+    expect(onClose).not.toHaveBeenCalled()
+    expect(screen.getByRole('complementary')).toHaveAttribute('data-nudging')
   })
 
   it('оставляет причину и подсказку внутри вложенного нативного диалога', async () => {
@@ -351,7 +352,8 @@ describe('SaveBar с предпросмотром изменений', () => {
     expect(trigger).toHaveFocus()
     expect(trigger).toHaveAttribute('aria-expanded', 'false')
     await user.keyboard('{Escape}')
-    expect(onClose).toHaveBeenCalledOnce()
+    expect(onClose).not.toHaveBeenCalled()
+    expect(screen.getByRole('complementary')).toHaveAttribute('data-nudging')
   })
 
   it('показывает слот статуса и блокирует только сброс', async () => {

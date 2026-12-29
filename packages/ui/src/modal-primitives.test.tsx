@@ -3,6 +3,7 @@ import type { ComponentType } from 'react'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { ConfirmDialog } from './confirm-dialog'
 import { Dialog } from './dialog'
 import type { DialogProps } from './dialog'
 import { Drawer } from './drawer'
@@ -11,8 +12,8 @@ import { Select } from './select'
 
 const motionPreference = vi.hoisted(() => ({ reduced: false as boolean | null }))
 
-vi.mock('motion/react', async (importOriginal) => ({
-  ...await importOriginal<typeof import('motion/react')>(),
+vi.mock('./motion-preference', async (importOriginal) => ({
+  ...await importOriginal<typeof import('./motion-preference')>(),
   useReducedMotion: () => motionPreference.reduced,
 }))
 
@@ -25,11 +26,13 @@ type ModalKind = 'dialog' | 'drawer'
 function ModalHarness({
   kind,
   closeOnOverlayClick = true,
+  preventCloseWhenDirty,
   explicitInitialFocus = true,
   children,
 }: {
   kind: ModalKind
   closeOnOverlayClick?: boolean
+  preventCloseWhenDirty?: boolean
   explicitInitialFocus?: boolean
   children?: DialogProps['children']
 }) {
@@ -50,6 +53,7 @@ function ModalHarness({
         description="Выберите параметры нового доступа"
         initialFocusRef={explicitInitialFocus ? initialFocusRef : undefined}
         closeOnOverlayClick={closeOnOverlayClick}
+        preventCloseWhenDirty={preventCloseWhenDirty}
       >
         <button ref={initialFocusRef} type="button">
           Первый контрол
@@ -234,7 +238,60 @@ describe.each<ModalKind>(['dialog', 'drawer'])('%s with SaveBar', kind => {
     expect(trigger).toHaveFocus()
     expect(trigger).toHaveAttribute('aria-expanded', 'false')
     await user.keyboard('{Escape}')
-    await waitFor(() => expect(modal).not.toBeInTheDocument())
+    expect(modal).toBeInTheDocument()
+    expect(bar).toHaveAttribute('data-nudging')
+  })
+
+  it.each(['overlay', 'Escape', 'close button'])('blocks %s while dirty and closes after discard', async action => {
+    const user = userEvent.setup()
+    const Modal = kind === 'dialog' ? Dialog : Drawer
+    const onClose = vi.fn()
+    function Editor() {
+      const [dirty, setDirty] = useState(true)
+      return <Modal open onClose={onClose} title="Editor">
+        <input aria-label="Draft" />
+        <SaveBar open={dirty} onSave={vi.fn()} onDiscard={() => setDirty(false)} />
+      </Modal>
+    }
+    const dismiss = async () => {
+      if (action === 'Escape') await user.keyboard('{Escape}')
+      else if (action === 'overlay') await user.click(document.querySelector(`[data-slot="${kind}-overlay"]`)!)
+      else await user.click(screen.getByRole('button', { name: 'Закрыть' }))
+    }
+
+    render(<Editor />)
+    const modal = screen.getByRole('dialog')
+    await dismiss()
+    expect(onClose).not.toHaveBeenCalled()
+    expect(screen.getByRole('complementary')).toHaveAttribute('data-nudging')
+    expect(modal).toContainElement(document.activeElement as HTMLElement)
+    await user.click(screen.getByRole('button', { name: 'Сбросить' }))
+    await dismiss()
+    expect(onClose).toHaveBeenCalledOnce()
+  })
+
+  it('lets a nested confirmation close without nudging the parent', async () => {
+    const user = userEvent.setup()
+    function Editor() {
+      const [confirm, setConfirm] = useState(false)
+      return <>
+        <button onClick={() => setConfirm(true)}>Confirm changes</button>
+        <SaveBar open onSave={vi.fn()} />
+        <ConfirmDialog open={confirm} onClose={() => setConfirm(false)} onConfirm={vi.fn()}
+          title="Confirmation" confirmLabel="Apply" />
+      </>
+    }
+    render(<ModalHarness kind={kind}><Editor /></ModalHarness>)
+    await user.click(screen.getByRole('button', { name: `Открыть ${kind}` }))
+    for (const dismiss of ['Escape', 'overlay']) {
+      await user.click(screen.getByRole('button', { name: 'Confirm changes' }))
+      expect(screen.getByRole('dialog', { name: 'Confirmation' })).toBeInTheDocument()
+      if (dismiss === 'Escape') await user.keyboard('{Escape}')
+      else await user.click(Array.from(document.querySelectorAll('[data-slot="dialog-overlay"]')).at(-1)!)
+      expect(screen.queryByRole('dialog', { name: 'Confirmation' })).not.toBeInTheDocument()
+      expect(screen.getByRole('dialog', { name: 'Выдать доступ' })).toBeInTheDocument()
+      expect(screen.getByRole('complementary')).not.toHaveAttribute('data-nudging')
+    }
   })
 
   it.each([true, false])('keeps a native dialog draft in its own window with hotkey=%s', async hotkey => {
@@ -282,7 +339,7 @@ describe.each<ModalKind>(['dialog', 'drawer'])('%s with SaveBar', kind => {
 
   it.each([true, false])('honors closeOnOverlayClick=%s with the diff expanded', async closeOnOverlayClick => {
     const user = userEvent.setup()
-    render(<ModalHarness kind={kind} closeOnOverlayClick={closeOnOverlayClick}>
+    render(<ModalHarness kind={kind} closeOnOverlayClick={closeOnOverlayClick} preventCloseWhenDirty={false}>
       <SaveBar open onSave={() => {}} diff={<p>Детали изменения</p>} />
     </ModalHarness>)
 

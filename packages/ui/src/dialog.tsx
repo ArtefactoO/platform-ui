@@ -4,15 +4,15 @@ import { useUIStrings } from '@sintezza/platform-ui-core/i18n'
 import { useState } from 'react'
 import type { ReactNode, RefObject } from 'react'
 import { Dialog as DialogPrimitive } from 'radix-ui'
-import { motion, useReducedMotion } from 'motion/react'
+import { motion } from 'motion/react'
 import { X } from './icons'
-import { motionTransition, MOTION_VARIANTS } from './motion'
+import { motionTransition, MOTION_VARIANTS, useReducedMotion } from './motion'
 import { cn } from './cn'
 import { IconButton } from './icon-button'
 import { focusModalContent } from './modal-focus'
 import { ModalExit, useModalLifecycle } from './modal-lifecycle'
-import { hasOpenModalPopover } from './modal-popover-portal'
-import { ModalSaveBarContext } from './modal-save-bar'
+import { useModalPopoverDismissal } from './modal-popover-portal'
+import { ModalSaveBarContext, useModalSaveBar } from './modal-save-bar'
 
 const dialogWidths = {
   compact: 'max-w-sm',
@@ -33,6 +33,7 @@ export interface DialogProps {
   initialFocusRef?: RefObject<HTMLElement | null>
   closeDisabled?: boolean
   closeOnOverlayClick?: boolean
+  preventCloseWhenDirty?: boolean
   size?: keyof typeof dialogWidths
   bodyLayout?: 'scroll' | 'contained'
   height?: 'content' | 'viewport'
@@ -50,21 +51,28 @@ export function Dialog({
   initialFocusRef,
   closeDisabled = false,
   closeOnOverlayClick = true,
+  preventCloseWhenDirty = true,
   size = 'default',
   bodyLayout = 'scroll',
   height = 'content',
 }: DialogProps) {
   const { t } = useUIStrings()
   const [saveBarTarget, setSaveBarTarget] = useState<HTMLDivElement | null>(null)
+  const { context: saveBar, hasDirtySaveBar, nudgeIfDirty } = useModalSaveBar(saveBarTarget, preventCloseWhenDirty)
   const reducedMotion = Boolean(useReducedMotion())
   const { key, contentRef, setContent, setOverlay, rememberFocus, onCloseAutoFocus, exitFrame, clearExit } =
     useModalLifecycle(open, reducedMotion)
+  const { onOverlayPointerDown, isDismissingPopover } = useModalPopoverDismissal(contentRef)
 
   const portal = open ? (
     <DialogPrimitive.Portal key={key}>
       <DialogPrimitive.Overlay asChild>
         <motion.div
           ref={setOverlay}
+          onPointerDownCapture={onOverlayPointerDown}
+          onMouseDown={event => {
+            if (hasDirtySaveBar()) event.preventDefault()
+          }}
           data-slot="dialog-overlay"
           className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px]"
           initial={reducedMotion ? false : 'hidden'}
@@ -83,10 +91,15 @@ export function Dialog({
           focusModalContent(contentRef.current, initialFocusRef)
         }}
         onCloseAutoFocus={onCloseAutoFocus}
-        onEscapeKeyDown={event => { if (closeDisabled) event.preventDefault() }}
+        onEscapeKeyDown={event => {
+          if (closeDisabled || nudgeIfDirty()) event.preventDefault()
+        }}
         onPointerDownOutside={(event) => {
           // Both Radix layers see this pointer; dismiss the child before its modal.
-          if (closeDisabled || !closeOnOverlayClick || hasOpenModalPopover(contentRef.current)) {
+          if (closeDisabled || !closeOnOverlayClick || isDismissingPopover(event.detail.originalEvent)) {
+            event.preventDefault()
+          } else if (nudgeIfDirty()) {
+            event.detail.originalEvent.preventDefault()
             event.preventDefault()
           }
         }}
@@ -97,7 +110,7 @@ export function Dialog({
           tabIndex={-1}
           className={`fixed inset-0 z-50 m-auto flex ${height === 'viewport' ? 'h-[min(44rem,calc(100dvh-2rem))]' : 'h-fit'} max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] ${dialogWidths[size]} flex-col focus:outline-none`}
         >
-          <ModalSaveBarContext.Provider value={saveBarTarget}>
+          <ModalSaveBarContext.Provider value={saveBar}>
             <motion.div
               data-slot="dialog-panel"
               className="relative z-0 flex min-h-0 flex-1 flex-col rounded-lg bg-panel shadow-[var(--highlight-inset),var(--elevation-3)]"
@@ -162,7 +175,7 @@ export function Dialog({
     <DialogPrimitive.Root
       open={open}
       onOpenChange={(nextOpen) => {
-        if (open && !nextOpen && !closeDisabled) onClose()
+        if (open && !nextOpen && !closeDisabled && !nudgeIfDirty()) onClose()
       }}
     >
       {portal}

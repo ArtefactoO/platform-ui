@@ -102,6 +102,7 @@ describe('operator controls', () => {
       <Checkbox label="Select rows" />
       <Kbd>?</Kbd>
     </main>)
+    expect(screen.getByRole('radio', { name: 'Table' })).toHaveClass('ui-touch-target', 'min-h-7', 'py-0.5', 'px-2.5')
     const active = screen.getByRole('tab', { name: 'Active' })
     expect(active).toHaveAttribute('aria-selected', 'true')
     act(() => active.focus())

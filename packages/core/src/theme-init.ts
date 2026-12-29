@@ -8,6 +8,7 @@ applyStoredTheme({
   themeStorageKey: setting('theme-key') ?? 'app-theme',
   paletteStorageKey: setting('palette-key') ?? 'app-palette',
   contrastStorageKey: setting('contrast-key'),
+  motionStorageKey: setting('motion-key'),
   customThemeStorageKey: setting('custom-theme-key'),
   cookieDomain: setting('cookie-domain'),
   defaultPalette: palettes.find(({ id }) => id === setting('default-palette'))?.id,

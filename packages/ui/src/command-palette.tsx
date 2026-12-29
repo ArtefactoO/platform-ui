@@ -2,13 +2,13 @@ import { Command } from 'cmdk'
 import { Slot } from 'radix-ui'
 import type { AppSwitcherItem } from './app-switcher'
 import { Fragment, isValidElement, useCallback, useId, useMemo, useRef, useState, type ReactNode } from 'react'
-import { motion, useReducedMotion } from 'motion/react'
+import { motion } from 'motion/react'
 import { useUIStrings } from '@sintezza/platform-ui-core/i18n'
 import { Button } from './button'
 import { Dialog } from './dialog'
 import { Search } from './icons'
 import { SidebarSearchTrigger } from './sidebar-search-trigger'
-import { motionTransition } from './motion'
+import { motionTransition, useReducedMotion } from './motion'
 import { Kbd } from './kbd'
 import { useHotkeys, type HotkeyBindings } from './use-hotkeys'
 
@@ -188,8 +188,8 @@ export function CommandPalette({
           {loading && (
             <div role="status" className="space-y-2 px-3 py-2 text-sm text-muted">
               <span>{t('loading')}</span>
-              <div aria-hidden="true" className="h-4 w-2/3 rounded bg-panel2 motion-safe:animate-[pulse_2s_ease-in-out_2]" />
-              <div aria-hidden="true" className="h-4 w-1/2 rounded bg-panel2 motion-safe:animate-[pulse_2s_ease-in-out_2]" />
+              <div aria-hidden="true" className="h-4 w-2/3 rounded bg-panel2 ui-motion-full:animate-[pulse_2s_ease-in-out_2]" />
+              <div aria-hidden="true" className="h-4 w-1/2 rounded bg-panel2 ui-motion-full:animate-[pulse_2s_ease-in-out_2]" />
             </div>
           )}
           {error != null && (

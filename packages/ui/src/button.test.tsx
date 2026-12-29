@@ -20,6 +20,14 @@ describe('Button', () => {
     expect(onClick).toHaveBeenCalledOnce()
   })
 
+  it.each([['sm', 'h-7'], ['md', 'h-8'], ['lg', 'h-10']] as const)(
+    'sets the desktop height for %s and keeps the larger touch target',
+    (size, height) => {
+      render(<Button size={size}>Сохранить</Button>)
+      expect(screen.getByRole('button')).toHaveClass(height, 'ui-touch-target')
+    },
+  )
+
   it('keeps native keyboard activation and disabled behavior in forms', async () => {
     const user = userEvent.setup()
     const onClick = vi.fn()

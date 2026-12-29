@@ -30,7 +30,7 @@ describe('operational primitives', () => {
     const user = userEvent.setup()
     const { rerender } = render(<Card><ExampleTable embedded /></Card>)
     const region = screen.getByRole('region', { name: 'Events' })
-    expect(region).toHaveClass('overflow-auto', 'focus-visible:outline-focus')
+    expect(region).toHaveClass('overflow-x-auto', 'overscroll-x-contain', 'focus-visible:outline-focus')
     for (const surface of ['rounded-lg', 'border', 'bg-panel']) expect(region).not.toHaveClass(surface)
     expect(region.parentElement).toHaveClass('border', 'bg-panel')
     await user.tab()

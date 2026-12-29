@@ -17,12 +17,12 @@ const schemeLabels = { light: 'themeLight', dark: 'themeDark', system: 'themeSys
 const schemes = ['light', 'dark', 'system'] as const
 const contrastLabels = { soft: 'themeContrastSoft', balanced: 'themeContrastBalanced', high: 'themeContrastHigh' } as const
 
-export function ThemeControls({ paletteStorageKey, themeStorageKey, defaultPalette, customThemeStorageKey, recentCustomThemesStorageKey, contrastStorageKey, cookieDomain }: ThemeControlsProps) {
+export function ThemeControls({ paletteStorageKey, themeStorageKey, defaultPalette, customThemeStorageKey, recentCustomThemesStorageKey, contrastStorageKey, motionStorageKey, cookieDomain }: ThemeControlsProps) {
   const { t } = useUIStrings()
   const contrastLabelId = useId()
   const options = useMemo(
-    () => ({ paletteStorageKey, themeStorageKey, defaultPalette, customThemeStorageKey, recentCustomThemesStorageKey, contrastStorageKey, cookieDomain }),
-    [paletteStorageKey, themeStorageKey, defaultPalette, customThemeStorageKey, recentCustomThemesStorageKey, contrastStorageKey, cookieDomain],
+    () => ({ paletteStorageKey, themeStorageKey, defaultPalette, customThemeStorageKey, recentCustomThemesStorageKey, contrastStorageKey, motionStorageKey, cookieDomain }),
+    [paletteStorageKey, themeStorageKey, defaultPalette, customThemeStorageKey, recentCustomThemesStorageKey, contrastStorageKey, motionStorageKey, cookieDomain],
   )
   const controller = useMemo(() => createThemeController(options), [options])
   const [preferences, setPreferences] = useState(controller.readPreferences)
