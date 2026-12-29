@@ -352,15 +352,57 @@ body:has([data-slot='app-shell-header'] [aria-haspopup]:not([aria-haspopup='fals
   .ui-disclosure { transition: none; }
 }
 
-:root[data-ui-theme-transition]::view-transition-group(root),
+:root[data-ui-theme-transition]::view-transition {
+  pointer-events: none;
+}
+
+:root[data-ui-theme-transition]::view-transition-group(root) {
+  /* Keep the snapshots alive while requestAnimationFrame updates the mask. */
+  animation: ui-theme-creep-hold 2900ms linear both;
+}
+
+@keyframes ui-theme-creep-hold {
+  from, to { opacity: 1; }
+}
+
 :root[data-ui-theme-transition]::view-transition-old(root),
 :root[data-ui-theme-transition]::view-transition-new(root) {
   animation: none;
   mix-blend-mode: normal;
 }
 
-:root[data-ui-theme-transition]::view-transition-new(root) {
+:root[data-ui-theme-transition]::view-transition-old(root) {
   z-index: 1;
+}
+
+:root[data-ui-theme-transition]::view-transition-new(root) {
+  z-index: 2;
+  clip-path: var(--ui-theme-vt-clip, none);
+}
+
+:root[data-ui-theme-transition]::view-transition-group(ui-theme-creep-fx) {
+  z-index: 9999;
+  animation: none;
+  pointer-events: none;
+}
+
+:root[data-ui-theme-transition]::view-transition-old(ui-theme-creep-fx) {
+  display: none;
+}
+
+:root[data-ui-theme-transition]::view-transition-new(ui-theme-creep-fx) {
+  animation: none;
+}
+
+.ui-theme-creep-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+  z-index: 9999;
+  view-transition-name: ui-theme-creep-fx;
+  filter: blur(3px);
 }
 
 .ui-progress-wave {

@@ -128,7 +128,7 @@ export function CustomThemeEditor({
   }
 
   return (
-    <form className="space-y-3.5" onSubmit={event => { event.preventDefault(); onApply(theme) }}>
+    <form data-slot="custom-theme-editor" className="space-y-3.5" onSubmit={event => { event.preventDefault(); onApply(theme) }}>
       {recentThemes.length > 0 && (
         <div role="group" aria-label={t('themeRecent')} className="space-y-1.5">
           <div className="text-xs font-medium text-muted">{t('themeRecent')}</div>
