@@ -106,7 +106,7 @@ await copyFile(
 | --- | --- |
 | `@sintezza/platform-ui-core/theme-init.js` | Классический скрипт раннего применения темы |
 | `@sintezza/platform-ui-react` | Основные React-компоненты, хуки и утилиты (каталог в [React UI](packages/ui/README.md)) |
-| `@sintezza/platform-ui-react/charts` | `TimeSeriesChart`, `ChartCard` и `Sparkline`. Установите `recharts` версии `>=3.0.0 <4` для этой точки входа. |
+| `@sintezza/platform-ui-react/charts` | `TimeSeriesChart`, `ChartCard` и `Sparkline`. Установите `recharts` версии `>=3.0.0 <4` и `react-is` той же версии, что и `react`. |
 | `@sintezza/platform-ui-react/styles.css` | Готовые стили компонентов, токены и шрифты |
 | `@sintezza/platform-ui-react/tailwind-theme.css` | Маппинг общих токенов в Tailwind v4 `@theme` |
 | `@sintezza/platform-ui-react/tokens.css` | Только CSS-переменные тем и контраста |

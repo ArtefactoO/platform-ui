@@ -87,6 +87,7 @@
     "build": "tsdown && vite build --config ../../vite.css.config.ts && node scripts/copy-css.mjs"
   },
   "devDependencies": {
+    "react-is": "^19.3.1",
     "recharts": "^3.11.3"
   },
   "description": "Accessible React 18/19 operator-grade UI components built on Platform UI tokens.",
