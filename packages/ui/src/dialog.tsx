@@ -14,6 +14,8 @@ import { ModalExit, useModalLifecycle } from './modal-lifecycle'
 import { useModalPopoverDismissal } from './modal-popover-portal'
 import { ModalSaveBarContext, useModalSaveBar } from './modal-save-bar'
 
+const defaultOverlayClassName = 'bg-black/50 backdrop-blur-[2px]'
+
 const dialogWidths = {
   compact: 'max-w-sm',
   default: 'max-w-lg',
@@ -22,6 +24,8 @@ const dialogWidths = {
 } as const
 
 export interface DialogProps {
+  role?: 'dialog' | 'alertdialog'
+  overlayClassName?: string
   open: boolean
   onClose: () => void
   title: string
@@ -42,6 +46,8 @@ export interface DialogProps {
 }
 
 export function Dialog({
+  role = 'dialog',
+  overlayClassName = defaultOverlayClassName,
   open,
   onClose,
   title,
@@ -77,7 +83,7 @@ export function Dialog({
       }}
       data-slot="dialog-overlay"
       data-ui-css-scroll-lock={scrollLock === 'css' ? '' : undefined}
-      className="fixed inset-0 z-(--ui-z-modal) bg-black/50 backdrop-blur-[2px]"
+      className={cn('fixed inset-0 z-(--ui-z-modal)', overlayClassName)}
       initial={reducedMotion ? false : 'hidden'}
       animate="visible"
       variants={MOTION_VARIANTS.overlay}
@@ -91,6 +97,7 @@ export function Dialog({
         : overlay}
       <DialogPrimitive.Content
         asChild
+        role={role}
         aria-modal="true"
         {...(description == null ? { 'aria-describedby': undefined } : {})}
         onOpenAutoFocus={(event) => {
@@ -189,7 +196,7 @@ export function Dialog({
       }}
     >
       {portal}
-      <ModalExit frame={exitFrame} kind="dialog" onComplete={clearExit} />
+      <ModalExit frame={exitFrame} kind="dialog" overlayClassName={overlayClassName} onComplete={clearExit} />
     </DialogPrimitive.Root>
   )
 }

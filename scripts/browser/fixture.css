@@ -29,3 +29,12 @@ h1 { margin-bottom: 0.75rem; font-size: 1.25rem; font-weight: 600; }
   transition: transform 420ms ease;
   @starting-style { transform: translateX(36px); }
 }
+
+.release-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.release-table { width: 392px; max-width: 100%; }
+.release-table .release-actions { margin-bottom: .5rem; }
+
+.tour-preview main { max-width: 76rem; align-content: start; gap: .75rem; }
+.tour-preview h1 { margin-bottom: 0; }
+.tour-preview-controls { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.tour-preview-controls > div { flex: 1 1 12rem; max-width: 20rem; min-width: 0; }

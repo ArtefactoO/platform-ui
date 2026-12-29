@@ -17,7 +17,7 @@ export interface CodeBlockProps extends CodeSurfaceProps {
 }
 
 export interface DiffLine {
-  type: 'context' | 'add' | 'remove' | 'meta'
+  type: 'context' | 'add' | 'remove' | 'change' | 'meta'
   content: string
   oldLine?: number
   newLine?: number
@@ -95,8 +95,26 @@ export function CodeBlock({ code, language = 'plain', lineNumbers = false, ...pr
   )
 }
 
-const diffPrefix = { add: '+', remove: '-', context: ' ', meta: '' }
-const diffTone = { add: 'bg-ok-soft text-ok', remove: 'bg-danger-soft text-danger', context: '', meta: 'bg-panel2 text-accent-text' }
+const diffPrefix = { add: '+', remove: '-', change: '~', context: ' ', meta: '' }
+const diffTone = { add: 'bg-ok-soft text-ok', remove: 'bg-danger-soft text-danger', change: 'bg-info-soft text-info', context: '', meta: 'bg-panel2 text-accent-text' }
+
+export interface ChangeMarkProps {
+  kind: 'add' | 'remove' | 'change'
+}
+
+export function ChangeMark({ kind }: ChangeMarkProps) {
+  const { t } = useUIStrings()
+  const labels = { add: 'changeAdded', remove: 'changeRemoved', change: 'changeModified' } as const
+  return (
+    <span className={cn(
+      'relative inline-grid size-4 shrink-0 place-items-center rounded-sm border border-transparent font-mono text-xs leading-none forced-colors:border-[CanvasText]',
+      diffTone[kind],
+    )}>
+      <span className="sr-only">{t(labels[kind])}</span>
+      <span aria-hidden="true">{diffPrefix[kind]}</span>
+    </span>
+  )
+}
 
 function parseDiff(diff: string): DiffLine[] {
   let oldLine = 0
@@ -124,10 +142,10 @@ function parseDiff(diff: string): DiffLine[] {
       oldRemaining--
       return { type: 'remove', content: line.slice(1), oldLine: inHunk ? oldLine++ : undefined }
     }
-    if (line.startsWith(' ')) {
+    if (line.startsWith('~') || line.startsWith(' ')) {
       oldRemaining--
       newRemaining--
-      return { type: 'context', content: line.slice(1), oldLine: inHunk ? oldLine++ : undefined, newLine: inHunk ? newLine++ : undefined }
+      return { type: line.startsWith('~') ? 'change' : 'context', content: line.slice(1), oldLine: inHunk ? oldLine++ : undefined, newLine: inHunk ? newLine++ : undefined }
     }
     return { type: 'meta', content: line }
   })

@@ -16,6 +16,8 @@ import { RegressionFixture } from './regression-fixture'
 import { TargetFixture } from './target-fixture'
 import { ChartsFixture } from './charts-fixture'
 import { PatchFixture } from './patch-fixture'
+import { initializeReleaseTheme, ReleaseFixture } from './release-fixture'
+import { initializeTourDesign, TourDesignFixture } from './tour-design-fixture'
 
 const cookieDomain = 'platform.test'
 const themeOptions = { themeStorageKey: 'fixture-theme', paletteStorageKey: 'fixture-palette', cookieDomain }
@@ -24,10 +26,15 @@ const { Provider: LanguageProvider, useI18n } = createI18n({ heading: { en: 'Ope
 })
 const timeZoneKey = 'fixture-zone'
 const params = new URLSearchParams(location.search)
+const tourDesign = params.get('tourDesign')
 const language = params.get('setup') ?? params.get('controlsLanguage') ?? params.get('targets') ?? params.get('charts')
 if (language) localStorage.setItem('fixture-language', language)
-if (params.get('mode')) localStorage.setItem(themeOptions.themeStorageKey, params.get('mode')!)
-initTheme(themeOptions)
+if (tourDesign) initializeTourDesign(tourDesign, params.get('mode') ?? 'dark')
+else if (params.has('release')) initializeReleaseTheme()
+else {
+  if (params.get('mode')) localStorage.setItem(themeOptions.themeStorageKey, params.get('mode')!)
+  initTheme(themeOptions)
+}
 document.documentElement.dataset.react = React.version
 
 const rows = [{ id: 'one', name: 'First task' }, { id: 'two', name: 'Second task' }, { id: 'three', name: 'Third task' }]
@@ -119,7 +126,7 @@ function SetupFixture() {
 }
 
 createRoot(document.getElementById('root')!).render(<StrictMode>
-  {params.has('charts') ? <LanguageProvider><ChartsFixture /></LanguageProvider> :
+  {tourDesign ? <TourDesignFixture palette={tourDesign} handoff={params.get('tourHandoff')} /> : params.has('release') ? <ReleaseFixture /> : params.has('charts') ? <LanguageProvider><ChartsFixture /></LanguageProvider> :
     params.has('targets') ? <LanguageProvider><TargetFixture nonce={(window as Window & { __webpack_nonce__?: string }).__webpack_nonce__} /></LanguageProvider> :
     params.get('regression') === 'patch' ? <LanguageProvider><PatchFixture language={language!} /></LanguageProvider> :
     params.has('regression') ? <LanguageProvider><RegressionFixture scenario={params.get('regression')!} language={language!} /></LanguageProvider> :

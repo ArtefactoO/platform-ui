@@ -2,10 +2,11 @@ import { useRef, type ReactNode } from 'react'
 import { useUIStrings } from '@sintezza/platform-ui-core/i18n'
 import { Button } from './button'
 import { cn } from './cn'
-import { Dialog } from './dialog'
+import { Dialog, type DialogProps } from './dialog'
 import { Spinner } from './spinner'
 
 export interface ConfirmDialogProps {
+  role?: DialogProps['role']
   open: boolean
   onClose: () => void
   onConfirm: () => void
@@ -22,7 +23,7 @@ export interface ConfirmDialogProps {
 
 export function ConfirmDialog({
   open, onClose, onConfirm, title, description, confirmLabel, cancelLabel,
-  tone = 'default', pending = false, preview, confirmDisabled, children,
+  tone = 'default', role = tone === 'danger' ? 'alertdialog' : 'dialog', pending = false, preview, confirmDisabled, children,
 }: ConfirmDialogProps) {
   const { t } = useUIStrings()
   const cancel = useRef<HTMLButtonElement>(null)
@@ -31,6 +32,7 @@ export function ConfirmDialog({
   return (
     <Dialog
       open={open}
+      role={role}
       onClose={onClose}
       title={title}
       description={description}

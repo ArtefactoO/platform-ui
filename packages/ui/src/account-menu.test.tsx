@@ -599,7 +599,7 @@ it.each([1, 3, 4])('chooses a language control for %i configured languages', asy
   expect(document.documentElement.lang).toBe('uz')
   expect(localStorage.getItem(KEYS.lang)).toBe('uz')
   expect(screen.getByText('Til')).toBeVisible()
-  expect(screen.getByRole('button', { name: 'Sign out' })).toBeVisible()
+  expect(screen.getByRole('button', { name: 'Chiqish' })).toBeVisible()
 })
 
 it('uses the explicit language list before the provider list', () => {

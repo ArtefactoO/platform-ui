@@ -1,9 +1,10 @@
+import { createRef } from 'react'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { CopyButton } from './copy-button'
 import { Checkbox } from './toggles'
-import { DataTable, type ColumnDef, type SortingState } from './data-table'
+import { DataTable, type DataTableHandle, type ColumnDef, type SortingState } from './data-table'
 
 const rows = [
   { id: 'a', name: 'Queue latency', group: 'Queue' },
@@ -375,6 +376,59 @@ describe('row activation and chevrons', () => {
     } finally {
       clientWidth.mockRestore()
     }
+  })
+
+  it('preserves the last column preference on click and persists a drag from the visible width', () => {
+    const clientWidth = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(390)
+    const persistKey = 'zero-drag'
+    const storageKey = 'platform-ui:table:' + persistKey
+    localStorage.setItem(storageKey, JSON.stringify({ columnSizing: { group: 130 } }))
+    const onColumnSizingChange = vi.fn()
+    try {
+      const sized = [{ ...columns[0], size: 100 }, { ...columns[1], size: 120 }]
+      render(<DataTable {...base} columns={sized} enableColumnResizing persistKey={persistKey}
+        onColumnSizingChange={onColumnSizingChange} />)
+      const handle = screen.getByRole('separator', { name: /Source/ })
+      const saved = () => JSON.parse(localStorage.getItem(storageKey)!).columnSizing
+      expect(handle).toHaveAttribute('aria-valuenow', '290')
+      fireEvent.mouseDown(handle, { clientX: 380 })
+      fireEvent.mouseUp(document, { clientX: 380 })
+      expect(onColumnSizingChange).not.toHaveBeenCalled()
+      expect(saved()).toEqual({ group: 130 })
+      fireEvent.mouseDown(handle, { clientX: 380 })
+      fireEvent.mouseMove(document, { clientX: 400 })
+      fireEvent.mouseUp(document, { clientX: 400 })
+      expect(onColumnSizingChange).toHaveBeenCalledOnce()
+      expect(handle).toHaveAttribute('aria-valuenow', '310')
+      expect(saved()).toEqual({ group: 310 })
+    } finally {
+      clientWidth.mockRestore()
+      localStorage.removeItem(storageKey)
+    }
+  })
+
+  it('moves from a programmatically focused row when no row has been selected', async () => {
+    const user = userEvent.setup()
+    const ref = createRef<DataTableHandle>()
+    const selected = vi.fn()
+    render(<DataTable {...base} ref={ref} keyboardNavigation onRowSelect={selected} />)
+    const [, , second, third] = screen.getAllByRole('row')
+    ref.current!.focusRow(rows[1].id)
+    expect(second).toHaveFocus()
+    expect(selected).not.toHaveBeenCalled()
+    await user.keyboard('{ArrowDown}')
+    expect(selected).toHaveBeenCalledExactlyOnceWith(rows[2])
+    expect(third).toHaveFocus()
+  })
+
+  it('focuses a plain row by ID and leaves focus in place for an unknown ID', () => {
+    const ref = createRef<DataTableHandle>()
+    render(<DataTable {...base} ref={ref} />)
+    const row = screen.getAllByRole('row')[1]
+    ref.current!.focusRow(row.dataset.rowId!)
+    expect(row).toHaveFocus()
+    ref.current!.focusRow('unknown')
+    expect(row).toHaveFocus()
   })
 
   it('limits the empty-state content inside the spanning cell to the viewport width', () => {

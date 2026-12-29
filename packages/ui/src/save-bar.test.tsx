@@ -671,7 +671,7 @@ describe('typed confirmation and optional reason', () => {
     const user = userEvent.setup()
     const onSave = vi.fn()
     const onChange = vi.fn()
-    render(<SaveBar open hotkey onSave={onSave} confirm={{ expected: 'node-a', id: 'target-name', onChange }} />)
+    render(<SaveBar open hotkey onSave={onSave} confirm={{ expected: '  node-a  ', id: 'target-name', onChange }} />)
     const input = screen.getByRole('textbox', { name: 'Введите node-a для подтверждения' })
     const save = screen.getByRole('button', { name: 'Сохранить' })
     expect(input).toHaveAttribute('id', 'target-name')
@@ -693,6 +693,39 @@ describe('typed confirmation and optional reason', () => {
       .toHaveAttribute('aria-hidden', 'true')
     fireEvent.keyDown(input, { key: 's', ctrlKey: true })
     expect(onSave).toHaveBeenCalledOnce()
+  })
+
+  it.each([
+    { targetLabel: undefined, placeholder: undefined, language: 'ru', label: 'Скопировать текст подтверждения', copied: 'Скопировано' },
+    { targetLabel: 'Archive', placeholder: 'Type the code', language: 'en', label: 'Copy confirmation text', copied: 'Copied' },
+    { targetLabel: 'Arxiv', placeholder: undefined, language: 'uz', label: 'Tasdiqlash matnini nusxalash', copied: 'Nusxalandi' },
+  ])('shows the hint and copies the confirmation text in $language without filling the input', async ({
+    targetLabel, placeholder, language, label, copied,
+  }) => {
+    const user = userEvent.setup()
+    const { Provider } = createI18n({}, { storageKey: `save-bar-copy-${language}`, languages: [language] })
+    const expected = '  archive-17  '
+    const onSave = vi.fn()
+    const onChange = vi.fn()
+    const { container } = render(<Provider><SaveBar open onSave={onSave} targetLabel={targetLabel} saveLabel="Commit"
+      confirm={{ expected, placeholder, onChange }} /></Provider>)
+    const input = screen.getByRole('textbox')
+    const copy = screen.getByRole('button', { name: label })
+    const placement = targetLabel ? '[data-slot="save-bar-target"]' : '[data-slot="save-bar-confirm"]'
+    expect(container.ownerDocument.querySelector(placement)).toContainElement(copy)
+    expect(input).toHaveAttribute('placeholder', placeholder ?? expected)
+    expect(input).toHaveValue('')
+    await user.tab()
+    expect(copy).toHaveFocus()
+    await user.keyboard('{Enter}')
+    expect(await navigator.clipboard.readText()).toBe('archive-17')
+    expect(screen.getByRole('button', { name: copied })).toBe(copy)
+    await user.tab()
+    expect(input).toHaveFocus()
+    expect(input).toHaveValue('')
+    expect(onChange).not.toHaveBeenCalled()
+    expect(onSave).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: 'Commit' })).toBeDisabled()
   })
 
   it('clears only the local value on discard and closing', async () => {
@@ -733,6 +766,8 @@ describe('typed confirmation and optional reason', () => {
     const { rerender } = render(<SaveBar open onSave={onSave} confirm={confirm} reason={reason} />)
     const label = 'Причина изменения'
     expect(screen.queryByRole('textbox', { name: label })).not.toBeInTheDocument()
+    await user.tab()
+    expect(screen.getByRole('button', { name: 'Скопировать текст подтверждения' })).toHaveFocus()
     await user.tab()
     expect(screen.getByRole('button', { name: '+ Причина' })).toHaveFocus()
     await user.keyboard('{Enter}')

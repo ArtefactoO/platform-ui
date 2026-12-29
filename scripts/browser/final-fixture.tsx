@@ -28,7 +28,7 @@ function Surface() {
   const save = () => { setDirty(false); closeEditor() }
   const typed = dialog === 'confirmed'
   const saveBar = <SaveBar open={dirty} beforeUnload={guard} tone={typed ? 'danger' : dialog ?? 'default'} onSave={save}
-    confirm={typed ? { expected: 'archive-17', placeholder: 'archive-17' } : undefined}
+    confirm={typed ? { expected: '  archive-17  ' } : undefined}
     reason={typed ? { value: reason, onChange: setReason, collapsible: true } : undefined}
     onDiscard={typed ? closeEditor : undefined} />
 

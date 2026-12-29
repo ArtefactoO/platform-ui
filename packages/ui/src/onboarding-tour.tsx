@@ -1,14 +1,15 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { Dialog as DialogPrimitive } from 'radix-ui'
 import { useUIStrings } from '@sintezza/platform-ui-core/i18n'
 import { Button } from './button'
 import { cn } from './cn'
 import { IconButton } from './icon-button'
-import { X } from './icons'
+import { ArrowLeft, ArrowRight, Check, X } from './icons'
 import { useReducedMotion } from './motion'
 
 const TRACKING_WINDOW_MS = 500
 const TRACKING_LIMIT_MS = 1000
+const STEP_TRANSITION_MS = 220
 
 export interface OnboardingStep {
   id: string
@@ -50,37 +51,64 @@ function visibleTarget(selector: string): Element | null {
   }
 }
 
-function positionTour(card: HTMLElement, rect: DOMRect, shade: SVGPathElement, ring: SVGRectElement, placement: OnboardingStep['placement']) {
-  const { clientWidth: width, clientHeight: height } = document.documentElement
-  const gap = 12
-  const clamp = (value: number, min: number, max: number) => Math.min(Math.max(min, max), Math.max(min, value))
-  const left = clamp(rect.left - 5, 0, width)
-  const right = clamp(rect.right + 5, left, width)
-  const top = clamp(rect.top - 5, 0, height)
-  const bottom = clamp(rect.bottom + 5, top, height)
-  shade.setAttribute('d', `M0 0H${width}V${height}H0Z M${left} ${top}H${right}V${bottom}H${left}Z`)
-  ring.setAttribute('x', String(left))
-  ring.setAttribute('y', String(top))
-  ring.setAttribute('width', String(right - left))
-  ring.setAttribute('height', String(bottom - top))
-
-  const { offsetWidth: cardWidth, offsetHeight: cardHeight } = card
-  const centerX = (left + right - cardWidth) / 2
-  const centerY = (top + bottom - cardHeight) / 2
-  const placements = {
-    bottom: [centerX, bottom + gap, bottom + gap + cardHeight <= height - gap],
-    top: [centerX, top - gap - cardHeight, top - gap - cardHeight >= gap],
-    right: [right + gap, centerY, right + gap + cardWidth <= width - gap],
-    left: [left - gap - cardWidth, centerY, left - gap - cardWidth >= gap],
-  } as const
-  const preferred = placement && placement !== 'auto' ? placements[placement] : placements.bottom
-  const [x, y] = preferred[2] ? preferred : Object.values(placements).find(position => position[2]) ?? preferred
-  card.style.left = `${clamp(x, gap, width - gap - cardWidth)}px`
-  card.style.top = `${clamp(y, gap, height - gap - cardHeight)}px`
+function clamp(value: number, min: number, max: number) {
+  return Math.min(Math.max(min, max), Math.max(min, value))
 }
 
-export function OnboardingTour({ open, item, onFinish, onDismissAll }: OnboardingTourProps) {
-  return open ? <TourRun key={item.id} item={item} onFinish={onFinish} onDismissAll={onDismissAll} /> : null
+function positionTour(card: HTMLElement, rect: DOMRect, borderRadius: string, layers: NodeListOf<SVGRectElement>, placement: OnboardingStep['placement']) {
+  const { clientWidth: width, clientHeight: height } = document.documentElement
+  const gap = 16
+  const margin = 12
+  const left = clamp(rect.left - 7, 0, width)
+  const right = clamp(rect.right + 7, left, width)
+  const top = clamp(rect.top - 7, 0, height)
+  const bottom = clamp(rect.bottom + 7, top, height)
+  const parsedRadius = Number.parseFloat(borderRadius)
+  const radius = borderRadius.split(/\s/)[0].endsWith('%') ? parsedRadius * Math.min(rect.width, rect.height) / 100 : parsedRadius
+  const corner = Number.isFinite(radius) ? clamp(radius + 4, 8, 14) : 10
+  for (const layer of layers) {
+    const inset = Number(layer.dataset.tourInset)
+    layer.setAttribute('x', String(left + inset))
+    layer.setAttribute('y', String(top + inset))
+    layer.setAttribute('width', String(Math.max(0, right - left - 2 * inset)))
+    layer.setAttribute('height', String(Math.max(0, bottom - top - 2 * inset)))
+    layer.setAttribute('rx', String(corner - inset))
+  }
+
+  const { offsetWidth: cardWidth, offsetHeight: cardHeight } = card
+  const centerX = (rect.left + rect.right - cardWidth) / 2
+  const centerY = (rect.top + rect.bottom - cardHeight) / 2
+  const placements = {
+    bottom: [centerX, bottom + gap, bottom + gap + cardHeight <= height - margin],
+    top: [centerX, top - gap - cardHeight, top - gap - cardHeight >= margin],
+    right: [right + gap, centerY, right + gap + cardWidth <= width - margin],
+    left: [left - gap - cardWidth, centerY, left - gap - cardWidth >= margin],
+  } as const
+  const sides = ['bottom', 'top', 'right', 'left'] as const
+  const preferred = placement && placement !== 'auto' ? placement : 'bottom'
+  const side = placements[preferred][2] ? preferred : sides.find(side => placements[side][2]) ?? preferred
+  const [x, y] = placements[side]
+  const cardX = clamp(x, margin, width - margin - cardWidth)
+  const cardY = clamp(y, margin, height - margin - cardHeight)
+  card.style.left = `${cardX}px`
+  card.style.top = `${cardY}px`
+  card.dataset.placement = side
+  const vertical = side === 'top' || side === 'bottom'
+  const arrowOffset = vertical ? centerX + cardWidth / 2 - cardX : centerY + cardHeight / 2 - cardY
+  card.style.setProperty('--ui-tour-arrow-offset', `${clamp(arrowOffset, 18, (vertical ? cardWidth : cardHeight) - 28)}px`)
+  const separated = {
+    bottom: cardY >= bottom, top: cardY + cardHeight <= top,
+    right: cardX >= right, left: cardX + cardWidth <= left,
+  }
+  card.toggleAttribute('data-tour-arrow', right > left && bottom > top && separated[side])
+}
+
+interface OnboardingTourViewProps extends OnboardingTourProps {
+  handoffFromSetup?: boolean
+}
+
+export function OnboardingTour({ open, item, onFinish, onDismissAll, handoffFromSetup }: OnboardingTourViewProps) {
+  return open ? <TourRun key={item.id} item={item} onFinish={onFinish} onDismissAll={onDismissAll} handoffFromSetup={handoffFromSetup} /> : null
 }
 
 interface StepRequest {
@@ -96,8 +124,11 @@ interface ResolvedStep {
   previousFocus?: HTMLElement
 }
 
-function TourRun({ item, onFinish, onDismissAll }: Omit<OnboardingTourProps, 'open'>) {
+function TourRun({ item, onFinish, onDismissAll, handoffFromSetup }: Omit<OnboardingTourViewProps, 'open'>) {
   const { t } = useUIStrings()
+  const id = useId()
+  const maskId = `${id}-mask`
+  const filterId = `${id}-glow`
   const reducedMotion = useReducedMotion()
   const latest = useRef({ item, onFinish, reducedMotion })
   latest.current = { item, onFinish, reducedMotion }
@@ -106,15 +137,16 @@ function TourRun({ item, onFinish, onDismissAll }: Omit<OnboardingTourProps, 'op
   const [resolved, setResolved] = useState<ResolvedStep | null>(null)
   const card = useRef<HTMLDivElement>(null)
   const title = useRef<HTMLHeadingElement>(null)
-  const shade = useRef<SVGPathElement>(null)
-  const ring = useRef<SVGRectElement>(null)
+  const overlay = useRef<SVGSVGElement>(null)
+  const positionedStep = useRef<{ panel: HTMLDivElement; id: string } | null>(null)
   const returnFocus = useRef<HTMLElement | null>(null)
 
   useEffect(() => {
     let cancelled = false
     let resume: (() => void) | undefined
     let frame = requestAnimationFrame(async () => {
-      if (request.id === undefined && document.activeElement instanceof HTMLElement) {
+      if (request.id === undefined && document.activeElement instanceof HTMLElement &&
+        !card.current?.contains(document.activeElement)) {
         returnFocus.current = document.activeElement
       }
       const steps = latest.current.item.steps
@@ -151,7 +183,7 @@ function TourRun({ item, onFinish, onDismissAll }: Omit<OnboardingTourProps, 'op
         if (target) {
           target.scrollIntoView?.({ behavior: latest.current.reducedMotion ? 'auto' : 'smooth', block: 'center', inline: 'nearest' })
           // A modal already owns focus and hides sibling portals. Mount this step inside it.
-          const container = target.closest<HTMLElement>('dialog[open], [role="dialog"][aria-modal="true"]:not([data-state="closed"])') ?? undefined
+          const container = target.closest<HTMLElement>('dialog[open], :is([role="dialog"], [role="alertdialog"])[aria-modal="true"]:not([data-state="closed"])') ?? undefined
           const focused = document.activeElement
           const previousFocus = focused instanceof HTMLElement && container?.contains(focused) && !card.current?.contains(focused) ? focused : undefined
           setResolved(previous => ({
@@ -179,17 +211,31 @@ function TourRun({ item, onFinish, onDismissAll }: Omit<OnboardingTourProps, 'op
 
   const step = item.steps.find(step => step.id === resolved?.id)
   const placement = step?.placement
+  const hasStep = step !== undefined
   useEffect(() => {
-    if (!resolved || !card.current || !shade.current || !ring.current) return
+    if (!hasStep || !resolved || !card.current || !overlay.current) return
     const panel = card.current
-    const path = shade.current
-    const outline = ring.current
+    const surface = overlay.current
+    const layers = surface.querySelectorAll<SVGRectElement>('[data-tour-inset]')
     const target = resolved.target
+    const previousStep = positionedStep.current
+    const moving = !reducedMotion && previousStep?.panel === panel && previousStep.id !== resolved.id
+    const stopTransition = () => {
+      panel.removeAttribute('data-tour-moving')
+      surface.removeAttribute('data-tour-moving')
+    }
+    const timer = moving ? window.setTimeout(stopTransition, STEP_TRANSITION_MS) : undefined
+    if (moving) {
+      panel.setAttribute('data-tour-moving', '')
+      surface.setAttribute('data-tour-moving', '')
+    }
     let finished = false
     const update = () => {
       if (isVisibleTarget(target)) {
         const rect = target.getBoundingClientRect()
-        positionTour(panel, rect, path, outline, placement)
+        positionTour(panel, rect, getComputedStyle(target).borderRadius, layers, placement)
+        panel.setAttribute('data-tour-positioned', '')
+        positionedStep.current = { panel, id: resolved.id }
         return rect
       } else if (resolved.request === request && !finished) {
         finished = true
@@ -237,6 +283,8 @@ function TourRun({ item, onFinish, onDismissAll }: Omit<OnboardingTourProps, 'op
     document.addEventListener('animationend', onMotionEnd, true)
     return () => {
       cancelAnimationFrame(frame)
+      window.clearTimeout(timer)
+      stopTransition()
       observer?.disconnect()
       mutations.disconnect()
       window.removeEventListener('resize', schedule)
@@ -244,15 +292,18 @@ function TourRun({ item, onFinish, onDismissAll }: Omit<OnboardingTourProps, 'op
       document.removeEventListener('transitionend', onMotionEnd, true)
       document.removeEventListener('animationend', onMotionEnd, true)
     }
-  }, [resolved, placement, request, reducedMotion])
+  }, [resolved, placement, request, reducedMotion, hasStep])
   useEffect(() => {
     if (resolved) title.current?.focus({ preventScroll: true })
   }, [resolved])
 
-  if (!step || !candidates.current) return null
-  const index = candidates.current.indexOf(step.id)
-  const total = candidates.current.length
+  // During a setup handoff the scrim and focus trap stay mounted until the first step is ready.
+  if (!step && !handoffFromSetup) return null
+  const index = step ? candidates.current?.indexOf(step.id) ?? -1 : -1
+  const total = candidates.current?.length ?? 0
   const spotlight = item.kind === 'spotlight'
+  const last = index === total - 1
+  const NextIcon = spotlight || last ? Check : ArrowRight
   const finish = () => onFinish('completed')
   function move(direction: number) {
     const id = candidates.current?.[index + direction]
@@ -263,19 +314,43 @@ function TourRun({ item, onFinish, onDismissAll }: Omit<OnboardingTourProps, 'op
   return (
     <DialogPrimitive.Root open onOpenChange={open => { if (!open) finish() }}>
       <DialogPrimitive.Portal container={resolved?.container}>
-        <svg aria-hidden="true" className="pointer-events-none fixed inset-0 z-[80] size-full">
-          <path ref={shade} fillRule="evenodd" className="fill-black/60" />
-          <rect ref={ring} rx="5" className="fill-none stroke-focus stroke-2" />
+        <svg ref={overlay} aria-hidden="true" data-slot="onboarding-tour-overlay" className="pointer-events-none fixed inset-0 z-[80] size-full">
+          <defs>
+            <mask id={maskId} x="0" y="0" width="100%" height="100%" maskUnits="userSpaceOnUse">
+              <rect width="100%" height="100%" fill="white" />
+              <rect data-tour-inset="0" fill="black" />
+            </mask>
+            <filter id={filterId} x="-100%" y="-100%" width="300%" height="300%">
+              <feGaussianBlur stdDeviation="3.5" result="glow" />
+              <feMerge><feMergeNode in="glow" /><feMergeNode in="SourceGraphic" /></feMerge>
+            </filter>
+          </defs>
+          <rect data-slot="onboarding-tour-scrim" width="100%" height="100%" mask={`url(#${maskId})`} />
+          <rect data-slot="onboarding-tour-halo" data-tour-inset="-1" fill="none" strokeWidth="7" />
+          <rect data-slot="onboarding-tour-ring" data-tour-inset="0" fill="none" strokeWidth="2" filter={`url(#${filterId})`} />
+          <rect data-slot="onboarding-tour-inner" data-tour-inset="1" fill="none" strokeWidth="1" />
         </svg>
         <DialogPrimitive.Content
           ref={card}
           aria-modal="true"
-          data-slot="onboarding-tour"
-          className="fixed top-3 left-3 z-[81] max-h-[calc(100dvh-1.5rem)] w-[min(21rem,calc(100%-1.5rem))] overflow-auto overscroll-contain rounded-lg border border-line bg-panel p-4 text-text shadow-[var(--elevation-3)] focus:outline-none"
+          {...(!step ? { 'aria-describedby': undefined } : {})}
+          aria-busy={!step || undefined}
+          data-slot={step ? 'onboarding-tour' : 'onboarding-tour-preparing'}
+          className={cn(
+            'fixed z-[81] focus:outline-none',
+            step
+              ? 'top-3 left-3 w-[min(22rem,calc(100%-1.5rem))] rounded-xl border bg-panel text-text shadow-[var(--elevation-3)]'
+              : 'inset-0',
+          )}
           onPointerDownOutside={event => event.preventDefault()}
           onOpenAutoFocus={event => {
             event.preventDefault()
-            title.current?.focus({ preventScroll: true })
+            const active = document.activeElement
+            if (!step && active instanceof HTMLElement && !card.current?.contains(active)) {
+              returnFocus.current = active
+            }
+            const focusTarget = title.current ?? card.current
+            focusTarget?.focus({ preventScroll: true })
           }}
           onCloseAutoFocus={event => {
             event.preventDefault()
@@ -285,44 +360,56 @@ function TourRun({ item, onFinish, onDismissAll }: Omit<OnboardingTourProps, 'op
             if (focusTarget?.isConnected) focusTarget.focus({ preventScroll: true })
           }}
           onKeyDown={event => {
-            if (spotlight || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey ||
+            if (!step || spotlight || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey ||
               (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight')) return
             if (event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable], [role="tab"], [role="combobox"], [role="listbox"]')) return
             event.preventDefault()
             move(event.key === 'ArrowRight' ? 1 : -1)
           }}
         >
-          <div className="mb-1 flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-accent-text">
-              {spotlight ? t('tourNew') : t('tourStep', { step: index + 1, total })}
-            </span>
-            {!spotlight && <IconButton compact label={t('close')} icon={<X aria-hidden="true" className="size-4" />} onClick={finish} />}
-          </div>
-          <DialogPrimitive.Title ref={title} tabIndex={-1} className="text-sm font-semibold [overflow-wrap:anywhere] focus:outline-none">
-            {step.title}
-          </DialogPrimitive.Title>
-          <DialogPrimitive.Description asChild>
-            <div className="mt-1 text-sm text-muted [overflow-wrap:anywhere]">{step.description}</div>
-          </DialogPrimitive.Description>
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3">
-            {onDismissAll ? (
-              <Button size="sm" variant="ghost" className="min-h-11 px-1.5" onClick={onDismissAll}>
-                {t('tourDismissAll')}
-              </Button>
-            ) : !spotlight && (
-              <span aria-hidden="true" className="flex flex-wrap gap-1">
-                {candidates.current.map((id, i) => <span key={id} className={cn('h-1.5 rounded-full', i === index ? 'w-3 bg-accent' : 'w-1.5 bg-line-strong')} />)}
+          {step && <span data-slot="onboarding-tour-arrow" aria-hidden="true" />}
+          {step ? <div className="relative max-h-[calc(100dvh-1.5rem-2px)] overflow-auto overscroll-contain p-4">
+            <div className="mb-1 flex items-center justify-between gap-2">
+              <span className="inline-flex items-center rounded-full border border-accent/25 bg-accent-soft px-2 py-0.5 text-[11px] font-semibold text-accent-text">
+                {spotlight ? t('tourNew') : t('tourStep', { step: index + 1, total })}
               </span>
-            )}
-            <div className="ml-auto flex flex-wrap justify-end gap-1">
-              {!spotlight && <Button size="sm" variant="ghost" onClick={index > 0 ? () => move(-1) : finish}>
-                {index > 0 ? t('back') : t('setupSkip')}
-              </Button>}
-              <Button size="sm" onClick={spotlight ? finish : () => move(1)}>
-                {spotlight ? t('tourGotIt') : index === total - 1 ? t('tourDone') : t('tourNext')}
-              </Button>
+              {!spotlight && <IconButton compact label={t('close')} icon={<X aria-hidden="true" className="size-4" />} onClick={finish} />}
             </div>
-          </div>
+            <DialogPrimitive.Title ref={title} tabIndex={-1} className="text-sm font-semibold [overflow-wrap:anywhere] focus:outline-none">
+              {step.title}
+            </DialogPrimitive.Title>
+            <DialogPrimitive.Description asChild>
+              <div className="mt-1 text-sm text-muted [overflow-wrap:anywhere]">{step.description}</div>
+            </DialogPrimitive.Description>
+            {!spotlight && total > 1 && (
+              <div data-slot="onboarding-tour-progress" aria-hidden="true" className="mt-3 flex gap-1">
+                {candidates.current?.map((id, i) => <span key={id} className={cn(
+                  'h-[3px] min-w-0 flex-1 rounded-full', i < index ? 'bg-accent/55' : i === index ? 'bg-accent' : 'bg-line-strong',
+                )} />)}
+              </div>
+            )}
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+              {(onDismissAll || !spotlight) && (
+                <Button size="sm" variant="ghost" className="min-h-11 px-1.5" onClick={onDismissAll ?? finish}>
+                  {t(onDismissAll ? 'tourDismissAll' : 'setupSkip')}
+                </Button>
+              )}
+              <div className="ml-auto flex items-center gap-2">
+                {!spotlight && index > 0 && (
+                  <Button size="sm" variant="outline" className="h-8 bg-panel2/60 px-3 text-xs font-medium hover:bg-panel2" onClick={() => move(-1)}>
+                    <ArrowLeft aria-hidden="true" className="size-3.5" />
+                    {t('back')}
+                  </Button>
+                )}
+                <Button size="sm" variant="primary" className="h-8 px-3.5 text-xs font-semibold" onClick={spotlight ? finish : () => move(1)}>
+                  {t(spotlight ? 'tourGotIt' : last ? 'tourDone' : 'tourNext')}
+                  <NextIcon aria-hidden="true" className="size-3.5" />
+                </Button>
+              </div>
+            </div>
+          </div> : (
+            <DialogPrimitive.Title className="sr-only">{t('tourRestart')}</DialogPrimitive.Title>
+          )}
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>
     </DialogPrimitive.Root>

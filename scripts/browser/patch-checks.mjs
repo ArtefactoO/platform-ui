@@ -13,7 +13,7 @@ export async function checkPatch({ browser, newPage, audit, assertClean, version
     await expect(html).toHaveAttribute('lang', language)
     await expect(html).toHaveAttribute('data-theme', mode)
     const target = page.locator('[data-patch-target]')
-    const ring = page.locator('svg.fixed > rect')
+    const ring = page.locator('[data-slot="onboarding-tour-ring"]')
     const tour = page.locator('[data-slot="onboarding-tour"]')
     const evidence = process.env.PLATFORM_BROWSER_EVIDENCE
     const deviations = []
@@ -42,8 +42,8 @@ export async function checkPatch({ browser, newPage, audit, assertClean, version
         await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
         const { left, top, right, bottom } = document.querySelector('[data-patch-target]').getBoundingClientRect()
         const actual = outline.getBoundingClientRect()
-        const expected = [Math.max(0, left - 5), Math.max(0, top - 5),
-          Math.min(document.documentElement.clientWidth, right + 5), Math.min(document.documentElement.clientHeight, bottom + 5)]
+        const expected = [Math.max(0, left - 7), Math.max(0, top - 7),
+          Math.min(document.documentElement.clientWidth, right + 7), Math.min(document.documentElement.clientHeight, bottom + 7)]
         return Math.max(...[actual.left, actual.top, actual.right, actual.bottom].map((edge, index) => Math.abs(edge - expected[index])))
       })
       assert(deviation < 1, `${type}: ${deviation} px`)

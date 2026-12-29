@@ -6,13 +6,16 @@ import { extname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { chromium, expect } from '@playwright/test'
 import { build } from 'vite'
-import { checkFinal } from './browser/final-checks.mjs'
+import { checkDialogSaveBar, checkFinal } from './browser/final-checks.mjs'
 import { checkReview } from './browser/review-checks.mjs'
 import { checkRegressions } from './browser/regression-checks.mjs'
 import { checkSetup } from './browser/setup-checks.mjs'
 import { checkTargets } from './browser/target-checks.mjs'
 import { checkCharts } from './browser/charts-checks.mjs'
 import { checkPatch } from './browser/patch-checks.mjs'
+import { checkTourDesign, checkTourHandoff } from './browser/tour-design-checks.mjs'
+import { checkRelease } from './browser/release-checks.mjs'
+import { customPalettes, defaultPalette } from './browser/release-palette.mjs'
 
 const support = process.env.PLATFORM_BROWSER_TMP
 const runtime18 = process.env.PLATFORM_REACT18_MODULES
@@ -21,6 +24,7 @@ await mkdir(support, { recursive: true })
 const output = await mkdtemp(resolve(support, 'chromium-'))
 const require = createRequire(import.meta.resolve('vitest-axe'))
 const axe = await readFile(require.resolve('axe-core/axe.min.js'))
+const themeInit = await readFile(new URL('../packages/core/dist/theme-init.js', import.meta.url))
 const root = fileURLToPath(new URL('./browser/', import.meta.url))
 const mark = '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect x="4" y="4" width="56" height="56" rx="8" fill="gray"/></svg>'
 const csp = "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'"
@@ -31,7 +35,10 @@ const server = createServer(async (req, res) => {
   const url = new URL(req.url, 'http://platform.test')
   const path = url.pathname === '/' ? '/index.html' : url.pathname
   try {
-    const body = await readFile(join(directory, path))
+    let body = path === '/theme-init.js' ? themeInit : await readFile(join(directory, path))
+    if (path === '/index.html' && url.searchParams.has('release')) {
+      body = body.toString().replace('<head>', `<head><script src="/theme-init.js" data-cookie-domain="platform.test" data-default-palette="${defaultPalette}" data-custom-palettes='${JSON.stringify(customPalettes)}'></script>`)
+    }
     const policy = url.searchParams.has('nonce') ? csp.replace("style-src 'self'", `style-src 'self' 'nonce-${styleNonce}'`) : csp
     res.writeHead(200, { 'Content-Security-Policy': policy, 'Content-Type': types[extname(path)] ?? 'application/octet-stream' })
     res.end(body)
@@ -51,7 +58,7 @@ async function audit(page) {
   assert.deepEqual(result, [])
 }
 
-async function newPage(context, { width, mode, tour = false, feature = false, host = 'one', user, missing = false, review, final, setup, controlsLanguage, regression, targets, charts, nonce = false } = {}) {
+async function newPage(context, { width, mode, tour = false, feature = false, host = 'one', user, missing = false, review, final, setup, controlsLanguage, regression, targets, charts, tourDesign, tourHandoff, release = false, nonce = false } = {}) {
   const page = await context.newPage()
   await page.setViewportSize({ width, height: 900 })
   const errors = []
@@ -80,6 +87,9 @@ async function newPage(context, { width, mode, tour = false, feature = false, ho
   if (regression) params.set('regression', regression)
   if (targets) params.set('targets', targets)
   if (charts) params.set('charts', charts)
+  if (tourDesign) params.set('tourDesign', tourDesign)
+  if (tourHandoff) params.set('tourHandoff', tourHandoff)
+  if (release) params.set('release', '')
   if (nonce) params.set('nonce', '')
   await page.goto(`http://${host}.platform.test:${server.address().port}/?${params}`)
   await expect(page.locator('html')).toHaveAttribute('data-react', /^1[89]\./)
@@ -302,7 +312,7 @@ async function checkControls(version, mode, width, language) {
   } finally { await context.close() }
 }
 
-async function checkTour(version, mode, width) {
+async function checkTour(version, mode, width, screenshot = true) {
   if (mode === 'light' && width === 390) {
     const context = await browser.newContext({ reducedMotion: 'reduce' })
     try {
@@ -346,7 +356,7 @@ async function checkTour(version, mode, width) {
     assert((await context.cookies()).some(cookie => decodeURIComponent(cookie.name) === 'platform-ui:setup-done' && cookie.domain === '.platform.test'))
     await audit(page)
     const output = process.env.PLATFORM_BROWSER_EVIDENCE
-    if (output && version === '19') await page.screenshot({ path: join(output, `tour-${mode}-${width}.png`) })
+    if (screenshot && output && version === '19') await page.screenshot({ path: join(output, `tour-${mode}-${width}.png`) })
     await page.locator('html').evaluate(element => { element.dataset.motion = 'full' })
     await page.keyboard.press('ArrowRight')
     await expect(tour.getByText('Step 2 of 2')).toBeVisible()
@@ -356,8 +366,8 @@ async function checkTour(version, mode, width) {
       await page.setViewportSize({ width: viewport, height: 900 })
       await expect.poll(async () => {
         const box = await tour.boundingBox()
-        const maskWidth = await page.locator('svg.fixed path[fill-rule="evenodd"]').evaluate(element => {
-          return [Number(element.getAttribute('d').match(/^M0 0H(\d+)/)?.[1]), document.documentElement.clientWidth]
+        const maskWidth = await page.locator('[data-slot="onboarding-tour-scrim"]').evaluate(element => {
+          return [element.getBBox().width, document.documentElement.clientWidth]
         })
         return maskWidth[0] === maskWidth[1] && !!box &&
           box.x >= 0 && box.y >= 0 && box.x + box.width <= viewport && box.y + box.height <= 900
@@ -426,6 +436,25 @@ try {
     await writeFile(join(directory, 'axe.js'), axe)
     await writeFile(join(directory, 'mark.svg'), mark)
     for (const mode of ['light', 'dark']) {
+      if (process.env.PLATFORM_BROWSER_TOUR_ONLY) {
+        for (const width of [390, 1440]) {
+          for (const palette of ['copper', 'graphite']) {
+            await checkTourDesign({ browser, newPage, audit, assertClean, version, mode, width, palette })
+          }
+          await checkTour(version, mode, width, false)
+          if (mode === 'dark') await checkTourHandoff({ browser, newPage, audit, assertClean, version, mode, width })
+        }
+        continue
+      }
+      if (process.env.PLATFORM_BROWSER_RELEASE_ONLY) {
+        for (const width of [360, 1280]) {
+          await checkRelease({ browser, newPage, audit, assertClean, version, mode, width })
+        }
+        for (const width of [390, 1280]) {
+          await checkDialogSaveBar({ browser, newPage, audit, assertClean, version, mode, width })
+        }
+        continue
+      }
       if (process.env.PLATFORM_BROWSER_CHARTS_ONLY) {
         for (const width of [320, 390, 1440]) {
           for (const language of ['ru', 'en']) {

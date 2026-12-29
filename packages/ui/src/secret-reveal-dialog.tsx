@@ -3,6 +3,7 @@ import { useUIStrings } from '@sintezza/platform-ui-core/i18n'
 import { Button } from './button'
 import { CopyButton } from './copy-button'
 import { Dialog } from './dialog'
+import { Spinner } from './spinner'
 
 export interface SecretRevealDialogProps {
   open: boolean
@@ -13,13 +14,21 @@ export interface SecretRevealDialogProps {
   warning: ReactNode
   maskedByDefault?: boolean
   accessDisabled?: boolean
+  verifying?: boolean
+  /** Pass true to show the default verification error. */
+  verificationError?: ReactNode
+  onRetryVerify?: () => void
   description?: ReactNode
 }
 
 export function SecretRevealDialog({
   open, onClose, title, value, meta, warning, maskedByDefault = false, accessDisabled = false, description,
+  verifying = false, verificationError, onRetryVerify,
 }: SecretRevealDialogProps) {
   const { t } = useUIStrings()
+
+  const hasError = verificationError != null && verificationError !== false
+  const blocked = accessDisabled || verifying || hasError
 
   return (
     <Dialog
@@ -29,8 +38,22 @@ export function SecretRevealDialog({
       description={description}
       footer={<div className="flex justify-end"><Button variant="outline" onClick={onClose}>{t('close')}</Button></div>}
     >
-      {open && (value !== null || accessDisabled) && (
-        <SecretContent value={accessDisabled ? null : value} meta={meta} warning={warning} maskedByDefault={maskedByDefault} />
+      {open && (
+        <div className="space-y-3">
+          {verifying ? (
+            <p role="status" className="flex items-center gap-2 text-sm text-muted"><Spinner />{t('secretVerifying')}</p>
+          ) : hasError && (
+            <div className="space-y-2">
+              <div role="alert" className="text-sm text-danger [overflow-wrap:anywhere]">
+                {verificationError === true ? t('secretVerificationFailed') : verificationError}
+              </div>
+              {onRetryVerify && <Button variant="outline" size="sm" onClick={onRetryVerify}>{t('retry')}</Button>}
+            </div>
+          )}
+          {(value !== null || blocked) && (
+            <SecretContent value={blocked ? null : value} meta={meta} warning={warning} maskedByDefault={maskedByDefault} />
+          )}
+        </div>
       )}
     </Dialog>
   )

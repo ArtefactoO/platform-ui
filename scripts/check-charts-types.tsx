@@ -17,5 +17,6 @@ const props: TimeSeriesChartProps = {
 export const charts = <>
   <TimeSeriesChart {...props} />
   <ChartCard {...props} controls={<button type="button">Period</button>} />
+  <ChartCard {...props} granularity="week" summary={(points, key) => points.at(-1)?.values[key] ?? null} />
   <Sparkline data={[1, null, 2]} tone={tone} />
 </>

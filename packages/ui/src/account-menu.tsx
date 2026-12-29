@@ -11,8 +11,8 @@ import {
 import { Popover as PopoverPrimitive } from 'radix-ui'
 import {
   getTimeZoneBadgeLabel,
-  palettes,
   useOptionalTimezone,
+  type CustomPalette,
   type CustomTheme,
   type Language,
   type LanguageCode,
@@ -68,7 +68,7 @@ export interface AccountTriggerProps extends Omit<ButtonHTMLAttributes<HTMLButto
 export interface AccountMenuProps<L extends string = Language> {
   user: AccountMenuUser
   placement?: AccountMenuPlacement
-  themeOptions?: ThemeControllerOptions
+  themeOptions?: ThemeControllerOptions<readonly CustomPalette[] | undefined>
   language?: NoInfer<L>
   languages?: readonly L[]
   onLanguageChange?: (language: NoInfer<L>) => void
@@ -213,12 +213,12 @@ export function AccountMenu<L extends string = Language>({
     return () => doc.removeEventListener(BEFORE_REPLAYED_SELECT_PRESS, dismissFromOutside)
   }, [open, setOpen, trigger])
 
-  const { paletteStorageKey, themeStorageKey, contrastStorageKey, motionStorageKey, defaultPalette, customThemeStorageKey, recentCustomThemesStorageKey, cookieDomain } = themeOptions ?? {}
-  const normalizedThemeOptions = useMemo<ThemeControllerOptions | null>(
+  const { paletteStorageKey, themeStorageKey, contrastStorageKey, motionStorageKey, defaultPalette, customPalettes, customThemeStorageKey, recentCustomThemesStorageKey, cookieDomain } = themeOptions ?? {}
+  const normalizedThemeOptions = useMemo<AccountMenuProps['themeOptions'] | null>(
     () => paletteStorageKey !== undefined && themeStorageKey !== undefined
-      ? { paletteStorageKey, themeStorageKey, contrastStorageKey, motionStorageKey, defaultPalette, customThemeStorageKey, recentCustomThemesStorageKey, cookieDomain }
+      ? { paletteStorageKey, themeStorageKey, contrastStorageKey, motionStorageKey, defaultPalette, customPalettes, customThemeStorageKey, recentCustomThemesStorageKey, cookieDomain }
       : null,
-    [paletteStorageKey, themeStorageKey, contrastStorageKey, motionStorageKey, defaultPalette, customThemeStorageKey, recentCustomThemesStorageKey, cookieDomain],
+    [paletteStorageKey, themeStorageKey, contrastStorageKey, motionStorageKey, defaultPalette, customPalettes, customThemeStorageKey, recentCustomThemesStorageKey, cookieDomain],
   )
   const controller = useMemo(
     () => normalizedThemeOptions ? createThemeController(normalizedThemeOptions) : null,
@@ -510,7 +510,7 @@ export function AccountMenu<L extends string = Language>({
                   label: t('themePresets'),
                   content: (
                     <div className="flex flex-wrap gap-2 pt-4">
-                      {palettes.map(({ id, label }) => (
+                      {appearance.palettePresets.map(({ id, label }) => (
                         <Button
                           key={id}
                           variant="outline"

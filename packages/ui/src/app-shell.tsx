@@ -102,6 +102,7 @@ export interface AppShellProps {
   sidebarHeaderAction?: AppShellSidebarSlot
   sidebarSearch?: AppShellSidebarSlot
   appSwitcher?: AppSwitcherProps
+  sidebarStatus?: ReactNode
   sidebarFooter?: AppShellSidebarSlot
   topbar?: ReactNode
   mobileBrand?: ReactNode
@@ -122,6 +123,7 @@ export function AppShell({
   sidebarHeaderAction,
   sidebarSearch,
   appSwitcher,
+  sidebarStatus,
   sidebarFooter,
   topbar,
   mobileBrand,
@@ -244,6 +246,9 @@ export function AppShell({
           <div className="min-h-0 flex-1 overflow-y-auto scrollbar-gutter-stable px-3 py-2">
             {resolveSidebarSlot(sidebar, desktopCtx)}
           </div>
+          {sidebarStatus != null && (
+            <div data-slot="app-shell-sidebar-status" className="shrink-0 px-3 py-2">{sidebarStatus}</div>
+          )}
           {desktopFooter != null && (
             <div data-slot="app-shell-sidebar-footer" className="shrink-0 border-t border-line p-2">
               {desktopFooter}
@@ -328,6 +333,7 @@ export function AppShell({
               </div>
             ) : null}
             {resolveSidebarSlot(sidebar, mobileCtx)}
+            {sidebarStatus != null && <div data-slot="app-shell-sidebar-status" className="mt-2 px-2 py-2">{sidebarStatus}</div>}
           </div>
         </Drawer>
       )}
