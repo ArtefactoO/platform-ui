@@ -9,18 +9,20 @@ React-компоненты на Radix, общих токенах и Tailwind CSS
 | Группа | Экспорты |
 | --- | --- |
 | Каркас и навигация | `AppShell`, `SidebarBrand`, `SidebarNav`, `SidebarSearchTrigger`, `AccountMenu`, `AccountTrigger`, `getUserInitials`, `PageSurfaceHeader`, `Card`, `DirectorySectionHeader`, `DetailDisclosure`, `Tabs`, `SegmentedControl`, `CommandPalette` |
-| Кнопки и меню | `Button`, `buttonClassName`, `IconButton`, `SplitButton`, `DropdownMenu`, `DropdownMenuItem`, `DropdownMenuLabel`, `DropdownMenuSeparator`, `DropdownMenuRadioGroup`, `DropdownMenuRadioItem`, `Popover`, `ActionList`, `Kbd`, `useHotkeys` |
+| Кнопки и меню | `Button`, `buttonClassName`, `IconButton`, `SplitButton`, `DropdownMenu`, `DropdownMenuItem`, `DropdownMenuLabel`, `DropdownMenuSeparator`, `DropdownMenuRadioGroup`, `DropdownMenuRadioItem`, `Popover`, `ActionList`, `Kbd`, `useHotkeys`, `useListHotkeys` |
 | Формы и ввод | `Field`, `Input`, `Textarea`, `SearchInput`, `Select`, `Combobox`, `MultiCombobox`, `RadioOptionCard`, `Switch`, `Checkbox`, `FileInput`, `DateTimeInput`, `TimeRangePicker`, `resolveTimeRange`, `defaultTimeRangePresets`, `SelectionChipGroup`, `SaveBar`, `SaveBarGroup` |
 | Данные и таблицы | `DataTable`, `TableContainer`, `Table`, `TableHeader`, `TableBody`, `TableRow`, `TableHead`, `TableCell`, `FilterBar`, `KeyValueGrid`, `StatTile`, `AnimatedNumber`, `Timeline` |
 | Статусы, копирование, состояния | `StatusBadge`, `MetadataChip`, `metadataChipClassName`, `Tooltip`, `CopyButton`, `CopyableValue`, `TableCopyableValue`, `copyText`, `EmptyState`, `ErrorState`, `ErrorBanner`, `ExpandableError`, `InlineNotice`, `Spinner`, `ScreenLoader`, `Skeleton`, `RowSkeleton`, `DetailPageSkeleton`, `LoadingSkeleton` |
 | Диалоги и операторские сценарии | `Dialog`, `Drawer`, `DrawerFooter`, `ConfirmDialog`, `ActionPreview`, `DangerConfirm`, `SecretRevealDialog`, `OperationProgressBanner`, `AboutDialog`, `ToastProvider`, `useToast`, `useToastTopOffset` |
-| Тема, время, бренд и утилиты | `ThemeControls`, `TimezoneProvider`, `useTimezone`, `BROWSER_TIMEZONE`, `getBrowserTimeZone`, `resolveTimeZone`, `formatTimeZoneOffset`, `getTimeZoneBadgeLabel`, `listAvailableTimeZones`, `formatDateTimeInTimeZone`, `ThemedBrandMark`, `useThemedFavicon`, `syncThemedFavicon`, `cn`, `selectionSurfaceClassName`, `selectionTabClassName`, `useModalPopoverPortal`, `focusModalContent`, `usePopoverSurfaceMotion` |
+| Тема, время, бренд и утилиты | `ThemeControls`, `TimezoneProvider`, `useTimezone`, `BROWSER_TIMEZONE`, `getBrowserTimeZone`, `resolveTimeZone`, `formatTimeZoneOffset`, `getTimeZoneBadgeLabel`, `listAvailableTimeZones`, `formatDateTimeInTimeZone`, `ThemedBrandMark`, `useThemedFavicon`, `syncThemedFavicon`, `useTabBadge`, `cn`, `selectionSurfaceClassName`, `selectionTabClassName`, `useModalPopoverPortal`, `focusModalContent`, `usePopoverSurfaceMotion` |
+| Первый вход | `FirstRunSetupDialog`, `OnboardingProvider`, `OnboardingTour`, `useOnboarding` |
 
 ## Отображение данных и навигация
 
 - `StatusBadge` принимает готовую подпись и семантический тон.
 - `DataTable` принимает стабильные идентификаторы строк и определения колонок TanStack. Поддерживает начальную и управляемую сортировку (`defaultSorting`, `sorting`, `onSortingChange`), группировку по ключам колонок (`grouping`), выбор строки, два уровня плотности, состояния запроса и виртуализацию с закрепленной шапкой. В виртуальном режиме задайте высоту строки с учетом ее содержимого. Внутри `Card` передайте `embedded`, чтобы использовать оформление карточки вокруг таблицы. Загрузкой и фильтрацией управляет приложение. Мемоизируйте определения колонок, чтобы интерактивные ячейки сохраняли фокус при обновлении состояния.
-- `StatTile` принимает `icon` для декоративной иконки и `detail` для контекста под значением. Иконка следует тону значения, ноль и отсутствие данных отображаются нейтрально.
+- `keyboardNavigation` включает выбор строки из области таблицы стрелками и физическими клавишами J/K. `onRowSelect` сообщает о выборе, Enter вызывает `onRowClick`, Escape вызывает `onClearSelection`, если он задан. Без `selectedRowId` таблица хранит выбор сама. Для управляемого выбора передавайте ID или `null`.
+- `StatTile` принимает `icon` для декоративной иконки и `detail` для контекста под значением. `value` принимает число, форматированную строку или `null`. `unit` добавляет единицу рядом со значением. Иконка следует тону значения. Ноль остается нейтральным, пустая строка и `null` отображаются как отсутствие данных.
 - `FilterBar` размещает поля, действия и счетчик результатов. Сброс доступен, когда приложение передает `onReset`.
 - `Timeline` выводит переданные события по порядку. Время передается как машинное значение `dateTime` и готовая подпись. Анимация списка включается для пользовательских действий и выключена по умолчанию.
 - `CommandPalette` открывается кнопкой и сочетанием Ctrl+K или ⌘K. Клавиша `?` показывает справку. Сочетания можно заменить или отключить. Действия определяет приложение.
@@ -31,11 +33,15 @@ React-компоненты на Radix, общих токенах и Tailwind CSS
 
 - `Tabs` связывает каждую вкладку с панелью. `SegmentedControl` выбирает один вариант. Оба поддерживают `value`, `defaultValue` и `onValueChange`.
 - `ThemeControls` сохраняет палитру, режим и уровень контраста. Режим System следует за системным оформлением. В том же меню доступны «Мягкий», «Сбалансированный» и «Высокий» уровни контраста. Настройка действует в каждой палитре, включая пользовательскую тему. В разделе «Своя тема» можно выбрать акцент на цветовом поле, ввести HEX или взять готовый оттенок. Предпросмотр учитывает режим, контраст и тонирование поверхностей. Строку темы можно скопировать и импортировать в другом приложении. `defaultPalette` применяется при отсутствии сохраненного выбора.
+- `Button` поддерживает вариант `warning` для действий, требующих внимания. `loading` блокирует действие, выставляет `aria-busy` и добавляет спиннер перед подписью.
+- `HelpTip` открывает компактную справку с форматированным содержимым и ссылками. Передайте доступное имя в `label`.
 - `DropdownMenu` и `Popover` принимают кнопку в `trigger`. Внутри модального окна всплывающая панель остается в его области фокуса.
 - `SplitButton` принимает `label`, `onClick` и `items` с полями `id`, `label`, `onSelect` и необязательным `disabled`. Для произвольного состава меню используйте `children` и `menu`. `loading` блокирует основное действие, а `disabled` блокирует обе кнопки и закрывает меню. Для управления состоянием меню доступны `open` и `onOpenChange`.
 - `TagInput` редактирует массив строк через `value` и `onChange`. Тег добавляется по Enter, запятой и при уходе из поля. Передайте `commitOnBlur={false}`, чтобы ввод завершался клавишей или выбором подсказки. `normalize` преобразует ввод, `validate` возвращает сообщение об ошибке или `null`. При пустом поле Backspace удаляет последний тег.
 - `Switch` и `Checkbox` принимают `label` или доступное имя через ARIA. `Checkbox` поддерживает состояние `indeterminate`. `Kbd` отображает сочетание клавиш.
 - `useHotkeys` принимает карту сочетаний и параметр `enabled`. Обработчики пропускают ввод текста, IME и повтор при удержании клавиши. Оберните экран в `HotkeyRegistryProvider`, передайте в `useHotkeys` параметры `description` и `group` и добавьте рядом `ShortcutHelpDialog`. Он показывает зарегистрированные на экране сочетания по символу `?` или физическому Shift+Slash в любой раскладке. `description` принимает общую строку или карту описаний по сочетаниям. Чтобы открывать диалог явно, передайте `open` и `onOpenChange`.
+
+- `useListHotkeys` использует переданный порядок `ids` и текущий `selectedId`. Стрелки работают по заданной `orientation` (`vertical`, `horizontal` или `both`). Физические J/K работают в вертикальном режиме и в `both`. По умолчанию выбор останавливается на краях. Передайте `loop`, чтобы перейти на другой край, или `scopeRef`, чтобы принимать команды только внутри списка. `onOpen` обрабатывает Enter, `onClear` обрабатывает Escape.
 
 ## Выбор периода
 
@@ -84,6 +90,8 @@ export function PeriodFilter({ onRangeChange }: {
 
 Оберните приложение в `ToastProvider`. Передавайте `message` или `title` и `description`. Доступны тона `info` (по умолчанию), `success`, `warning` и `danger`.
 
+`keepHistory` включает ленту в памяти провайдера. Значение `true` хранит 60 записей, положительное целое задает лимит. При выключенной истории хранилище не создается. Переключение опции сохраняет смонтированное приложение, а выключение сбрасывает ленту. Одинаковый ID обновляет существующую запись. `NotificationBell` показывает непрочитанные события и отмечает их прочитанными при открытии. Действия доступны, пока соответствующий тост активен. `useNotificationFeed()` дает доступ к записям, счетчику и методам `markAllRead` и `clearHistory`. Передайте `{ keepPersistentActions: true }`, чтобы при очистке сохранить записи с активными бессрочными действиями.
+
 - `position` задает положение стека. В `top-right` стек растет вниз, в `bottom-right` и `bottom-center` вверх. `AppShell` задает `--ui-toast-top` по нижнему краю шапки с минимальным отступом `1rem`. Для своей шапки вызовите `useToastTopOffset(headerRef)` или задайте переменную вручную. Если активны несколько шапок, отступ задает нижняя из видимых. Без переменной верхний отступ равен `4rem`. Чтобы поднять `bottom-right` над `SaveBar`, задайте `--ui-toast-bottom` на родителе провайдера.
 - `maxVisible` ограничивает число видимых уведомлений. По умолчанию их три. Остальные ждут в очереди, а кнопка «Скрыть все» очищает весь стек.
 - `show(options)` возвращает строковый ID. Повторный вызов с тем же `id` обновляет карточку на ее месте и запускает отсчет заново. `dismiss(id)` закрывает одно уведомление, `dismissAll()` очищает стек.
@@ -104,20 +112,30 @@ toast.show({ id, title: 'Экспорт завершен', tone: 'success' })
 
 `SaveBar` показывает несохраненные изменения при `open={true}`. Передайте `onSave` и, если нужен сброс, `onDiscard`. `saving` показывает прогресс и блокирует действия. `disabled` блокирует сохранение и сброс, а `discardDisabled` блокирует только сброс. Подписи по умолчанию берутся из текущего языка интерфейса.
 
+Передайте `beforeUnload`, чтобы браузер предупреждал о закрытии или перезагрузке вкладки, пока плашка открыта.
+
 `saveDisabled` блокирует сохранение кнопкой, Mod+S и Enter в поле причины. Сброс остается доступным при обычных условиях. Передайте управляемое поле `reason={{ value, onChange, required: true }}`, чтобы запросить причину в плашке. `required` блокирует сохранение при пустом значении после `trim()`, а `invalid` позволяет заблокировать его по результату внешней проверки. Оба свойства передаются в ARIA поля.
 
 Тип `SaveBarReason` также принимает `label` и `placeholder` для замены локализованных подписей, `hint` для короткой подсказки, `id`, `maxLength` и `disabled`. `reason.disabled` выключает только ввод. При `disabled` или `saving` поле также недоступно. Обычный Enter в поле отменяет отправку внешней формы и вызывает `onSave`, если сохранение доступно. При `tone="danger"` действие нужно подтвердить кнопкой.
+
+`confirm={{ expected: 'archive-17' }}` добавляет поле точного подтверждения. Сохранение и Mod+S становятся доступны, когда `value.trim()` совпадает с `expected` с учетом регистра и сняты остальные блокировки. Подпись по умолчанию содержит ожидаемое значение. `SaveBarConfirm` также принимает `label`, `placeholder`, `disabled` и `id`. Передайте `value` и `onChange` для управления вводом из приложения. Локальный ввод очищается при закрытии плашки и нажатии кнопки сброса.
+
+Передайте `reason.collapsible`, чтобы свернуть необязательное пустое поле причины. Кнопка раскрывает поле и переводит фокус на него. Обязательная причина остается открытой. Свернутая причина сохраняет введенный текст.
 
 - `diff` принимает `DiffBlock` или другое содержимое. Нажмите на заголовок плашки, чтобы открыть панель «Что изменится». `Escape` закрывает ее и возвращает фокус на заголовок.
 - `counts` показывает положительные значения `add`, `change` и `remove` рядом с сообщением в формате `+2 ~1 -1`. Передайте дополнительное содержимое в `extra`, а состояние сохранения или предупреждение в `status`.
 - `hotkey` включает Ctrl+S / ⌘S и добавляет подсказку к кнопке. По умолчанию хоткей выключен. Для собственного обработчика передайте `shortcut` и `aria-keyshortcuts`. Подсказка скрывается при ширине меньше 640 px.
 - `scopeRef` указывает область формы для хоткея и активации плашки в `SaveBarGroup`. По умолчанию используется ближайшая форма. Если формы нет, хоткей действует на странице, пока плашка активна и поверх нее не открыто модальное окно. Немодальная панель не блокирует хоткей страницы, пока фокус остается на странице.
 - Оберните несколько форм в `SaveBarGroup`, чтобы показывать одну открытую плашку. Активной становится последняя открытая плашка, а фокус или ввод в другой форме с несохраненными изменениями переключает ее.
-- По умолчанию действует `tone="default"`. Для опасного действия задайте `tone="danger"` и подпишите кнопку через `saveLabel`. Плашка получит красный внутренний контур и кнопку `Button` варианта `danger`. Комбинации Ctrl+S / ⌘S и подсказка из `hotkey` отключаются. Явный `shortcut` остается текстовой подсказкой.
+- По умолчанию действует `tone="default"`. Для опасного действия задайте `tone="danger"` и подпишите кнопку через `saveLabel`. Плашка получит красную рамку и кнопку `Button` варианта `danger`. Комбинации Ctrl+S / ⌘S и подсказка из `hotkey` отключаются. Явный `shortcut` остается текстовой подсказкой.
 - В `Dialog` и `Drawer` плашка закреплена внизу по центру окна браузера на слое `z-[60]`. Кнопки и раскрытая панель сравнения остаются в области фокуса диалога. Первый Escape сворачивает сравнение. Пока `SaveBar` открыта, Escape, клик по оверлею и кнопка закрытия привлекают внимание к плашке и оставляют окно открытым. Проп `preventCloseWhenDirty={false}` у `Dialog` или `Drawer` отключает эту защиту. Нижний отступ области прокрутки учитывает высоту плашки.
 - На странице плашка использует слой `z-40`. На десктопе `AppShell` центрирует ее в рабочей области справа от сайдбара, на узком экране она выравнивается по центру окна браузера. Пока плашка открыта, браузер учитывает нижний запас при прокрутке страницы, а `AppShell` добавляет отступ к своей области содержимого.
 
 ## Компоновка и формы
+
+- `SidebarNav` принимает плоские `items` или секции `groups`. Слот `trailing` показывает счетчик или бейдж, а `ariaDescription` дополняет имя ссылки для скринридера.
+- `AppShell mobileBottomNav` показывает нижнюю навигацию при ширине меньше 1024 px. `mobileBottomNavActiveId` отмечает текущий раздел. Ссылки используют `href` и опциональный `onClick`. Нижние тосты и `SaveBar` учитывают высоту панели.
+- `PageSurfaceHeader` поддерживает заголовок без иконки. Передайте готовый узел или массив `BreadcrumbItem` в `breadcrumbs`, чтобы показать над заголовком навигационную цепочку. `Breadcrumbs` доступен и отдельно.
 
 - `Card` принимает `title`, `icon` и `action`. Карточка с шапкой добавляет отступ содержимому. Для встроенной таблицы задайте `padded={false}` у карточки и `embedded` у таблицы. Карточка без шапки по умолчанию сохраняет исходную геометрию.
 - `KeyValueGrid` выводит пары в `dl`. Элемент с `mono` использует моноширинный шрифт, `copyValue` добавляет кнопку копирования.
@@ -175,6 +193,41 @@ export function HeaderBrand() {
 - `useThemedFavicon` и `syncThemedFavicon` также доступны из `@sintezza/platform-ui-react/theme`. По умолчанию они генерируют PNG 64 × 64 px, увеличивают его с обрезкой 5% с каждого края и ограничивают частоту обновлений интервалом 120 мс. На время работы динамического фавикона статические `link[rel="icon"]` временно убираются из `head` и восстанавливаются при отписке, а динамический узел пересоздается с явным `sizes`. Параметры `size`, `tightCrop` и `throttleMs` переопределяют эти значения. Вызовите хук один раз на уровне приложения. Вне React вызовите `syncThemedFavicon(options)` и используйте возвращенную функцию для отписки.
 - Оставьте статический фавикон в HTML для первого показа. Для runtime-слоев достаточно размера 128 × 128 px. Используйте ассеты с того же origin или с разрешенным CORS. Если приложение задает CSP, разрешите `data:` в `img-src` для сгенерированных PNG.
 
+- `badge: { count, tone, dot }` добавляет точку при положительном счетчике или `dot: true`. `useTabBadge({ count, tone, baseTitle, favicon })` обновляет заголовок вкладки и восстанавливает его при размонтировании. Передавайте постоянный `baseTitle`. При передаче `favicon` используйте `useTabBadge` как единственный источник динамического фавикона. Для такого значка нужен `img-src` с разрешением `data:`.
+
+## Первый вход и обзор интерфейса
+
+Оберните авторизованный экран в `OnboardingProvider` и присвойте целям атрибуты `data-tour`. Поместите провайдер внутри имеющихся провайдеров языка и времени. Для общих предпочтений передайте одинаковый `cookieDomain` в провайдеры, контроллер темы и онбординг. Если язык и время еще не настроены, провайдер подключает встроенные RU/EN и зону браузера. Когда приложение использует собственные ключи темы, передайте те же `themeOptions`, что и в `initTheme`.
+
+```tsx
+<OnboardingProvider
+  appId="inventory"
+  userId={subject}
+  cookieDomain={sharedDomain}
+  setup={{ themeOptions }}
+  items={[
+    {
+      id: 'welcome',
+      kind: 'tour',
+      steps: [{
+        id: 'catalog',
+        target: '[data-tour="catalog"]',
+        title: t('tourCatalogTitle'),
+        description: t('tourCatalogDescription'),
+      }],
+    },
+  ]}
+>
+  <AccountMenu user={user} />
+  <main data-tour="catalog"><Catalog /></main>
+</OnboardingProvider>
+```
+
+- `FirstRunSetupDialog` сразу применяет выбранные настройки. «Продолжить» открывает тур. «Пропустить» завершает настройку без автоматического тура. При самостоятельном подключении язык и часовой пояс сохраняются под ключами `app-language` и `app-timezone`, если соответствующие провайдеры отсутствуют. `setup={false}` отключает окно, а `title`, `description`, `languages` и `timeZones` в `setup` настраивают его.
+- `welcome` запускается один раз для пользователя в каждом приложении. `beforeShow` может открыть нужную вкладку и дождаться подготовки цели. Шаги со скрытыми и отсутствующими целями пропускаются. Монтируйте провайдер после загрузки основной страницы или подготовьте отложенную цель через `beforeShow`.
+- Для новой возможности добавьте `kind: 'spotlight'` со стабильным ID и одним целевым шагом. При использовании `minVersion` передайте `appVersion` провайдеру. Уже объявленные подсказки помечаются просмотренными при первом завершении `welcome`. Чтобы показать их следом, передайте `markFeaturesSeenOnWelcome={false}`.
+- `AccountMenu` внутри провайдера показывает пункт повторного обзора. Вне провайдера можно передать `onRestartTour` явно. Для собственного меню используйте `useOnboarding()?.restartTour`.
+
 ## Микровизуализация
 
 Примитивы экспортируются из `@sintezza/platform-ui-react` и используют токены активной темы.
@@ -184,7 +237,7 @@ export function HeaderBrand() {
 | `Sparkline` | `data` принимает массив чисел. `tone` поддерживает `accent`, `ok`, `warn`, `danger` и `neutral`. Размер по умолчанию 96 × 28 px. Флаги `area` и `showLastDot` включены. `interactive` показывает значение точки при наведении. `formatValue(value, index)` задает подпись. Передайте `label` для доступного имени и клавиатурной навигации по точкам стрелками. |
 | `StatusStrip` | `segments` принимает элементы с `id`, `tone`, `label` и `detail`. Обязателен `tone` из `StatusTone`. Подпись или детали открываются в подсказке при наведении и фокусе. `label` называет группу, `size` принимает `sm` или `md`. |
 | `ProgressBar` | `value` ограничивается диапазоном 0–100. `indeterminate` отмечает процесс без известного процента. Доступны `tone` `accent`, `ok`, `warn` или `danger`, `size` `sm` или `md`, видимая подпись `label` и вывод процента `showValue`. |
-| `SegmentedMeter` | `segments` принимает элементы с обязательными `id`, `value` и `tone` из `StatusTone` и необязательной `label`. Размер доли пропорционален значению. `label` называет группу, `showLegend` показывает значения рядом со шкалой, `size` принимает `sm` или `md`. |
+| `SegmentedMeter` | `segments` принимает элементы с обязательными `id`, `value` и `tone` из `StatusTone` и необязательной `label`. Размер доли пропорционален значению. С `onSelect` шкала и видимая легенда становятся кнопками, а `selectedId` выделяет общий выбор. Повторный выбор передает `null`. При скрытой легенде кнопку сброса можно использовать, если значение выбранного сегмента стало нулевым. Легенда в интерактивном режиме видна по умолчанию. `label` называет группу, `showLegend` показывает значения рядом со шкалой, `size` принимает `sm` или `md`. |
 | `CodeBlock` | `code` принимает исходный текст. `language` задает `plain`, `json` или `yaml`. Включите `lineNumbers` для нумерации. `title` задает заголовок, `maxHeight` ограничивает высоту области прокрутки, `copyable` по умолчанию включен. |
 | `DiffBlock` | Передайте `diff` в формате unified diff или `lines` с полями `type`, `content`, `oldLine` и `newLine`. Для `lines` передавайте `content` без префикса, `type` принимает `context`, `add`, `remove` или `meta`. `title`, `maxHeight` и `copyable` работают так же, как в `CodeBlock`. |
 

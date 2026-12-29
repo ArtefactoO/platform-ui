@@ -1,4 +1,4 @@
-import { useMemo, useRef, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   flexRender,
   aggregationFns,
@@ -33,6 +33,7 @@ import { ErrorState } from './empty-state'
 import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, ChevronsUpDown } from './icons'
 import { Skeleton } from './skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './table'
+import { useListHotkeys } from './use-list-hotkeys'
 
 const features = tableFeatures({
   columnFilteringFeature,
@@ -68,7 +69,10 @@ export interface DataTableProps<T extends RowData> {
   state?: DataTableState
   empty?: ReactNode
   onRowClick?: (row: T) => void
-  selectedRowId?: string
+  selectedRowId?: string | null
+  keyboardNavigation?: boolean
+  onRowSelect?: (row: T) => void
+  onClearSelection?: () => void
   persistKey?: string
   enableColumnResizing?: boolean
   defaultSorting?: SortingState
@@ -123,6 +127,9 @@ export function DataTable<T extends RowData>({
   empty,
   onRowClick,
   selectedRowId,
+  keyboardNavigation = false,
+  onRowSelect,
+  onClearSelection,
   persistKey,
   enableColumnResizing = false,
   defaultSorting = unsorted,
@@ -142,6 +149,7 @@ export function DataTable<T extends RowData>({
     return { columns: sizeColumns(columns, limits), limits }
   }, [columns, enableColumnResizing])
   const preferences = useTablePreferences(persistedIds, persistKey, defaultSorting, sorting, sizing?.limits)
+  const headingText = 'text-xs font-medium text-muted normal-case tracking-normal'
   const cellSizing = density === 'comfortable' ? 'h-12 px-4' : undefined
   const scrollRef = useRef<HTMLDivElement>(null)
   const table = useTable({
@@ -163,6 +171,7 @@ export function DataTable<T extends RowData>({
   const { rows: visibleRows } = table.getRowModel()
   const span = Math.max(1, table.getVisibleLeafColumns().length)
   const virtualEnabled = virtual !== undefined && state.kind === 'ready'
+  const stickyHeader = sticky || virtualEnabled
   const virtualizer = useVirtualizer({
     count: visibleRows.length,
     getScrollElement: () => scrollRef.current,
@@ -172,6 +181,55 @@ export function DataTable<T extends RowData>({
     overscan: 8,
     initialRect: virtual ? { height: virtual.height, width: 0 } : undefined,
   })
+  const [localRowId, setLocalRowId] = useState<string | null>(null)
+  const activeRowId = selectedRowId === undefined && keyboardNavigation ? localRowId : selectedRowId
+  const selectableRows = keyboardNavigation ? visibleRows.filter(row => !row.getIsGrouped()) : []
+  const activeRowRef = useRef<HTMLTableRowElement>(null)
+  const pendingRowFocus = useRef<{ id: string; source: HTMLTableRowElement } | null>(null)
+  const setActiveRowRef = useCallback((element: HTMLTableRowElement | null) => {
+    activeRowRef.current = element
+    const pending = pendingRowFocus.current
+    if (!element || !pending || element.dataset.keyboardRowId !== pending.id) return
+    pendingRowFocus.current = null
+    const { activeElement, body } = element.ownerDocument
+    if (activeElement !== pending.source && !(virtualEnabled && !pending.source.isConnected && activeElement === body)) return
+    element.focus({ preventScroll: true })
+    if (virtualEnabled) element.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+  }, [virtualEnabled])
+  const openRow = (id: string) => {
+    const row = table.getRow(id)
+    if (row && !row.getIsGrouped()) onRowClick?.(row.original)
+  }
+  useListHotkeys({
+    ids: selectableRows.map(row => row.id),
+    selectedId: activeRowId,
+    onSelect: (id) => {
+      const focused = scrollRef.current?.ownerDocument.activeElement
+      pendingRowFocus.current = focused instanceof HTMLTableRowElement &&
+        focused.dataset.keyboardRowId !== undefined &&
+        focused.closest('table')?.parentElement === scrollRef.current
+        ? { id, source: focused }
+        : null
+      setLocalRowId(id)
+      const row = table.getRow(id)
+      if (row) onRowSelect?.(row.original)
+    },
+    onOpen: onRowClick && openRow,
+    onClear: onClearSelection && (() => {
+      pendingRowFocus.current = null
+      setLocalRowId(null)
+      onClearSelection()
+    }),
+    enabled: keyboardNavigation && state.kind === 'ready',
+    scopeRef: scrollRef,
+  })
+  const activeIndex = keyboardNavigation ? visibleRows.findIndex(row => row.id === activeRowId) : -1
+  useEffect(() => {
+    if (activeIndex < 0 || state.kind !== 'ready') return
+    if (virtualEnabled) virtualizer.scrollToIndex(activeIndex, { align: 'auto' })
+    else activeRowRef.current?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+  }, [activeRowId, activeIndex, state.kind, virtualEnabled, virtualizer])
+
   const virtualRows = virtualizer.getVirtualItems()
   const renderedRows = virtualEnabled
     ? virtualRows.map(({ index }) => visibleRows[index])
@@ -199,7 +257,7 @@ export function DataTable<T extends RowData>({
       aria-label={label}
       tabIndex={0}
       className={cn(
-        'ui-scroll-edges max-w-full overscroll-x-contain focus-visible:outline-2 focus-visible:outline-focus',
+        'ui-scroll-edges relative max-w-full overscroll-x-contain focus-visible:outline-2 focus-visible:outline-focus',
         sticky || virtualEnabled ? 'overflow-auto' : 'overflow-x-auto',
         sticky && !virtualEnabled && 'max-h-[min(60vh,32rem)]',
         embedded ? 'focus-visible:-outline-offset-2' : 'rounded-lg border border-line bg-panel focus-visible:outline-offset-2',
@@ -218,7 +276,7 @@ export function DataTable<T extends RowData>({
             <col key={column.id} style={{ width: column.getSize() }} />
           ))}</colgroup>
         )}
-        <TableHeader className={virtualEnabled || sticky ? 'sticky top-0 z-10 bg-panel/90 backdrop-blur-sm' : undefined}>
+        <TableHeader className={stickyHeader ? 'sticky top-0 z-10 bg-panel2' : undefined}>
           {headers.map((group) => (
             <TableRow key={group.id}>
               {group.headers.map((header) => {
@@ -230,7 +288,7 @@ export function DataTable<T extends RowData>({
                 const maxWidth = header.column.columnDef.maxSize ?? Number.MAX_SAFE_INTEGER
                 const heading = header.isPlaceholder ? null : header.column.getCanSort() ? (
                   <Button variant="ghost" size="sm" onClick={() => header.column.toggleSorting()}
-                    className={enableColumnResizing ? 'min-w-[24px] flex-1 justify-start gap-1 px-1 focus-visible:-outline-offset-2' : undefined}>
+                    className={cn(headingText, enableColumnResizing && 'min-w-[24px] flex-1 justify-start gap-1 px-1 focus-visible:-outline-offset-2')}>
                     {enableColumnResizing ? <span className="truncate" title={typeof label === 'string' ? label : undefined}>{label}</span> : label}
                     <SortIcon className="size-3.5 shrink-0" aria-hidden="true" />
                   </Button>
@@ -238,7 +296,7 @@ export function DataTable<T extends RowData>({
                 return (
                   <TableHead
                     key={header.id}
-                    className={cn(density === 'comfortable' && 'h-11 px-4', enableColumnResizing && 'p-0')}
+                    className={cn(headingText, stickyHeader && 'bg-panel2', density === 'comfortable' && 'h-11 px-4', enableColumnResizing && 'p-0')}
                     colSpan={header.colSpan}
                     scope={header.colSpan > 1 ? 'colgroup' : 'col'}
                     aria-sort={sort === 'asc' ? 'ascending' : sort === 'desc' ? 'descending' : undefined}
@@ -297,9 +355,19 @@ export function DataTable<T extends RowData>({
                   <TableRow
                     key={row.id}
                     className={grouped ? 'bg-panel2' : undefined}
-                    interaction={!grouped && onRowClick ? 'selectable' : 'static'}
-                    onClick={!grouped && onRowClick ? () => onRowClick(row.original) : undefined}
-                    selected={!grouped && selectedRowId !== undefined ? row.id === selectedRowId : undefined}
+                    data-keyboard-row-id={keyboardNavigation && !grouped ? row.id : undefined}
+                    rowRef={keyboardNavigation && activeRowId === row.id ? setActiveRowRef : undefined}
+                    interaction={!grouped && (onRowClick || keyboardNavigation) ? 'selectable' : 'static'}
+                    onClick={!grouped && (onRowClick || keyboardNavigation) ? () => {
+                      if (keyboardNavigation) {
+                        pendingRowFocus.current = null
+                        setLocalRowId(row.id)
+                        onRowSelect?.(row.original)
+                      }
+                      onRowClick?.(row.original)
+                    } : undefined}
+                    tabIndex={keyboardNavigation && !grouped ? -1 : undefined}
+                    selected={!grouped && activeRowId !== undefined ? row.id === activeRowId : undefined}
                     style={rowStyle}
                     aria-rowindex={virtualEnabled ? virtualRows[index].index + headers.length + 1 : undefined}
                   >

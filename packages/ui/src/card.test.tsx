@@ -65,3 +65,15 @@ describe('shared stable surfaces', () => {
     expect(screen.queryByText('2')).not.toBeInTheDocument()
   })
 })
+
+it('keeps formatted values verbatim and shows units only for an available value', () => {
+  const { rerender } = render(<StatTile label="Size" value="12 / 15" unit="GB" tone="warn" animated />)
+  expect(screen.getByText('12 / 15')).toHaveClass('tabular-nums', 'text-warn')
+  expect(screen.getByText('GB')).toBeVisible()
+  rerender(<StatTile label="Size" value={0} unit="GB" tone="warn" />)
+  expect(screen.getByText('0')).toHaveClass('text-text')
+  expect(screen.getByText('GB')).toBeVisible()
+  rerender(<StatTile label="Size" value="" unit="GB" />)
+  expect(screen.getByLabelText('Нет актуальных данных')).toBeVisible()
+  expect(screen.queryByText('GB')).toBeNull()
+})

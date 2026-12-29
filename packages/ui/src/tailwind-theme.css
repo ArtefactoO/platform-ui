@@ -5,6 +5,8 @@
   --color-hover: var(--hover);
   --color-selected: var(--selected);
   --color-line: var(--line);
+  --color-control: var(--control-border);
+  --color-control-hover: var(--control-border-hover);
   --color-line-strong: var(--line-strong);
   --color-text: var(--text);
   --color-muted: var(--muted);

@@ -7,6 +7,7 @@ import { ConfirmDialog } from './confirm-dialog'
 import { Dialog } from './dialog'
 import type { DialogProps } from './dialog'
 import { Drawer } from './drawer'
+import { HelpTip } from './help-tip'
 import { SaveBar } from './save-bar'
 import { Select } from './select'
 
@@ -22,6 +23,21 @@ beforeEach(() => {
 })
 
 type ModalKind = 'dialog' | 'drawer'
+
+it('keeps HelpTip in the Drawer and returns focus on Escape', async () => {
+  const user = userEvent.setup()
+  const onClose = vi.fn()
+  render(<Drawer open title="Details" onClose={onClose}>
+    <HelpTip label="About this field"><a href="#details">Read more</a></HelpTip>
+  </Drawer>)
+  const drawer = screen.getByRole('dialog', { name: 'Details' })
+  const trigger = screen.getByRole('button', { name: 'About this field' })
+  await user.click(trigger)
+  expect(drawer).toContainElement(await screen.findByRole('link', { name: 'Read more' }))
+  await user.keyboard('{Escape}')
+  expect(trigger).toHaveFocus()
+  expect(onClose).not.toHaveBeenCalled()
+})
 
 function ModalHarness({
   kind,

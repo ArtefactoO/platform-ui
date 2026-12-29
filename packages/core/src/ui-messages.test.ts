@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { uiMessages } from './ui-messages'
+import { uiMessages } from './ui-strings'
 
 describe('UI message catalog', () => {
   it.each([

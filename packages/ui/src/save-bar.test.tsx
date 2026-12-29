@@ -2,7 +2,7 @@ import { createI18n } from '@sintezza/platform-ui-core/i18n'
 import { createEvent, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
-import { createRef } from 'react'
+import { createRef, useState } from 'react'
 import { axe } from 'vitest-axe'
 import { Dialog } from './dialog'
 import { Drawer } from './drawer'
@@ -649,5 +649,144 @@ describe('SaveBarGroup', () => {
       </>,
     )
     expect(screen.getAllByRole('status')).toHaveLength(2)
+  })
+})
+
+it('installs beforeunload only while explicitly enabled and open', () => {
+  const dispatch = () => window.dispatchEvent(new Event('beforeunload', { cancelable: true }))
+  const save = vi.fn()
+  const { rerender, unmount } = render(<SaveBar open onSave={save} />)
+  expect(dispatch()).toBe(true)
+  rerender(<SaveBar open beforeUnload onSave={save} />)
+  expect(dispatch()).toBe(false)
+  rerender(<SaveBar open={false} beforeUnload onSave={save} />)
+  expect(dispatch()).toBe(true)
+  rerender(<SaveBar open beforeUnload onSave={save} />)
+  unmount()
+  expect(dispatch()).toBe(true)
+})
+
+describe('typed confirmation and optional reason', () => {
+  it('requires an exact trimmed value for Save and Mod+S and shows a decorative check', async () => {
+    const user = userEvent.setup()
+    const onSave = vi.fn()
+    const onChange = vi.fn()
+    render(<SaveBar open hotkey onSave={onSave} confirm={{ expected: 'node-a', id: 'target-name', onChange }} />)
+    const input = screen.getByRole('textbox', { name: 'Введите node-a для подтверждения' })
+    const save = screen.getByRole('button', { name: 'Сохранить' })
+    expect(input).toHaveAttribute('id', 'target-name')
+    expect(input).toHaveAttribute('autocomplete', 'off')
+    expect(input).toHaveAttribute('spellcheck', 'false')
+    expect(input).toHaveAttribute('data-1p-ignore', '')
+    expect(save).toBeDisabled()
+    await user.type(input, 'NODE-A')
+    expect(save).toBeDisabled()
+    fireEvent.keyDown(input, { key: 's', ctrlKey: true })
+    expect(onSave).not.toHaveBeenCalled()
+
+    await user.clear(input)
+    await user.type(input, ' node-a ')
+    expect(onChange).toHaveBeenLastCalledWith(' node-a ')
+    expect(save).toBeEnabled()
+    expect(input).toHaveClass('border-ok')
+    expect(screen.getByRole('complementary').querySelector('[data-slot="save-bar-confirm-match"]'))
+      .toHaveAttribute('aria-hidden', 'true')
+    fireEvent.keyDown(input, { key: 's', ctrlKey: true })
+    expect(onSave).toHaveBeenCalledOnce()
+  })
+
+  it('clears only the local value on discard and closing', async () => {
+    const user = userEvent.setup()
+    const onDiscard = vi.fn()
+    const onSave = vi.fn()
+    const confirm = { expected: 'node-a' }
+    const { rerender } = render(<SaveBar open onSave={onSave} onDiscard={onDiscard} confirm={confirm} />)
+    const input = () => screen.getByRole('textbox')
+    await user.type(input(), 'node-a')
+    await user.click(screen.getByRole('button', { name: 'Сбросить' }))
+    expect(onDiscard).toHaveBeenCalledOnce()
+    expect(input()).toHaveValue('')
+    await user.type(input(), 'node-a')
+    rerender(<SaveBar open={false} onSave={onSave} onDiscard={onDiscard} confirm={confirm} />)
+    await waitFor(() => expect(screen.queryByRole('textbox')).not.toBeInTheDocument())
+    rerender(<SaveBar open onSave={onSave} onDiscard={onDiscard} confirm={confirm} />)
+    expect(input()).toHaveValue('')
+    expect(screen.getByRole('button', { name: 'Сохранить' })).toBeDisabled()
+
+    const onChange = vi.fn()
+    rerender(<SaveBar open tone="danger" onSave={onSave} onDiscard={onDiscard} confirm={{
+      ...confirm, value: 'node-a', onChange, label: <span>Resource name</span>,
+    }} />)
+    expect(screen.getByRole('textbox', { name: 'Resource name' })).toHaveValue('node-a')
+    await user.click(screen.getByRole('button', { name: 'Сбросить' }))
+    expect(input()).toHaveValue('node-a')
+    expect(onChange).not.toHaveBeenCalled()
+    await user.type(input(), '{Enter}')
+    expect(onSave).not.toHaveBeenCalled()
+  })
+
+  it('reveals an optional reason from the keyboard, focuses it and preserves a supplied value on collapse', async () => {
+    const user = userEvent.setup()
+    const onSave = vi.fn()
+    const reason = { value: '', onChange: vi.fn(), collapsible: true }
+    const confirm = { expected: 'node-a' }
+    const { rerender } = render(<SaveBar open onSave={onSave} confirm={confirm} reason={reason} />)
+    const label = 'Причина изменения'
+    expect(screen.queryByRole('textbox', { name: label })).not.toBeInTheDocument()
+    await user.tab()
+    expect(screen.getByRole('button', { name: '+ Причина' })).toHaveFocus()
+    await user.keyboard('{Enter}')
+    expect(screen.getByRole('textbox', { name: label })).toHaveFocus()
+    expect(screen.getByRole('button', { name: '− Скрыть причину' })).toHaveAttribute('aria-expanded', 'true')
+    rerender(<SaveBar open onSave={onSave} confirm={confirm} reason={{ ...reason, value: 'Maintenance' }} />)
+    await user.tab({ shift: true })
+    await user.tab({ shift: true })
+    await user.keyboard(' ')
+    expect(screen.getByRole('button', { name: '+ Причина' })).toHaveFocus()
+    expect(screen.queryByRole('textbox', { name: label })).not.toBeInTheDocument()
+    await user.keyboard('{Enter}')
+    expect(screen.getByRole('textbox', { name: label })).toHaveValue('Maintenance')
+  })
+
+  it.each(['{Backspace}{Backspace}{Backspace}{Backspace}{Backspace}', '{Control>}a{/Control}{Backspace}'])(
+    'keeps a prefilled reason open when its text is cleared with %s',
+    async keys => {
+      const user = userEvent.setup()
+      function Editor() {
+        const [value, setValue] = useState('Saved')
+        return <SaveBar open onSave={vi.fn()} reason={{ value, onChange: setValue, collapsible: true }} />
+      }
+      render(<Editor />)
+      const input = screen.getByRole('textbox', { name: 'Причина изменения' })
+      await user.click(input)
+      await user.keyboard('{End}' + keys)
+      expect(input).toHaveFocus()
+      expect(input).toHaveValue('')
+      await user.keyboard('new')
+      expect(input).toHaveFocus()
+      expect(input).toHaveValue('new')
+      await user.click(screen.getByRole('button', { name: '− Скрыть причину' }))
+      expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+    },
+  )
+
+  it('keeps required and legacy reasons visible and supports a toggle without confirmation', async () => {
+    const user = userEvent.setup()
+    const onSave = vi.fn()
+    const reason = { value: '', onChange: vi.fn() }
+    const { rerender } = render(<SaveBar open onSave={onSave} reason={reason} />)
+    expect(screen.getByRole('textbox')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Сохранить' })).toBeEnabled()
+    expect(screen.queryByRole('button', { name: '+ Причина' })).not.toBeInTheDocument()
+
+    rerender(<SaveBar open onSave={onSave} reason={{ ...reason, collapsible: true, required: true }} />)
+    expect(screen.getByRole('textbox')).toBeRequired()
+    expect(screen.getByRole('button', { name: 'Сохранить' })).toBeDisabled()
+    expect(screen.queryByRole('button', { name: '+ Причина' })).not.toBeInTheDocument()
+    rerender(<SaveBar open onSave={onSave} reason={{ ...reason, collapsible: true }} />)
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '+ Причина' }))
+    expect(screen.getByRole('textbox')).toHaveFocus()
+    expect(screen.getByRole('button', { name: 'Сохранить' })).toBeEnabled()
   })
 })

@@ -131,7 +131,7 @@ describe('operator controls', () => {
       </DropdownMenu>
     </>)
     const select = screen.getByRole('combobox', { name: 'Rows' })
-    expect(select).toHaveClass('border-line-strong', 'focus-visible:outline-focus')
+    expect(select).toHaveClass('border-control', 'focus-visible:outline-focus')
     expect(select).not.toHaveClass('border-focus')
     await user.tab()
     expect(select).toHaveFocus()

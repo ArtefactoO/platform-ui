@@ -9,7 +9,7 @@ function isEditable(target: EventTarget | null) {
     target.matches('input, textarea, select, [role="textbox"], [contenteditable=""], [contenteditable="true"], [contenteditable="plaintext-only"]'))
 }
 
-const DIALOG = '[role="dialog"][data-state="open"]:not([aria-modal="false"]), [role="dialog"][aria-modal="true"]:not([data-state="closed"]), dialog[open]'
+export const OPEN_MODAL_DIALOG = '[role="dialog"][data-state="open"]:not([aria-modal="false"]), [role="dialog"][aria-modal="true"]:not([data-state="closed"]), dialog[open]'
 
 const PUNCTUATION_CODES: Readonly<Record<string, string>> = {
   '/': 'Slash',
@@ -90,9 +90,9 @@ export function useHotkeyListener(
       const scope = scopeRef?.current
       const target = event.target
       if (scopeRef && (!scope?.contains(focused) || !(target instanceof Node) || !scope.contains(target))) return
-      if (ignoreInDialog && !allowInDialog && document.querySelector(DIALOG)) {
-        const dialog = focused?.closest(DIALOG)
-        if (!dialog || !scope || !dialog.contains(scope) || !(target instanceof Element) || target.closest(DIALOG) !== dialog) return
+      if (ignoreInDialog && !allowInDialog && document.querySelector(OPEN_MODAL_DIALOG)) {
+        const dialog = focused?.closest(OPEN_MODAL_DIALOG)
+        if (!dialog || !scope || !dialog.contains(scope) || !(target instanceof Element) || target.closest(OPEN_MODAL_DIALOG) !== dialog) return
       }
       handler(event)
     }

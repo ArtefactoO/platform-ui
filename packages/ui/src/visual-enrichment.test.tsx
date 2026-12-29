@@ -214,3 +214,48 @@ it('has accessible names and no axe violations across microvisualizations', asyn
   )
   expect((await axe(container, { rules: { 'color-contrast': { enabled: false } } })).violations).toEqual([])
 })
+
+it('toggles meter selection through the strip and legend, including clearing a selected zero', async () => {
+  const segments = [
+    { id: 'ready', label: 'Ready', tone: 'success', value: 8 },
+    { id: 'busy', label: 'Busy', tone: 'warning', value: 0 },
+  ] as const
+  const onSelect = vi.fn()
+  const { rerender } = render(<SegmentedMeter segments={segments} onSelect={onSelect} />)
+  const strip = screen.getByRole('button', { name: /^Ready$/ })
+  const zero = screen.getByRole('button', { name: 'Busy 0' })
+  expect(zero).toBeDisabled()
+  strip.focus()
+  await userEvent.keyboard('{Enter}')
+  expect(onSelect).toHaveBeenLastCalledWith('ready')
+  rerender(<SegmentedMeter segments={segments} selectedId="ready" onSelect={onSelect} />)
+  const legend = screen.getByRole('button', { name: 'Ready 8' })
+  expect(strip).toHaveAttribute('aria-pressed', 'true')
+  expect(legend).toHaveAttribute('aria-pressed', 'true')
+  legend.focus()
+  await userEvent.keyboard(' ')
+  expect(onSelect).toHaveBeenLastCalledWith(null)
+  rerender(<SegmentedMeter segments={segments} selectedId="busy" onSelect={onSelect} />)
+  expect(zero).toBeEnabled()
+  await userEvent.click(zero)
+  expect(onSelect).toHaveBeenLastCalledWith(null)
+})
+
+it('keeps a reset available for a selected zero meter segment with the legend hidden', async () => {
+  const meter = [
+    { id: 'ready', label: 'Ready', tone: 'success', value: 8 },
+    { id: 'paused', label: 'Paused', tone: 'warning', value: 2 },
+  ] as const
+  const onSelect = vi.fn()
+  const user = userEvent.setup()
+  const { rerender } = render(<SegmentedMeter segments={meter} selectedId="paused" showLegend={false} onSelect={onSelect} />)
+  expect(screen.getByRole('button', { name: 'Paused' })).toHaveAttribute('aria-pressed', 'true')
+  rerender(<SegmentedMeter segments={meter.map(segment => ({ ...segment, value: 0 }))}
+    selectedId="paused" showLegend={false} onSelect={onSelect} />)
+  const clear = screen.getByRole('button', { name: 'Сбросить выбор' })
+  expect(clear).toHaveAttribute('aria-pressed', 'true')
+  await user.tab()
+  expect(clear).toHaveFocus()
+  await user.keyboard(' ')
+  expect(onSelect).toHaveBeenCalledExactlyOnceWith(null)
+})

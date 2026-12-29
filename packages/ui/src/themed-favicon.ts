@@ -1,11 +1,22 @@
 import { useEffect } from 'react'
 import { glowByTheme, watchBrandImage, type BrandArtworkOptions } from './themed-brand-renderer'
 
+import type { StatusTone } from './status-badge'
+
+export interface FaviconBadge {
+  count?: number
+  tone?: StatusTone
+  dot?: boolean
+}
+
 export interface UseThemedFaviconOptions extends BrandArtworkOptions {
   size?: number
   tightCrop?: number
   throttleMs?: number
+  badge?: FaviconBadge | null
 }
+
+const badgeTokens = { danger: '--danger', warning: '--warn', success: '--ok', info: '--accent', neutral: '--muted' }
 
 const STATIC_ICON_SELECTOR = 'link[rel="icon"]:not([data-pui-themed-favicon]), link[rel="shortcut icon"]:not([data-pui-themed-favicon])'
 
@@ -13,6 +24,7 @@ export function syncThemedFavicon({
   size = 64,
   tightCrop = 0.05,
   throttleMs = 120,
+  badge,
   ...artwork
 }: UseThemedFaviconOptions): () => void {
   if (typeof document === 'undefined') return () => {}
@@ -21,7 +33,8 @@ export function syncThemedFavicon({
   let suspendedLinks: HTMLLinkElement[] = []
   let suspended = false
 
-  const disconnect = watchBrandImage(doc, artwork, { size, tightCrop, throttleMs, canvasGlow: true }, result => {
+  const badgeToken = (badge?.dot || (badge?.count ?? 0) > 0) ? badgeTokens[badge?.tone ?? 'info'] : undefined
+  const disconnect = watchBrandImage(doc, artwork, { size, tightCrop, throttleMs, badgeToken }, result => {
     const png = result?.png
     if (!png) return
 
@@ -61,19 +74,38 @@ export function syncThemedFavicon({
   }
 }
 
-export function useThemedFavicon({
-  baseSrc,
-  accentSrc,
-  accentToken,
-  desaturate,
-  glow,
-  size,
-  tightCrop,
-  throttleMs,
-}: UseThemedFaviconOptions): void {
+export function useThemedFavicon(options: UseThemedFaviconOptions): void {
+  useFavicon(options)
+}
+
+function useFavicon(options?: UseThemedFaviconOptions) {
+  const { baseSrc, accentSrc, accentToken, desaturate, glow, size, tightCrop, throttleMs, badge } = options ?? {}
   const { dark, light, radius } = glowByTheme(glow)
-  useEffect(() => syncThemedFavicon({
-    baseSrc, accentSrc, accentToken, desaturate, size, tightCrop, throttleMs,
-    glow: { intensity: { dark, light }, radius },
-  }), [baseSrc, accentSrc, accentToken, desaturate, size, tightCrop, throttleMs, dark, light, radius])
+  const dot = badge?.dot || (badge?.count ?? 0) > 0
+  const tone = dot ? badge?.tone : undefined
+  useEffect(() => {
+    if (!baseSrc) return
+    return syncThemedFavicon({
+      baseSrc, accentSrc, accentToken, desaturate, size, tightCrop, throttleMs,
+      badge: { dot, tone },
+      glow: { intensity: { dark, light }, radius },
+    })
+  }, [baseSrc, accentSrc, accentToken, desaturate, size, tightCrop, throttleMs, dark, light, radius, dot, tone])
+}
+
+export interface UseTabBadgeOptions {
+  count: number
+  tone?: StatusTone
+  baseTitle: string
+  favicon?: Omit<UseThemedFaviconOptions, 'badge'>
+}
+
+export function useTabBadge({ count, tone, baseTitle, favicon }: UseTabBadgeOptions): void {
+  useEffect(() => {
+    if (typeof document === 'undefined') return
+    const doc = document
+    doc.title = count > 0 ? `(${count > 99 ? '99+' : count}) ${baseTitle}` : baseTitle
+    return () => { doc.title = baseTitle }
+  }, [count, baseTitle])
+  useFavicon(favicon ? { ...favicon, badge: { count, tone } } : undefined)
 }

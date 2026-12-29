@@ -26,7 +26,7 @@ export {
   type ThemeControllerOptions,
 } from '@sintezza/platform-ui-core'
 
-export { syncThemedFavicon, useThemedFavicon, type UseThemedFaviconOptions } from './themed-favicon'
+export { syncThemedFavicon, useThemedFavicon, useTabBadge, type FaviconBadge, type UseThemedFaviconOptions, type UseTabBadgeOptions } from './themed-favicon'
 export type { BrandGlowConfig } from './themed-brand-renderer'
 
 type ThemeTransitionOrigin = { x: number; y: number } | MouseEvent | HTMLElement | null

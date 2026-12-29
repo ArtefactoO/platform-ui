@@ -8,3 +8,4 @@ export {
   createThemeController, currentPalette, currentTheme, initTheme, systemTheme,
   type MotionPreference, type ThemeControllerOptions,
 } from './theme-controller'
+export * from './onboarding'
