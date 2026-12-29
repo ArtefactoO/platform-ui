@@ -134,7 +134,7 @@ describe('стек уведомлений', () => {
     const danger = screen.getByRole('alert')
     expect(danger).toHaveAttribute('aria-live', 'assertive')
     for (const [card, color] of [
-      [info, 'bg-accent'], [success, 'bg-ok'], [warning, 'bg-warn'], [danger, 'bg-danger'],
+      [info, 'bg-info'], [success, 'bg-ok'], [warning, 'bg-warn'], [danger, 'bg-danger'],
     ] as const) {
       const rail = card.querySelector('[data-slot="toast-rail"]')
       expect(rail).toHaveAttribute('aria-hidden', 'true')
@@ -348,13 +348,18 @@ describe('уведомления о ходе операции', () => {
     const startedAt = Date.now()
     act(() => toast.show({ id: 'live', loading: true, startedAt, title: 'Синхронизация' }))
     expect(screen.getByRole('progressbar')).not.toHaveAttribute('aria-valuenow')
+    expect(screen.getByRole('progressbar').firstElementChild).toHaveClass('bg-info')
+    act(() => toast.show({ id: 'live', loading: true, startedAt, title: 'Синхронизация', progress: 10 }))
+    expect(screen.getByRole('progressbar').firstElementChild).toHaveClass('bg-info')
     advance(9_000)
     expect(screen.getByRole('timer')).toHaveTextContent('Прошло 00:09')
     act(() => toast.show({
       id: 'live', loading: true, startedAt: new Date(startedAt).toISOString(),
       title: 'Синхронизация', progress: { value: 42, label: 'Обработано', tone: 'ok' },
     }))
-    expect(screen.getByRole('progressbar', { name: 'Обработано' })).toHaveAttribute('aria-valuenow', '42')
+    const progress = screen.getByRole('progressbar', { name: 'Обработано' })
+    expect(progress).toHaveAttribute('aria-valuenow', '42')
+    expect(progress.firstElementChild).toHaveClass('bg-ok')
     act(() => toast.show({ id: 'live', loading: false, title: 'Готово', tone: 'success', progress: 100 }))
     expect(screen.queryByRole('timer')).not.toBeInTheDocument()
     expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '100')

@@ -21,11 +21,11 @@ const THEME_SELECTORS = themeCases.map(({ selector }) => selector)
 const REQUIRED_TOKENS = [
   'bg', 'panel', 'panel2', 'hover', 'selected', 'line', 'line-strong',
   'text', 'muted', 'faint', 'accent', 'accent-text', 'accent-hover', 'accent-ink', 'focus',
-  'ok', 'warn', 'danger', 'danger-text', 'unmg', 'shadow-color', 'topline',
+  'ok', 'warn', 'danger', 'danger-text', 'info', 'unmg', 'shadow-color', 'topline',
 ] as const
 
 const CONTENT_SURFACES = ['bg', 'panel', 'panel2', 'hover', 'selected'] as const
-const SEMANTIC_TEXT = { ok: 'ok', warn: 'warn', danger: 'danger-text', unmg: 'unmg', accent: 'accent-text' } as const
+const SEMANTIC_TEXT = { ok: 'ok', warn: 'warn', info: 'info', danger: 'danger-text', unmg: 'unmg', accent: 'accent-text' } as const
 const semanticColors = Object.keys(SEMANTIC_TEXT) as (keyof typeof SEMANTIC_TEXT)[]
 
 type Rgb = readonly [number, number, number]
@@ -94,7 +94,7 @@ describe('palette surface contract', () => {
   it('preserves all Orange tokens from 0.17.3', () => {
     const baseline = JSON.parse(readFileSync('packages/ui/test/fixtures/orange-0.17.3.json', 'utf8'))
     const orange = Object.fromEntries(themeContrasts.map(level => [level, themeTokensByContrast[level].orange]))
-    expect(orange).toEqual(baseline)
+    expect(orange).toMatchObject(baseline)
   })
 
   it.each(themeCases)('$selector has strong primary text and panel boundaries', ({ id, mode, level }) => {
@@ -135,6 +135,9 @@ describe('palette surface contract', () => {
 describe('theme text contrast contract', () => {
   it.each(THEME_SELECTORS)('%s keeps text readable on semantic fills', (selector) => {
     const values = declarations(selector)
+    for (const other of ['warn', 'ok', 'danger', 'unmg']) {
+      expect(values.get('info')).not.toBe(values.get(other))
+    }
     for (const token of semanticColors) {
       const match = tokensCss.match(new RegExp(`--${token}-soft:.*var\\(--${token}\\) (\\d+)%`))
       const opacity = Number(match?.[1]) / 100
@@ -150,6 +153,23 @@ describe('theme text contrast contract', () => {
         if (token === 'danger') {
           expect(contrast(values.get(token)!, background), `${selector} danger indicator on ${surface}`).toBeGreaterThanOrEqual(3)
         }
+      }
+    }
+  })
+
+  it('exposes the info utilities and soft alias', () => {
+    expect(tokensCss).toContain('--ui-info-soft: var(--info-soft);')
+    expect(tailwindThemeCss).toContain('--color-info: var(--info);')
+    expect(tailwindThemeCss).toContain('--color-info-soft: var(--info-soft);')
+  })
+
+  it.each(THEME_SELECTORS)('%s keeps dimmed meter controls at 3:1 or above', selector => {
+    const tokens = declarations(selector)
+    for (const surface of ['bg', 'panel']) {
+      const background = tokens.get(surface)!
+      for (const role of ['info', 'ok', 'warn', 'danger-text', 'unmg']) {
+        const dimmed = mix(tokens.get(role)!, background, 0.70)
+        expect(contrast(dimmed, background), `${selector} ${role} on ${surface}`).toBeGreaterThanOrEqual(3)
       }
     }
   })
@@ -368,6 +388,9 @@ describe('custom OKLCH themes', () => {
     for (const accent of accents) for (const tintSurfaces of [false, true]) {
       const tokens = generateTheme({ accent, tintSurfaces, mode, contrast: level })
       const key = `${mode}/${level} ${accent} tinted=${tintSurfaces}`
+      for (const other of ['warn', 'ok', 'danger', 'unmg'] as const) {
+        expect(tokens.info).not.toBe(tokens[other])
+      }
       for (const surface of ['accent', 'accent-hover'] as const) {
         expect(contrast(tokens['accent-ink'], tokens[surface]), key).toBeGreaterThanOrEqual(4.5)
       }
@@ -384,7 +407,7 @@ describe('custom OKLCH themes', () => {
           expect(contrast(foreground, soft), `${key} ${role}-soft on ${surface}`).toBeGreaterThanOrEqual(4.5)
         }
       }
-      for (const role of ['text', 'muted', 'faint', 'ok', 'warn', 'danger', 'danger-text', 'shadow-color'] as const) {
+      for (const role of ['text', 'muted', 'faint', 'ok', 'warn', 'danger', 'danger-text', 'info', 'shadow-color'] as const) {
         expect(tokens[role]).toBe(themeTokensByContrast[level].signal[mode][role])
       }
       expect(contrast(tokens['line-strong'], tokens.panel), `${key} line-strong on panel`).toBeGreaterThanOrEqual(3.0)

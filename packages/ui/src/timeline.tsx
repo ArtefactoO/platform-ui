@@ -10,7 +10,7 @@ const pointTone: Record<StatusTone, string> = {
   success: 'bg-ok',
   warning: 'bg-warn',
   danger: 'bg-danger',
-  info: 'bg-accent-text',
+  info: 'bg-info',
 }
 
 export interface TimelineEntry {

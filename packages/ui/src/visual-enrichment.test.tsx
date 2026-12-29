@@ -218,6 +218,7 @@ it('has accessible names and no axe violations across microvisualizations', asyn
 it('toggles meter selection through the strip and legend, including clearing a selected zero', async () => {
   const segments = [
     { id: 'ready', label: 'Ready', tone: 'success', value: 8 },
+    { id: 'paused', label: 'Paused', tone: 'info', value: 4 },
     { id: 'busy', label: 'Busy', tone: 'warning', value: 0 },
   ] as const
   const onSelect = vi.fn()
@@ -232,6 +233,12 @@ it('toggles meter selection through the strip and legend, including clearing a s
   const legend = screen.getByRole('button', { name: 'Ready 8' })
   expect(strip).toHaveAttribute('aria-pressed', 'true')
   expect(legend).toHaveAttribute('aria-pressed', 'true')
+  expect(strip.firstElementChild).toHaveClass('scale-y-125')
+  expect(strip.firstElementChild).not.toHaveClass('ring-text')
+  expect(screen.getByRole('button', { name: 'Paused' }).firstElementChild)
+    .toHaveClass('opacity-70', 'group-hover:opacity-100')
+  expect(legend).toHaveClass('font-medium', 'ring-line-strong', 'focus-visible:outline-focus')
+  expect(screen.getByRole('button', { name: 'Paused 4' }).firstElementChild).toHaveClass('opacity-60')
   legend.focus()
   await userEvent.keyboard(' ')
   expect(onSelect).toHaveBeenLastCalledWith(null)

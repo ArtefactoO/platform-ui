@@ -10,6 +10,7 @@ import type {
   ThHTMLAttributes,
 } from 'react'
 import { cn } from './cn'
+import { hasNestedInteractiveTarget } from './interactive-target'
 import { selectionSurfaceClassName } from './selection-state'
 
 export function TableContainer({ className, ...rest }: HTMLAttributes<HTMLDivElement>) {
@@ -55,23 +56,6 @@ export interface TableRowProps extends HTMLAttributes<HTMLTableRowElement> {
   rowRef?: Ref<HTMLTableRowElement>
 }
 
-const NESTED_INTERACTIVE_SELECTOR =
-  'a,button,input,select,textarea,label,[role="button"],[role="link"],[tabindex]'
-
-function hasNestedInteractiveTarget(
-  event: MouseEvent<HTMLTableRowElement>,
-): boolean {
-  const target = event.target
-  if (!(target instanceof Element) || target === event.currentTarget) {
-    return false
-  }
-  // closest() поднимается и до самой строки: она получает tabIndex для
-  // клавиатурной активации и потому тоже совпадает с selector. Блокируем
-  // только настоящий вложенный control, но не обычную ячейку/текст строки.
-  const nested = target.closest(NESTED_INTERACTIVE_SELECTOR)
-  return nested !== null && nested !== event.currentTarget
-}
-
 export function TableRow({
   className,
   interaction = 'static',
@@ -86,7 +70,7 @@ export function TableRow({
   const interactive = interaction === 'selectable' && onClick !== undefined
 
   const handleClick = (event: MouseEvent<HTMLTableRowElement>) => {
-    if (interactive && hasNestedInteractiveTarget(event)) {
+    if (interactive && hasNestedInteractiveTarget(event.target, event.currentTarget)) {
       return
     }
     onClick?.(event)

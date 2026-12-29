@@ -8,14 +8,14 @@ import { statusFill } from './status-strip'
 export interface ProgressBarProps {
   value?: number
   indeterminate?: boolean
-  tone?: 'accent' | 'ok' | 'warn' | 'danger'
+  tone?: 'accent' | 'info' | 'ok' | 'warn' | 'danger'
   size?: 'sm' | 'md'
   label?: ReactNode
   showValue?: boolean
   className?: string
 }
 
-const progressFill = { accent: 'bg-accent', ok: 'bg-ok', warn: 'bg-warn', danger: 'bg-danger' }
+const progressFill = { accent: 'bg-accent', info: 'bg-info', ok: 'bg-ok', warn: 'bg-warn', danger: 'bg-danger' }
 const trackHeight = { sm: 'h-1', md: 'h-2' }
 
 export function ProgressBar({
@@ -97,8 +97,9 @@ export function SegmentedMeter({
             )}
           >
             <span aria-hidden="true" className={cn(
-              'w-full rounded-[inherit]', trackHeight[size], statusFill[tone],
-              active && (id === selectedId ? 'ring-2 ring-text' : 'opacity-40 group-hover:opacity-70'),
+              'w-full rounded-[inherit] transition-[opacity,scale] ui-motion-reduce:transition-none',
+              trackHeight[size], statusFill[tone],
+              active && (id === selectedId ? 'scale-y-125' : 'opacity-70 group-hover:opacity-100'),
             )} />
           </button>
         ) : (
@@ -115,7 +116,11 @@ export function SegmentedMeter({
           {normalized.map(({ id, label: name, tone, value }) => {
             const selected = id === selectedId
             const content = <>
-              <span aria-hidden="true" className={cn('size-1.5 shrink-0 rounded-full', statusFill[tone])} />
+              <span aria-hidden="true" className={cn(
+                'size-1.5 shrink-0 rounded-full transition-opacity ui-motion-reduce:transition-none',
+                statusFill[tone],
+                active && !selected && 'opacity-60 group-hover:opacity-100',
+              )} />
               <span>{name} <span className={cn('tabular-nums', (!active || selected) && 'text-text')}>{value.toLocaleString(locale)}</span></span>
             </>
             const classes = 'inline-flex max-w-full items-center gap-1.5 [overflow-wrap:anywhere]'
@@ -126,7 +131,10 @@ export function SegmentedMeter({
                   aria-pressed={selected}
                   disabled={value === 0 && !selected}
                   onClick={() => onSelect(selected ? null : id)}
-                  className={cn(classes, focusClass, 'min-h-6 rounded px-1 hover:bg-hover', selected && 'bg-selected text-text ring-1 ring-text')}
+                  className={cn(
+                    classes, focusClass, 'group min-h-6 rounded px-1 hover:bg-hover hover:text-text',
+                    selected && 'bg-selected font-medium text-text ring-1 ring-line-strong',
+                  )}
                 >
                   {content}
                 </button>

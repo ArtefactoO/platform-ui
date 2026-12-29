@@ -16,7 +16,7 @@ export interface UseThemedFaviconOptions extends BrandArtworkOptions {
   badge?: FaviconBadge | null
 }
 
-const badgeTokens = { danger: '--danger', warning: '--warn', success: '--ok', info: '--accent', neutral: '--muted' }
+const badgeTokens = { danger: '--danger', warning: '--warn', success: '--ok', info: '--info', neutral: '--muted' }
 
 const STATIC_ICON_SELECTOR = 'link[rel="icon"]:not([data-pui-themed-favicon]), link[rel="shortcut icon"]:not([data-pui-themed-favicon])'
 

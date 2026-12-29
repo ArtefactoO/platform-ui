@@ -11,7 +11,7 @@ const badge = cva(
         success: 'bg-ok-soft text-ok',
         warning: 'bg-warn-soft text-warn',
         danger: 'bg-danger-soft text-danger',
-        info: 'bg-accent-soft text-accent-text',
+        info: 'bg-info-soft text-info',
       },
     },
     defaultVariants: { tone: 'neutral' },

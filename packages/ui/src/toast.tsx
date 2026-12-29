@@ -162,7 +162,7 @@ export function useNotificationFeed(): NotificationFeed {
 }
 
 const TONES = {
-  info: { Icon: Info, text: 'text-accent-text', progress: 'bg-accent' },
+  info: { Icon: Info, text: 'text-info', progress: 'bg-info' },
   success: { Icon: CheckCircle2, text: 'text-ok', progress: 'bg-ok' },
   warning: { Icon: TriangleAlert, text: 'text-warn', progress: 'bg-warn' },
   danger: { Icon: CircleAlert, text: 'text-danger', progress: 'bg-danger' },
@@ -258,6 +258,7 @@ function ToastCard({ item, onDismiss }: Omit<ToastCardProps, 'visible'>) {
 
   const tone = item.tone ?? 'info'
   const { Icon, text, progress: progressColor } = TONES[tone]
+  const operationTone = tone === 'info' ? 'info' : 'accent'
   const description = item.description ?? (item.title === undefined ? undefined : item.message)
 
   const inlineAction = !item.actions?.length && !hasDetails
@@ -317,7 +318,7 @@ function ToastCard({ item, onDismiss }: Omit<ToastCardProps, 'visible'>) {
             variants={MOTION_VARIANTS.statusIcon}
             transition={motionTransition('feedback', reducedMotion)}
           >
-            {loading ? <Spinner className="text-accent-text" /> : <Icon className={cn('size-4', text)} />}
+            {loading ? <Spinner className={tone === 'info' ? text : 'text-accent-text'} /> : <Icon className={cn('size-4', text)} />}
           </motion.span>
         </AnimatePresence>
       </span>
@@ -334,7 +335,12 @@ function ToastCard({ item, onDismiss }: Omit<ToastCardProps, 'visible'>) {
         {progress !== undefined && (
           typeof progress === 'object' && 'segments' in progress
             ? <SegmentedMeter {...progress} size="sm" showLegend className="mt-2" />
-            : <ProgressBar {...(typeof progress === 'number' ? { value: progress } : progress)} size="sm" className="mt-2" />
+            : <ProgressBar
+                {...(typeof progress === 'number' ? { value: progress } : progress)}
+                tone={(typeof progress === 'number' ? undefined : progress.tone) ?? operationTone}
+                size="sm"
+                className="mt-2"
+              />
         )}
         {!inlineAction && (
           <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
@@ -399,7 +405,7 @@ function ToastCard({ item, onDismiss }: Omit<ToastCardProps, 'visible'>) {
           aria-label={t('progress')}
           className="pointer-events-none absolute bottom-0 left-[3px] right-0 h-0.5 overflow-hidden"
         >
-          <div className="ui-progress-wave h-full bg-accent" />
+          <div className={cn('ui-progress-wave h-full', tone === 'info' ? progressColor : 'bg-accent')} />
         </div>
       )}
       {!indeterminate && lifetime !== null && !reducedMotion && <motion.div
