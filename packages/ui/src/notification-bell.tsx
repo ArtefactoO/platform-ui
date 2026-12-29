@@ -24,7 +24,7 @@ export function NotificationBell({ className, contentClassName }: NotificationBe
   const { entries, unreadCount, markAllRead, clearHistory } = useNotificationFeed()
   const [open, setOpen] = useState(false)
   const heading = useRef<HTMLHeadingElement>(null)
-  const pendingFocus = useRef<HTMLButtonElement | null>(null)
+  const focusedElement = useRef<HTMLElement | null>(null)
   const label = t('notifications')
   const canClear = entries.some(entry => !entry.persistent || !entry.actions.some(action => action.keepOpen === true))
   useEffect(() => {
@@ -33,20 +33,20 @@ export function NotificationBell({ className, contentClassName }: NotificationBe
 
   useLayoutEffect(() => {
     if (!open) {
-      pendingFocus.current = null
+      focusedElement.current = null
       return
     }
-    const previous = pendingFocus.current
+    const previous = focusedElement.current
     const target = heading.current
     if (!previous || previous.isConnected || !target) return
 
-    // Dialogs opened by the action get a chance to claim focus before the fallback.
+    // Let other surfaces claim focus before restoring it after a removal.
     const frame = requestAnimationFrame(() => {
-      pendingFocus.current = null
+      if (focusedElement.current !== previous) return
+      focusedElement.current = null
       if (!target.isConnected || target.closest('[inert], [aria-hidden="true"]')) return
       const doc = target.ownerDocument
-      const panel = target.closest('[role="dialog"]')
-      if (!doc.hasFocus() || (doc.activeElement !== doc.body && doc.activeElement !== panel)) return
+      if (!doc.hasFocus() || (doc.activeElement && doc.activeElement !== doc.body)) return
       const anotherModal = Array.from(doc.querySelectorAll(OPEN_MODAL_DIALOG)).some(dialog =>
         !dialog.contains(target) && !dialog.closest('[inert], [aria-hidden="true"]'),
       )
@@ -55,13 +55,14 @@ export function NotificationBell({ className, contentClassName }: NotificationBe
     return () => cancelAnimationFrame(frame)
   }, [entries, open])
 
-  function activate(button: HTMLButtonElement, action: () => void) {
-    pendingFocus.current = button.ownerDocument.activeElement === button ? button : null
-    action()
-  }
-
   return (
     <Popover label={label} open={open} onOpenChange={setOpen} align="end"
+      onFocusCapture={event => {
+        if (event.target instanceof HTMLElement && event.currentTarget.contains(event.target)) focusedElement.current = event.target
+      }}
+      onBlurCapture={event => {
+        if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) focusedElement.current = null
+      }}
       className={cn('z-[95] w-[min(22rem,var(--radix-popover-content-available-width))] p-0 [overflow-wrap:anywhere]', contentClassName)}
       trigger={<Button variant="ghost" aria-label={unreadCount ? t('unreadNotifications', { count: unreadCount }) : label}
         className={cn('relative size-8 shrink-0 px-0', className)}>
@@ -74,7 +75,7 @@ export function NotificationBell({ className, contentClassName }: NotificationBe
         <h2 ref={heading} tabIndex={entries.length === 0 ? 0 : -1}
           className="rounded-sm text-sm font-semibold text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">{label}</h2>
         {canClear && <Button variant="ghost" size="sm"
-          onClick={event => activate(event.currentTarget, () => clearHistory({ keepPersistentActions: true }))}>
+          onClick={() => clearHistory({ keepPersistentActions: true })}>
           {t('clearNotifications')}
         </Button>}
       </div>
@@ -91,7 +92,7 @@ export function NotificationBell({ className, contentClassName }: NotificationBe
                   {entry.description != null && <p className="text-xs text-muted">{entry.description}</p>}
                   {entry.actions.length > 0 && <div className="mt-1 flex flex-wrap gap-1">
                     {entry.actions.map((action, index) => <Button key={index} size="sm" variant={action.variant ?? 'outline'}
-                      className="max-w-full whitespace-normal [overflow-wrap:anywhere]" onClick={event => activate(event.currentTarget, action.onAct)}>{action.label}</Button>)}
+                      className="max-w-full whitespace-normal [overflow-wrap:anywhere]" onClick={() => action.onAct()}>{action.label}</Button>)}
                   </div>}
                 </div>
               </li>

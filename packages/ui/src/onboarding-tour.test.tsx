@@ -37,3 +37,47 @@ it('waits for a target that appears more than 250 ms after preparation', async (
   expect(screen.getByRole('dialog', { name: 'Find an item' })).toBeVisible()
   expect(prepared.beforeShow).toHaveBeenCalledOnce()
 })
+
+it.each(['full', 'reduced'])('updates the ring on transform motion and cleans up in %s mode', async motion => {
+  vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance'] })
+  document.documentElement.dataset.motion = motion
+  try {
+    const surface = (open: boolean) => <>
+      <section><button data-tour="search">Moving search</button></section>
+      <OnboardingTour open={open} item={{ id: 'search', kind: 'tour', steps: [step] }} onFinish={vi.fn()} />
+    </>
+    const { rerender } = render(surface(true))
+    const target = screen.getByText('Moving search')
+    vi.spyOn(target, 'getClientRects').mockReturnValue([new DOMRect(80, 10, 50, 20)] as unknown as DOMRectList)
+    vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(390)
+    vi.spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(900)
+    const measure = vi.spyOn(target, 'getBoundingClientRect').mockReturnValue(new DOMRect(80, 10, 50, 20))
+    await act(() => vi.advanceTimersToNextFrame())
+    const ring = document.querySelector('svg rect')
+    expect(ring).toHaveAttribute('x', '75')
+
+    measure.mockReturnValue(new DOMRect(68, 10, 50, 20))
+    await act(() => vi.advanceTimersToNextFrame())
+    expect(ring).toHaveAttribute('x', motion === 'full' ? '63' : '75')
+
+    await act(() => vi.advanceTimersByTimeAsync(1100))
+    measure.mockClear()
+    await act(() => vi.advanceTimersToNextFrame())
+    expect(measure).not.toHaveBeenCalled()
+
+    for (const [type, x] of [['transitionend', 52], ['animationend', 40]] as const) {
+      measure.mockReturnValue(new DOMRect(x, 10, 50, 20))
+      target.parentElement?.dispatchEvent(new Event(type))
+      await act(() => vi.advanceTimersToNextFrame())
+      expect(ring).toHaveAttribute('x', String(x - 5))
+    }
+
+    target.parentElement?.dispatchEvent(new Event('transitionend'))
+    rerender(surface(false))
+    expect(vi.getTimerCount()).toBe(0)
+    target.parentElement?.dispatchEvent(new Event('animationend'))
+    expect(vi.getTimerCount()).toBe(0)
+  } finally {
+    delete document.documentElement.dataset.motion
+  }
+})

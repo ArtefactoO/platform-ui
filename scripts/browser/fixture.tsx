@@ -15,6 +15,7 @@ import { ReviewFixture } from './review-fixture'
 import { RegressionFixture } from './regression-fixture'
 import { TargetFixture } from './target-fixture'
 import { ChartsFixture } from './charts-fixture'
+import { PatchFixture } from './patch-fixture'
 
 const cookieDomain = 'platform.test'
 const themeOptions = { themeStorageKey: 'fixture-theme', paletteStorageKey: 'fixture-palette', cookieDomain }
@@ -120,6 +121,7 @@ function SetupFixture() {
 createRoot(document.getElementById('root')!).render(<StrictMode>
   {params.has('charts') ? <LanguageProvider><ChartsFixture /></LanguageProvider> :
     params.has('targets') ? <LanguageProvider><TargetFixture nonce={(window as Window & { __webpack_nonce__?: string }).__webpack_nonce__} /></LanguageProvider> :
+    params.get('regression') === 'patch' ? <LanguageProvider><PatchFixture language={language!} /></LanguageProvider> :
     params.has('regression') ? <LanguageProvider><RegressionFixture scenario={params.get('regression')!} language={language!} /></LanguageProvider> :
     params.has('setup') ? <LanguageProvider><TimezoneProvider storageKey={timeZoneKey}><SetupFixture /></TimezoneProvider></LanguageProvider> :
     params.has('final') ? <FinalFixture position={params.get('final') === 'bottom-center' ? 'bottom-center' : 'bottom-right'} /> : params.has('review') ? <ReviewFixture section={params.get('review')!} /> : params.has('tour') ? <LanguageProvider><TimezoneProvider storageKey={timeZoneKey} cookieDomain={cookieDomain}><TourFixture/></TimezoneProvider></LanguageProvider>

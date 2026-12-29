@@ -22,3 +22,10 @@ h1 { margin-bottom: 0.75rem; font-size: 1.25rem; font-weight: 600; }
   gap: 0.5rem;
   margin-bottom: 0.75rem;
 }
+
+/* Exercise CSS transform events independently of the panels' default Motion animation. */
+.patch-slide {
+  transform: none;
+  transition: transform 420ms ease;
+  @starting-style { transform: translateX(36px); }
+}

@@ -3,9 +3,9 @@ import { useState, type ReactNode } from 'react'
 import { expect, it, vi } from 'vitest'
 import { ToastProvider, useNotificationFeed, useToast } from './toast'
 
-function feed(keepHistory?: boolean | number) {
+function feed(keepHistory?: boolean | number, maxVisible = 0) {
   function Wrapper({ children }: { children: ReactNode }) {
-    return <ToastProvider keepHistory={keepHistory} maxVisible={0}>{children}</ToastProvider>
+    return <ToastProvider keepHistory={keepHistory} maxVisible={maxVisible}>{children}</ToastProvider>
   }
   return renderHook(() => ({ toast: useToast(), feed: useNotificationFeed() }), { wrapper: Wrapper }).result
 }
@@ -43,7 +43,7 @@ it('consumes a live one-shot action only once', () => {
   expect(enabled.current.feed.entries[0].actions).toEqual([])
 })
 
-it.each(['dismiss', 'dismissAll'] as const)('retains only persistent keepOpen actions after %s', method => {
+it('retains only persistent keepOpen actions after dismissAll', () => {
   const enabled = feed(true)
   const inspect = vi.fn()
   const undo = vi.fn()
@@ -59,12 +59,7 @@ it.each(['dismiss', 'dismissAll'] as const)('retains only persistent keepOpen ac
   const [temporaryAction] = entries[0].actions
   const [undoAction, inspectAction] = entries[1].actions
   act(() => {
-    const { toast } = enabled.current
-    if (method === 'dismissAll') toast.dismissAll()
-    else {
-      toast.dismiss('ongoing')
-      toast.dismiss('temporary')
-    }
+    enabled.current.toast.dismissAll()
     temporaryAction.onAct()
     undoAction.onAct()
     inspectAction.onAct()
@@ -75,6 +70,38 @@ it.each(['dismiss', 'dismissAll'] as const)('retains only persistent keepOpen ac
   expect(inspect).toHaveBeenCalledOnce()
   act(() => enabled.current.feed.clearHistory())
   expect(enabled.current.feed.entries).toEqual([])
+})
+
+it.each([false, true])('programmatic dismiss removes a persistent action after manual close: %s', closeFirst => {
+  const enabled = feed(true, 1)
+  const onAct = vi.fn()
+  const onDismiss = vi.fn()
+  act(() => {
+    enabled.current.toast.show({ id: 'other', message: 'Other notification' })
+    enabled.current.toast.show({
+      id: 'running', title: 'Running job', duration: null, onDismiss,
+      action: { label: 'Inspect', onAct, keepOpen: true },
+    })
+  })
+  const [action] = enabled.current.feed.entries[0].actions
+  expect(enabled.current.feed.unreadCount).toBe(2)
+
+  if (closeFirst) {
+    fireEvent.click(screen.getByRole('button', { name: 'Закрыть уведомление' }))
+    expect(enabled.current.feed.entries[0].actions).toEqual([action])
+    act(() => action.onAct())
+    expect(onAct).toHaveBeenCalledOnce()
+  }
+
+  act(() => {
+    enabled.current.toast.dismiss('running')
+    enabled.current.toast.dismiss('running')
+    action.onAct()
+  })
+  expect(enabled.current.feed.entries.map(entry => entry.id)).toEqual(['other'])
+  expect(enabled.current.feed.unreadCount).toBe(1)
+  expect(onAct).toHaveBeenCalledTimes(closeFirst ? 1 : 0)
+  expect(onDismiss).toHaveBeenCalledOnce()
 })
 
 it('preserves only entries with persistent keepOpen actions when requested', () => {
