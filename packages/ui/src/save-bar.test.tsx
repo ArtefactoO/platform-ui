@@ -790,3 +790,18 @@ describe('typed confirmation and optional reason', () => {
     expect(screen.getByRole('button', { name: 'Сохранить' })).toBeEnabled()
   })
 })
+
+it('places the explicit drawer bar in its drawer portal and displays the captured target and summary', async () => {
+  render(<Drawer title="Edit target" open onClose={() => {}}>
+    <input aria-label="Last field" />
+    <SaveBar open onSave={() => {}} placement="drawer" summary={<strong>2 changes</strong>} targetLabel="Production West" />
+  </Drawer>)
+  const dialog = screen.getByRole('dialog', { name: 'Edit target' })
+  const bar = await within(dialog).findByRole('complementary')
+  expect(bar.parentElement).toHaveAttribute('data-slot', 'modal-save-bar')
+  expect(bar).toHaveAttribute('data-placement', 'drawer')
+  expect(bar).toHaveClass('absolute')
+  expect(bar).not.toHaveClass('fixed')
+  expect(within(bar).getByText('2 changes')).toBeVisible()
+  expect(within(bar).getByText('Production West')).toBeVisible()
+})

@@ -32,10 +32,13 @@ export type { BrandGlowConfig } from './themed-brand-renderer'
 type ThemeTransitionOrigin = { x: number; y: number } | MouseEvent | HTMLElement | null
 
 const CREEP_DURATION = 2800
-const CREEP_CLIP = '--ui-theme-vt-clip'
+const CREEP_FRAME_COUNT = Math.ceil(CREEP_DURATION * 60 / 1000)
+const TRANSITION_TEARDOWN_TIMEOUT = 50
 const STOLEN_CLICK_TTL = 1500
 const themeControls = '[data-slot="account-menu-content"], [data-slot="custom-theme-editor"], [data-slot="account-trigger"], [data-slot="setup-preferences"]'
 let finishActiveTransition: (() => void) | undefined
+let teardown: Promise<void> | undefined
+let pendingStart: (() => void) | undefined
 
 function isPageTarget(target: EventTarget | null): boolean {
   return target === document.documentElement || target === document.body
@@ -182,8 +185,7 @@ function recoverStolenClick(
   }, once)
 }
 
-function forwardStolenPointerDown(event: PointerEvent): void {
-  const downTarget = document.elementFromPoint?.(event.clientX, event.clientY)
+function forwardStolenPointerDown(event: PointerEvent, downTarget: Element | null | undefined): void {
   if (!downTarget || isPageTarget(downTarget) || !isAvailable(downTarget)) return
 
   event.stopPropagation()
@@ -218,23 +220,15 @@ function forwardStolenPointerDown(event: PointerEvent): void {
 }
 
 export function runThemeTransition(apply: () => void, origin?: ThemeTransitionOrigin): void {
+  pendingStart = undefined
   finishActiveTransition?.()
-  if (
-    typeof document === 'undefined' ||
-    typeof document.startViewTransition !== 'function' ||
-    document.hidden ||
-    isReducedMotion()
-  ) {
+  if (typeof document === 'undefined' || typeof document.startViewTransition !== 'function') {
     apply()
     return
   }
 
   const root = document.documentElement
   const { innerWidth: width, innerHeight: height } = window
-  if (!(width > 0 && height > 0)) {
-    apply()
-    return
-  }
   const anchor = origin instanceof HTMLElement
     ? origin
     : origin instanceof MouseEvent && origin.detail === 0 && origin.currentTarget instanceof HTMLElement
@@ -246,6 +240,25 @@ export function runThemeTransition(apply: () => void, origin?: ThemeTransitionOr
   const x = Number.isFinite(originX) ? Math.min(width, Math.max(0, originX)) : width / 2
   const y = Number.isFinite(originY) ? Math.min(height, Math.max(0, originY)) : height / 2
 
+  const start = () => {
+    pendingStart = undefined
+    if (document.hidden || isReducedMotion() || !root.animate || !(width > 0 && height > 0)) {
+      apply()
+      return
+    }
+    startThemeCreep(apply, width, height, x, y)
+  }
+
+  if (teardown && !document.hidden && !isReducedMotion()) {
+    pendingStart = start
+    void teardown.then(() => {
+      if (pendingStart === start) start()
+    })
+  } else start()
+}
+
+function startThemeCreep(apply: () => void, width: number, height: number, x: number, y: number) {
+  const root = document.documentElement
   const paint = createThemeCreep(width, height, x, y)
   const canvas = document.createElement('canvas')
   canvas.className = 'ui-theme-creep-canvas'
@@ -261,6 +274,7 @@ export function runThemeTransition(apply: () => void, origin?: ThemeTransitionOr
 
   const listeners = new AbortController()
   let transition: ViewTransition | undefined
+  let animation: Animation | undefined
   let frame: number | undefined
   let applied = false
 
@@ -274,32 +288,48 @@ export function runThemeTransition(apply: () => void, origin?: ThemeTransitionOr
     finishActiveTransition = undefined
     listeners.abort()
     if (frame !== undefined) window.cancelAnimationFrame(frame)
+    animation?.cancel()
     canvas.remove()
-    root.style.removeProperty(CREEP_CLIP)
     delete root.dataset.uiThemeTransition
   }
   const finishNow = () => {
     clear()
-    transition?.skipTransition()
+    if (transition) {
+      // The next capture must wait until the skipped snapshots are torn down.
+      const finished = transition.finished
+      const wait = new Promise<void>(resolve => {
+        const timeout = window.setTimeout(resolve, TRANSITION_TEARDOWN_TIMEOUT)
+        const settle = () => {
+          window.clearTimeout(timeout)
+          resolve()
+        }
+        void finished.then(settle, settle)
+      })
+      teardown = wait
+      void wait.then(() => { if (teardown === wait) teardown = undefined })
+      transition.skipTransition()
+    }
     // A skipped native transition can still have its update callback queued.
     update()
   }
 
   finishActiveTransition = finishNow
   root.dataset.uiThemeTransition = ''
-  root.style.setProperty(CREEP_CLIP, `circle(5px at ${x}px ${y}px)`)
   const options = { capture: true, signal: listeners.signal }
   const unsubscribeMotion = subscribeMotionPreference(() => { if (isReducedMotion()) finishNow() })
   listeners.signal.addEventListener('abort', unsubscribeMotion, { once: true })
   document.addEventListener('visibilitychange', () => { if (document.hidden) finishNow() }, options)
   document.addEventListener('keydown', finishNow, options)
   document.addEventListener('pointerdown', event => {
-    if (event.isPrimary && event.button === 0 && isPageTarget(event.target)) {
-      finishNow()
-      forwardStolenPointerDown(event)
-      return
+    const hit = document.elementFromPoint?.(event.clientX, event.clientY)
+    const pageTarget = isPageTarget(event.target)
+    const insideControls = (hit && !isPageTarget(hit) ? hit : event.target instanceof Element ? event.target : null)
+      ?.closest(themeControls)
+    if (!insideControls) finishNow()
+
+    if (pageTarget && event.isPrimary && event.button === 0) {
+      forwardStolenPointerDown(event, insideControls ? hit : document.elementFromPoint?.(event.clientX, event.clientY))
     }
-    if (!event.composedPath().some(target => target instanceof Element && target.matches(themeControls))) finishNow()
   }, options)
   window.addEventListener('resize', finishNow, options)
 
@@ -313,21 +343,31 @@ export function runThemeTransition(apply: () => void, origin?: ThemeTransitionOr
   void transition.finished.then(clear, clear)
   void transition.ready.then(() => {
     if (finishActiveTransition !== finishNow) return
-    const style = getComputedStyle(root)
-    const accent = style.getPropertyValue('--ui-accent').trim() || style.getPropertyValue('--accent').trim()
-    const started = performance.now()
-    const tick = (now: number) => {
-      if (finishActiveTransition !== finishNow) return
-      const progress = (now - started) / CREEP_DURATION
-      if (progress >= 1) {
-        finishNow()
-        return
+    const frames = Array.from({ length: CREEP_FRAME_COUNT + 1 }, (_, index) =>
+      paint(index / CREEP_FRAME_COUNT, context !== null),
+    )
+    animation = root.animate(frames.map(({ path }) => ({
+      clipPath: `path("${path}")`,
+      // Marching squares can split or merge contours between samples.
+      easing: 'steps(1, jump-end)',
+    })), {
+      duration: CREEP_DURATION,
+      easing: 'linear',
+      fill: 'forwards',
+      pseudoElement: '::view-transition-new(root)',
+    })
+
+    if (context) {
+      const style = getComputedStyle(root)
+      const accent = style.getPropertyValue('--ui-accent').trim() || style.getPropertyValue('--accent').trim()
+      const effect = animation.effect
+      const tick = () => {
+        const progress = effect?.getComputedTiming().progress ?? 0
+        frames[Math.floor(progress * CREEP_FRAME_COUNT)].draw(context, accent)
+        if (progress < 1) frame = window.requestAnimationFrame(tick)
       }
-      const path = paint(Math.max(0, progress), context, accent)
-      root.style.setProperty(CREEP_CLIP, `path("${path}")`)
-      frame = window.requestAnimationFrame(tick)
+      tick()
     }
-    tick(started)
   }).catch(() => {
     if (finishActiveTransition === finishNow) finishNow()
   })

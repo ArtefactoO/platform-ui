@@ -136,12 +136,14 @@ export const AccountTrigger = forwardRef<HTMLButtonElement, AccountTriggerProps>
         className={cn(
           'ui-touch-target ui-control-feedback inline-flex min-w-0 items-center gap-2 rounded-md border border-transparent bg-transparent px-2 text-left hover:border-line hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:pointer-events-none disabled:opacity-50 data-[state=open]:border-line data-[state=open]:bg-selected',
           isSidebar ? 'w-full py-1.5' : 'h-9 max-w-[16rem] py-1',
+          timezoneBadge && 'max-sm:gap-1 max-sm:px-1 max-[360px]:h-auto max-[360px]:shrink-0 max-[360px]:flex-col max-[360px]:gap-0.5',
           className,
         )}
+        aria-label={timezoneBadge ? `${user.name}, ${timezoneBadge}` : user.name}
         {...rest}
       >
         <AvatarBadge initials={initials} size="sm" />
-        <span className="min-w-0 flex-1 truncate text-sm font-medium leading-4 text-text">{user.name}{timezoneBadge ? ' ' : null}</span>
+        <span className="hidden min-w-0 flex-1 truncate text-sm font-medium leading-4 text-text sm:inline">{user.name}{timezoneBadge ? ' ' : null}</span>
         {timezoneBadge && (
           <span
             data-slot="account-timezone-badge"
@@ -151,9 +153,9 @@ export const AccountTrigger = forwardRef<HTMLButtonElement, AccountTriggerProps>
           </span>
         )}
         {isSidebar ? (
-          <ChevronsUpDown aria-hidden="true" className="size-4 shrink-0 text-muted" />
+          <ChevronsUpDown aria-hidden="true" className={cn('size-4 shrink-0 text-muted', timezoneBadge && 'max-[360px]:hidden')} />
         ) : (
-          <ChevronDown aria-hidden="true" className="size-3.5 shrink-0 text-muted" />
+          <ChevronDown aria-hidden="true" className={cn('size-3.5 shrink-0 text-muted', timezoneBadge && 'max-[360px]:hidden')} />
         )}
       </button>
     )
@@ -371,7 +373,7 @@ export function AccountMenu<L extends string = Language>({
               }
             }}
             className={cn(
-              'ui-popover-surface z-[60] max-h-[var(--radix-popover-content-available-height)] w-[312px] max-w-[min(312px,calc(100vw-16px))] overflow-y-auto rounded-lg border border-line bg-panel text-text shadow-[var(--elevation-2)] focus:outline-none',
+              'ui-popover-surface z-(--ui-z-popover) max-h-[var(--radix-popover-content-available-height)] w-[312px] max-w-[min(312px,calc(100vw-16px))] overflow-y-auto rounded-lg border border-line bg-panel text-text shadow-[var(--elevation-2)] focus:outline-none',
               contentClassName,
             )}
           >
@@ -383,7 +385,7 @@ export function AccountMenu<L extends string = Language>({
                   <AvatarBadge initials={initials} size="md" />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5">
-                      <span className="truncate text-sm font-semibold text-text">{user.name}</span>
+                      <span className="min-w-0 whitespace-normal text-sm font-semibold text-text [overflow-wrap:anywhere]">{user.name}</span>
                       {user.role && (
                         <span className="max-w-1/2 shrink-0 truncate rounded bg-panel2 px-1.5 py-0.5 text-[11px] font-medium leading-none text-muted">
                           {user.role}

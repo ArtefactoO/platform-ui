@@ -13,6 +13,8 @@ import './fixture.css'
 import { FinalFixture } from './final-fixture'
 import { ReviewFixture } from './review-fixture'
 import { RegressionFixture } from './regression-fixture'
+import { TargetFixture } from './target-fixture'
+import { ChartsFixture } from './charts-fixture'
 
 const cookieDomain = 'platform.test'
 const themeOptions = { themeStorageKey: 'fixture-theme', paletteStorageKey: 'fixture-palette', cookieDomain }
@@ -21,7 +23,7 @@ const { Provider: LanguageProvider, useI18n } = createI18n({ heading: { en: 'Ope
 })
 const timeZoneKey = 'fixture-zone'
 const params = new URLSearchParams(location.search)
-const language = params.get('setup') ?? params.get('controlsLanguage')
+const language = params.get('setup') ?? params.get('controlsLanguage') ?? params.get('targets') ?? params.get('charts')
 if (language) localStorage.setItem('fixture-language', language)
 if (params.get('mode')) localStorage.setItem(themeOptions.themeStorageKey, params.get('mode')!)
 initTheme(themeOptions)
@@ -116,7 +118,9 @@ function SetupFixture() {
 }
 
 createRoot(document.getElementById('root')!).render(<StrictMode>
-  {params.has('regression') ? <LanguageProvider><RegressionFixture scenario={params.get('regression')!} language={language!} /></LanguageProvider> :
+  {params.has('charts') ? <LanguageProvider><ChartsFixture /></LanguageProvider> :
+    params.has('targets') ? <LanguageProvider><TargetFixture nonce={(window as Window & { __webpack_nonce__?: string }).__webpack_nonce__} /></LanguageProvider> :
+    params.has('regression') ? <LanguageProvider><RegressionFixture scenario={params.get('regression')!} language={language!} /></LanguageProvider> :
     params.has('setup') ? <LanguageProvider><TimezoneProvider storageKey={timeZoneKey}><SetupFixture /></TimezoneProvider></LanguageProvider> :
     params.has('final') ? <FinalFixture position={params.get('final') === 'bottom-center' ? 'bottom-center' : 'bottom-right'} /> : params.has('review') ? <ReviewFixture section={params.get('review')!} /> : params.has('tour') ? <LanguageProvider><TimezoneProvider storageKey={timeZoneKey} cookieDomain={cookieDomain}><TourFixture/></TimezoneProvider></LanguageProvider>
     : <LanguageProvider><main>

@@ -11,8 +11,10 @@ export interface UseListHotkeysOptions {
   loop?: boolean
   enabled?: boolean
   scopeRef?: RefObject<HTMLElement | null>
+  getFocusedId?: (element: Element | null) => string | undefined
 }
 
+const modalSelector = `${OPEN_MODAL_DIALOG}, [aria-modal="true"]:not([data-state="closed"])`
 const widget = '[role="tab"], [role="listbox"], [role="combobox"], [role="menu"], [role="menubar"], [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"]'
 const openOverlay = [
   '[role="menu"]:not([hidden]):not([data-state="closed"])',
@@ -22,24 +24,28 @@ const openOverlay = [
 const activationControl = 'button, a[href], [role="button"], [role="link"], [role="checkbox"], [role="switch"]'
 
 export function useListHotkeys({
-  ids, selectedId, onSelect, onOpen, onClear, orientation = 'vertical', loop = false, enabled = true, scopeRef,
+  ids, selectedId, onSelect, onOpen, onClear, orientation = 'vertical', loop = false, enabled = true, scopeRef, getFocusedId,
 }: UseListHotkeysOptions) {
-  function handle(action: () => void, activation = false) {
+  function handle(action: (focused: Element | null) => void, activation = false) {
     return (event: KeyboardEvent) => {
       const focused = document.activeElement
       const path = event.composedPath()
-      if (document.querySelector(OPEN_MODAL_DIALOG) || focused?.closest(widget) ||
+      const topModal = Array.from(document.querySelectorAll(modalSelector)).reverse()
+        .find(dialog => !dialog.closest('[hidden], [inert], [aria-hidden="true"]'))
+      if ((topModal && (!scopeRef?.current || !topModal.contains(scopeRef.current))) || focused?.closest(widget) ||
         path.some(node => node instanceof Element && node.matches(widget))) return
       if (Array.from(document.querySelectorAll(openOverlay)).some(overlay => overlay.getClientRects().length > 0) ||
         (activation && (focused?.closest(activationControl) || path.some(node => node instanceof Element && node.matches(activationControl))))) return
       event.preventDefault()
-      action()
+      action(focused)
     }
   }
 
-  const index = selectedId == null ? -1 : ids.indexOf(selectedId)
+  const selectedIndex = selectedId == null ? -1 : ids.indexOf(selectedId)
   function move(delta: number) {
-    return handle(() => {
+    return handle(focused => {
+      const focusedId = getFocusedId?.(focused)
+      const index = focusedId === undefined ? selectedIndex : ids.indexOf(focusedId)
       const next = index === -1 ? 0 : loop
         ? (index + delta + ids.length) % ids.length
         : Math.min(ids.length - 1, Math.max(0, index + delta))
@@ -53,7 +59,7 @@ export function useListHotkeys({
     if (orientation !== 'horizontal') Object.assign(bindings, { ArrowDown: next, j: next, ArrowUp: previous, k: previous })
     if (orientation !== 'vertical') Object.assign(bindings, { ArrowRight: next, ArrowLeft: previous })
   }
-  if (onOpen && selectedId != null && index >= 0) bindings.Enter = handle(() => onOpen(selectedId), true)
+  if (onOpen && selectedId != null && selectedIndex >= 0) bindings.Enter = handle(() => onOpen(selectedId), true)
   if (onClear && selectedId != null) bindings.Escape = handle(onClear)
-  useHotkeys(bindings, { enabled: enabled && (ids.length > 0 || (onClear !== undefined && selectedId != null)), scopeRef })
+  useHotkeys(bindings, { enabled: enabled && (ids.length > 0 || (onClear !== undefined && selectedId != null)), scopeRef, allowInDialog: true })
 }

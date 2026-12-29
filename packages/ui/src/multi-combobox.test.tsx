@@ -119,7 +119,7 @@ describe('MultiCombobox', () => {
 
     await user.click(screen.getAllByRole('combobox', { name: 'Роли подключения' })[0]!)
     expect(document.querySelector('[data-slot="multi-combobox-content"]')).toHaveClass(
-      'ui-popover-surface', 'z-[60]',
+      'ui-popover-surface', 'z-(--ui-z-popover)',
     )
     await user.click(screen.getByRole('checkbox', { name: 'readAnyDatabase' }))
     await user.click(screen.getByRole('checkbox', { name: 'dbAdminAnyDatabase' }))

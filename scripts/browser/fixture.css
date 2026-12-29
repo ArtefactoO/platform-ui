@@ -9,3 +9,16 @@ h1 { margin-bottom: 0.75rem; font-size: 1.25rem; font-weight: 600; }
 .review-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; }
 .fixture-final-controls { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
 .fixture-final-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: .75rem; }
+
+.fixture-target-shell main { max-width: none; align-content: start; }
+.fixture-target-controls { display: flex; align-items: center; gap: .25rem; margin-inline-start: auto; }
+.fixture-target-controls .fixture-target-select { width: auto; }
+.fixture-target-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.fixture-target-spacer { height: 110vh; }
+
+.fixture-chart-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}

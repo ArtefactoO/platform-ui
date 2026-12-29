@@ -93,12 +93,6 @@ label.ui-selection-chip:hover {
   background-color: color-mix(in srgb, var(--selected) 88%, var(--hover));
 }
 
-/* Give opened header menus priority over the notifications beneath them. */
-body:has([data-slot='app-shell-header'] [aria-haspopup]:not([aria-haspopup='false'])[aria-expanded='true'])
-  [data-slot='toast-viewport'][data-position='top-right'] {
-  z-index: 45;
-}
-
 .ui-overlay-landmark {
   position: fixed;
   inset: 0;
@@ -111,7 +105,7 @@ body:has([data-slot='app-shell-header'] [aria-haspopup]:not([aria-haspopup='fals
   background: transparent;
   overflow: visible;
   pointer-events: none;
-  z-index: 60;
+  z-index: var(--ui-z-popover);
 }
 
 .ui-overlay-landmark > [data-radix-popper-content-wrapper]:has(> [data-state='open']) {
@@ -360,12 +354,7 @@ html {
 }
 
 :root[data-ui-theme-transition]::view-transition-group(root) {
-  /* Keep the snapshots alive while requestAnimationFrame updates the mask. */
-  animation: ui-theme-creep-hold 2900ms linear both;
-}
-
-@keyframes ui-theme-creep-hold {
-  from, to { opacity: 1; }
+  animation: none;
 }
 
 :root[data-ui-theme-transition]::view-transition-old(root),
@@ -380,7 +369,6 @@ html {
 
 :root[data-ui-theme-transition]::view-transition-new(root) {
   z-index: 2;
-  clip-path: var(--ui-theme-vt-clip, none);
 }
 
 :root[data-ui-theme-transition]::view-transition-group(ui-theme-creep-fx) {
@@ -511,6 +499,12 @@ html {
   scroll-padding-bottom: max(6rem, calc(var(--ui-save-bar-height, 0px) + var(--ui-save-bar-bottom) + 0.5rem));
 }
 
+[data-slot='drawer-content']:has(> [data-slot='modal-save-bar'] > [data-placement='drawer'])
+  > [data-slot='drawer-panel'] > [data-slot='drawer-body'] {
+  padding-bottom: calc(var(--ui-save-bar-height, 0px) + max(0.75rem, env(safe-area-inset-bottom)) + 1rem);
+  scroll-padding-bottom: calc(var(--ui-save-bar-height, 0px) + max(0.75rem, env(safe-area-inset-bottom)) + 1rem);
+}
+
 @media (width < 1024px) {
   :root:has([data-slot='mobile-bottom-nav']) {
     --ui-bottom-nav-height: calc(3.75rem + env(safe-area-inset-bottom));
@@ -587,4 +581,44 @@ html {
 
 @media (width < 640px), (pointer: coarse) {
   .ui-table-resize-handle { width: 44px; min-height: 44px; }
+}
+
+@container (width < 245px) {
+  [data-slot='target-card'] [data-slot='target-detail'] { display: none; }
+}
+
+@container (width < 205px) {
+  [data-slot='target-card'] [data-slot='target-environment'] { display: none; }
+}
+
+.ui-time-series-chart {
+  container-type: inline-size;
+}
+
+.ui-chart-tooltip {
+  max-width: min(16rem, 75cqw);
+  overflow-wrap: anywhere;
+  color: var(--ui-chart-tooltip-fg);
+  background: var(--ui-chart-tooltip-bg);
+  border-color: var(--ui-chart-tooltip-border);
+  box-shadow: var(--elevation-2);
+}
+
+.ui-chart-gradient-start {
+  stop-opacity: 0.24;
+}
+
+[data-theme='light'] .ui-chart-gradient-start {
+  stop-opacity: 0.18;
+}
+
+@media (forced-colors: active) {
+  .ui-time-series-chart svg,
+  .ui-chart-sparkline svg {
+    forced-color-adjust: none;
+  }
+
+  .ui-chart-gradient-start {
+    stop-opacity: 0;
+  }
 }

@@ -60,10 +60,12 @@ export interface SelectProps extends AriaAttributes {
   id?: string
   className?: string
   portalLabel?: string
+  /** CSP style nonce for the popup viewport. */
+  nonce?: string
 }
 
 export function Select({
-  options, value, defaultValue, onValueChange, placeholder, disabled, required, name, id, className, portalLabel, ...aria
+  options, value, defaultValue, onValueChange, placeholder, disabled, required, name, id, className, portalLabel, nonce, ...aria
 }: SelectProps) {
   const { t } = useUIStrings()
   const { trigger, triggerRef, container } = useModalPopoverPortal()
@@ -85,10 +87,10 @@ export function Select({
       sideOffset={4}
       collisionPadding={8}
       data-modal-popover={container ? '' : undefined}
-      className="ui-popover-surface z-[60] min-w-[var(--radix-select-trigger-width)] max-w-[var(--radix-select-content-available-width)] overflow-hidden rounded-md border border-line bg-panel shadow-[var(--elevation-2)]"
+      className="ui-popover-surface z-(--ui-z-popover) min-w-[var(--radix-select-trigger-width)] max-w-[var(--radix-select-content-available-width)] overflow-hidden rounded-md border border-line bg-panel shadow-[var(--elevation-2)]"
     >
       <Primitive.ScrollUpButton className="grid place-items-center py-1"><ChevronUp className="size-4" /></Primitive.ScrollUpButton>
-      <Primitive.Viewport className="max-h-[var(--radix-select-content-available-height)] p-1">
+      <Primitive.Viewport nonce={nonce} className="max-h-[var(--radix-select-content-available-height)] p-1">
         {options.map((option) => (
           <Primitive.Item
             key={option.value}
@@ -133,7 +135,7 @@ export function Select({
             aria-modal={open && !disabled ? true : undefined}
             aria-labelledby={open && !disabled && !portalLabel ? aria['aria-labelledby'] : undefined}
             aria-label={open && !disabled ? portalLabel ?? aria['aria-label'] ?? placeholder ?? t('selectPlaceholder') : undefined}
-            className="pointer-events-none fixed inset-0 z-[60]"
+            className="pointer-events-none fixed inset-0 z-(--ui-z-popover)"
           >
             {content}
           </div>

@@ -140,7 +140,7 @@ export function MultiCombobox({
           sideOffset={4}
           className={cn(
             popoverMotion.surfaceClassName,
-            'z-[60] w-[var(--radix-popover-trigger-width)] min-w-56 overflow-hidden rounded-md border border-line bg-panel shadow-[var(--shadow-floating)] focus:outline-none',
+            'z-(--ui-z-popover) w-[var(--radix-popover-trigger-width)] min-w-56 overflow-hidden rounded-md border border-line bg-panel shadow-[var(--shadow-floating)] focus:outline-none',
           )}
         >
           <Command label={t('searchFor', { label: name })} className="flex max-h-[min(20rem,var(--radix-popover-content-available-height))] min-h-0 flex-col bg-panel text-text">

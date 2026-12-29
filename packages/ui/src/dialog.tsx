@@ -77,7 +77,7 @@ export function Dialog({
       }}
       data-slot="dialog-overlay"
       data-ui-css-scroll-lock={scrollLock === 'css' ? '' : undefined}
-      className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px]"
+      className="fixed inset-0 z-(--ui-z-modal) bg-black/50 backdrop-blur-[2px]"
       initial={reducedMotion ? false : 'hidden'}
       animate="visible"
       variants={MOTION_VARIANTS.overlay}
@@ -116,7 +116,7 @@ export function Dialog({
           ref={setContent}
           data-slot="dialog-content"
           tabIndex={-1}
-          className={`fixed inset-0 z-50 m-auto flex ${height === 'viewport' ? 'h-[min(44rem,calc(100dvh-2rem))]' : 'h-fit'} max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] ${dialogWidths[size]} flex-col focus:outline-none`}
+          className={`fixed inset-0 z-(--ui-z-modal) m-auto flex ${height === 'viewport' ? 'h-[min(44rem,calc(100dvh-2rem))]' : 'h-fit'} max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] ${dialogWidths[size]} flex-col focus:outline-none`}
         >
           <ModalSaveBarContext.Provider value={saveBar}>
             <motion.div

@@ -341,16 +341,6 @@ export function DataTable<T extends RowData>({
                 <Skeleton aria-hidden="true" className="my-2 h-5 w-full" />
               </TableCell>
             </TableRow>
-          ) : !visibleRows.length ? (
-            empty == null || typeof empty === 'string' ? (
-              <TableRow className="hover:bg-transparent!">
-                <TableCell colSpan={span} className={cellSizing} overflow="wrap">
-                  <div className="py-8 text-center text-sm text-muted">{empty ?? t('noData')}</div>
-                </TableCell>
-              </TableRow>
-            ) : (
-              <TableRow><TableCell colSpan={span} className={cellSizing}>{empty}</TableCell></TableRow>
-            )
           ) : (
             <>
               {paddingStart > 0 && <tr aria-hidden="true"><td colSpan={span} style={{ height: paddingStart }} /></tr>}
@@ -412,6 +402,15 @@ export function DataTable<T extends RowData>({
           )}
         </TableBody>
       </Table>
+      {state.kind === 'ready' && !visibleRows.length && (
+        <div className={cn(
+          'sticky start-0 px-3 text-center',
+          density === 'comfortable' && 'px-4',
+          empty == null || typeof empty === 'string' ? 'py-8 text-sm text-muted' : 'py-2',
+        )}>
+          {empty ?? t('noData')}
+        </div>
+      )}
     </div>
   )
 }

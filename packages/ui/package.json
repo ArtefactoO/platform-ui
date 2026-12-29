@@ -1,6 +1,6 @@
 {
   "name": "@sintezza/platform-ui-react",
-  "version": "0.18.1",
+  "version": "0.19.0",
   "type": "module",
   "files": [
     "dist"
@@ -53,13 +53,23 @@
       "types": "./dist/personal-api-keys.d.ts",
       "import": "./dist/personal-api-keys.js"
     },
+    "./charts": {
+      "types": "./dist/charts.d.ts",
+      "import": "./dist/charts.js"
+    },
     "./styles.css": "./dist/styles.css",
     "./tokens.css": "./dist/tokens.css",
     "./tailwind-theme.css": "./dist/tailwind-theme.css"
   },
   "peerDependencies": {
     "react": ">=18.3 <20",
-    "react-dom": ">=18.3 <20"
+    "react-dom": ">=18.3 <20",
+    "recharts": ">=3.0.0 <4"
+  },
+  "peerDependenciesMeta": {
+    "recharts": {
+      "optional": true
+    }
   },
   "dependencies": {
     "@sintezza/platform-ui-core": "workspace:^",
@@ -75,6 +85,9 @@
   },
   "scripts": {
     "build": "tsdown && vite build --config ../../vite.css.config.ts && node scripts/copy-css.mjs"
+  },
+  "devDependencies": {
+    "recharts": "^3.11.3"
   },
   "description": "Accessible React 18/19 operator-grade UI components built on Platform UI tokens.",
   "license": "MIT",

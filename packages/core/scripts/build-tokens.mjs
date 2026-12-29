@@ -1,6 +1,6 @@
 import { writeFile } from 'node:fs/promises'
 import { MOTION_DURATION, motionTokens } from '../src/motion-tokens.ts'
-import { DEFAULT_CONTRAST, DEFAULT_PALETTE, palettes, themeContrasts, themeTokensByContrast } from '../src/tokens.ts'
+import { DEFAULT_CONTRAST, DEFAULT_PALETTE, chartTokensFor, palettes, themeContrasts, themeTokensByContrast } from '../src/tokens.ts'
 
 const blocks = []
 for (const { id } of palettes) {
@@ -9,7 +9,8 @@ for (const { id } of palettes) {
     const theme = mode === 'dark' ? '' : "[data-theme='light']"
     for (const contrast of themeContrasts) {
       const level = contrast === DEFAULT_CONTRAST ? '' : `[data-contrast='${contrast}']`
-      const colors = Object.entries(themeTokensByContrast[contrast][id][mode])
+      const tokens = themeTokensByContrast[contrast][id][mode]
+      const colors = Object.entries({ ...tokens, ...chartTokensFor(tokens, mode, contrast, id) })
       blocks.push([
         `:root${palette}${theme}${level} {`,
         ...colors.map(([name, value]) => `  --${name}: ${value};`),
@@ -37,6 +38,9 @@ blocks.push(`:root {
   --elevation-3: 0 2px 4px color-mix(in srgb, var(--shadow-color) 45%, transparent), 0 14px 28px -8px color-mix(in srgb, var(--shadow-color) 68%, transparent);
   --elevation-4: 0 4px 8px color-mix(in srgb, var(--shadow-color) 48%, transparent), 0 18px 36px -10px color-mix(in srgb, var(--shadow-color) 72%, transparent);
   --shadow-floating: var(--elevation-2);
+  --ui-z-toast: 45;
+  --ui-z-modal: 50;
+  --ui-z-popover: 60;
   --motion-fast: ${motionTokens.fast}ms;
   --motion-state: ${motionTokens.state}ms;
   --motion-feedback: ${Math.round(MOTION_DURATION.feedback * 1_000)}ms;
@@ -61,6 +65,25 @@ blocks.push(`:root[data-theme='light'] {
   --elevation-2: 0 1px 2px color-mix(in srgb, var(--shadow-color) 16%, transparent), 0 8px 18px -6px color-mix(in srgb, var(--shadow-color) 26%, transparent);
   --elevation-3: 0 2px 4px color-mix(in srgb, var(--shadow-color) 18%, transparent), 0 14px 28px -8px color-mix(in srgb, var(--shadow-color) 30%, transparent);
   --elevation-4: 0 4px 8px color-mix(in srgb, var(--shadow-color) 20%, transparent), 0 18px 36px -10px color-mix(in srgb, var(--shadow-color) 34%, transparent);
+}`)
+
+blocks.push(`@media (forced-colors: active) {
+  :root {
+    --ui-chart-1: Highlight !important;
+    --ui-chart-2: CanvasText !important;
+    --ui-chart-3: Highlight !important;
+    --ui-chart-4: CanvasText !important;
+    --ui-chart-5: Highlight !important;
+    --ui-chart-positive: Highlight !important;
+    --ui-chart-negative: CanvasText !important;
+    --ui-chart-warning: CanvasText !important;
+    --ui-chart-grid: CanvasText !important;
+    --ui-chart-axis: CanvasText !important;
+    --ui-chart-cursor: Highlight !important;
+    --ui-chart-tooltip-bg: Canvas !important;
+    --ui-chart-tooltip-border: CanvasText !important;
+    --ui-chart-tooltip-fg: CanvasText !important;
+  }
 }`)
 
 await writeFile(new URL('../dist/tokens.css', import.meta.url), blocks.join('\n\n') + '\n')

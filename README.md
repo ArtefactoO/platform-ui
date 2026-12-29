@@ -4,16 +4,16 @@
 
 <p align="center">
   <a href="https://github.com/ArtefactoO/platform-ui/actions/workflows/ci.yml"><img src="https://github.com/ArtefactoO/platform-ui/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status"></a>
-  <a href="https://www.npmjs.com/package/@sintezza/platform-ui-react"><img src="./assets/readme/badge-npm.svg" alt="npm version v0.18.1"></a>
+  <a href="https://www.npmjs.com/package/@sintezza/platform-ui-react"><img src="./assets/readme/badge-npm.svg" alt="npm version v0.19.0"></a>
   <a href="https://artefactoo.github.io/platform-ui/"><img src="./assets/readme/badge-storybook.svg" alt="Storybook live"></a>
   <a href="LICENSE"><img src="./assets/readme/badge-license.svg" alt="MIT License"></a>
 </p>
 
 Дизайн-система и набор React-компонентов для плотных операторских интерфейсов: админок, консолей доступа, дашбордов доставки и мониторинга. Пять встроенных палитр (`signal`, `cobalt`, `orange`, `emerald`, `violet`), светлый и темный режимы, три уровня контраста (`soft`, `balanced`, `high`), расширяемая локализация со встроенными переводами RU/EN и встроенные гарантии доступности.
 
-**Версия пакетов 0.18.1.** Журналы изменений [@sintezza/platform-ui-react](packages/ui/CHANGELOG.md#0181) и [@sintezza/platform-ui-core](packages/core/CHANGELOG.md#0181). Интерактивная витрина: [Storybook](https://artefactoo.github.io/platform-ui/).
+**Версия пакетов 0.19.0.** Журналы изменений [@sintezza/platform-ui-react](packages/ui/CHANGELOG.md#0190) и [@sintezza/platform-ui-core](packages/core/CHANGELOG.md#0190). Интерактивная витрина: [Storybook](https://artefactoo.github.io/platform-ui/).
 
-В React-пакет входят навигационная цепочка, контекстная справка, лента уведомлений и опциональная нижняя навигация. Примеры подключения есть в [каталоге React-компонентов](packages/ui/README.md).
+В React-пакет входят навигационная цепочка, контекстная справка, лента уведомлений и опциональная нижняя навигация и `TargetSelector` для выбора цели с поиском и фильтрами. Примеры подключения есть в [каталоге React-компонентов](packages/ui/README.md).
 
 ## Что внутри
 
@@ -105,7 +105,8 @@ await copyFile(
 | Импорт | Содержимое |
 | --- | --- |
 | `@sintezza/platform-ui-core/theme-init.js` | Классический скрипт раннего применения темы |
-| `@sintezza/platform-ui-react` | Все React-компоненты, хуки и утилиты (каталог в [React UI](packages/ui/README.md)) |
+| `@sintezza/platform-ui-react` | Основные React-компоненты, хуки и утилиты (каталог в [React UI](packages/ui/README.md)) |
+| `@sintezza/platform-ui-react/charts` | `TimeSeriesChart`, `ChartCard` и `Sparkline`. Установите `recharts` версии `>=3.0.0 <4` для этой точки входа. |
 | `@sintezza/platform-ui-react/styles.css` | Готовые стили компонентов, токены и шрифты |
 | `@sintezza/platform-ui-react/tailwind-theme.css` | Маппинг общих токенов в Tailwind v4 `@theme` |
 | `@sintezza/platform-ui-react/tokens.css` | Только CSS-переменные тем и контраста |

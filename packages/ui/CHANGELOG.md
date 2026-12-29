@@ -1,5 +1,14 @@
 # @sintezza/platform-ui-react
 
+## 0.19.0
+
+- Добавляет `./charts` с временным графиком, карточкой с итогами и компактным трендом. Recharts подключается как опциональная зависимость.
+- Добавляет `TargetSelector` с адаптивными карточками, поиском и фильтрами.
+- Уплотняет `AccountMenu` и `AppSwitcher` в узкой шапке.
+- Добавляет `SaveBar placement="drawer"`, `summary` и `targetLabel`.
+- Поднимает всплывающие панели над уведомлениями.
+- Добавляет `createAppSwitcherItems` и `RemoteAppIcon`.
+
 ## 0.18.1
 
 - Использует вес 600 для `b` и `strong`.

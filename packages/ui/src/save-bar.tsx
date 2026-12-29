@@ -44,6 +44,9 @@ export interface SaveBarConfirm {
 
 export interface SaveBarProps {
   open: boolean
+  placement?: 'floating' | 'drawer'
+  summary?: ReactNode
+  targetLabel?: ReactNode
   beforeUnload?: boolean
   message?: ReactNode
   onSave: () => void
@@ -117,6 +120,9 @@ function canHandleKey(bar: HTMLElement, event: KeyboardEvent) {
 
 export function SaveBar({
   open,
+  placement = 'floating',
+  summary,
+  targetLabel,
   beforeUnload = false,
   message,
   onSave,
@@ -163,6 +169,7 @@ export function SaveBar({
   const modalTarget = modal?.target
   const register = modal?.register
   const inModal = modalTarget !== undefined
+  const inDrawer = placement === 'drawer' && modalTarget?.parentElement?.dataset.slot === 'drawer-content'
   const hotkeyEnabled = hotkey && tone !== 'danger'
   const reasonBlocked = Boolean(reason && ((reason.required && !reason.value.trim()) || reason.invalid))
   const isSaveDisabled = disabled || saveDisabled || saving || reasonBlocked || (confirm !== undefined && !confirmMatches)
@@ -303,11 +310,14 @@ export function SaveBar({
     const content = bar.closest<HTMLElement>(
       '[data-slot="dialog-content"], [data-slot="drawer-content"], [data-slot="app-shell-main"], [data-slot="dialog-body"], [data-slot="drawer-body"]',
     )
-    const scrollAreas = content ? [bar.ownerDocument.documentElement, content] : [bar.ownerDocument.documentElement]
+    const scrollAreas = inDrawer && content ? [content] : content ? [bar.ownerDocument.documentElement, content] : [bar.ownerDocument.documentElement]
     const updateClearance = (exclude?: HTMLElement) => {
       for (const area of scrollAreas) {
         const bars = area.querySelectorAll<HTMLElement>('[data-slot="save-bar"]')
-        const height = Array.from(bars).reduce((max, item) => item === exclude ? max : Math.max(max, item.offsetHeight), 0)
+        const height = Array.from(bars).reduce((max, item) => (
+          item === exclude || (area === bar.ownerDocument.documentElement && item.dataset.placement === 'drawer')
+            ? max : Math.max(max, item.offsetHeight)
+        ), 0)
         if (height > 0) area.style.setProperty('--ui-save-bar-height', `${height}px`)
         else area.style.removeProperty('--ui-save-bar-height')
       }
@@ -319,7 +329,7 @@ export function SaveBar({
       observer.disconnect()
       updateClearance(bar)
     }
-  }, [visible, modalTarget])
+  }, [visible, modalTarget, inDrawer])
 
   const { add = 0, change = 0, remove = 0 } = counts ?? {}
   const motionOffset = inModal || reducedMotion ? 0 : 6
@@ -363,12 +373,15 @@ export function SaveBar({
       ref={barRef}
       data-slot="save-bar"
       data-tone={tone}
+      data-placement={inDrawer ? 'drawer' : 'floating'}
       aria-label={t('unsavedChanges')}
       className={cn(
-        'fixed bottom-[var(--ui-save-bar-bottom)] left-1/2 w-max max-w-[calc(100%-1.5rem)] -translate-x-1/2',
+        inDrawer
+          ? 'absolute inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))]'
+          : 'fixed bottom-[var(--ui-save-bar-bottom)] left-1/2 w-max max-w-[calc(100%-1.5rem)] -translate-x-1/2',
         inModal ? 'z-[60]' : 'z-40',
         'flex flex-col rounded-xl border bg-panel2 px-2.5 py-1.5 shadow-[var(--elevation-4)] sm:px-3',
-        (reason || confirm) && 'min-w-[min(calc(100%-1.5rem),28rem)] max-w-[min(calc(100%-1.5rem),40rem)]',
+        !inDrawer && (reason || confirm) && 'min-w-[min(calc(100%-1.5rem),28rem)] max-w-[min(calc(100%-1.5rem),40rem)]',
         tone === 'default' && 'border-[color:color-mix(in_srgb,var(--accent)_38%,var(--line-strong))]',
         className,
       )}
@@ -377,6 +390,12 @@ export function SaveBar({
       exit={{ opacity: 0, y: motionOffset }}
       transition={motionTransition('feedback', reducedMotion)}
     >
+      {(summary != null || targetLabel != null) && (
+        <div className="mb-1.5 grid min-w-0 gap-0.5 border-b border-line/60 pb-1.5 text-xs [overflow-wrap:anywhere]">
+          {targetLabel != null && <div data-slot="save-bar-target" className="font-semibold text-text">{targetLabel}</div>}
+          {summary != null && <div data-slot="save-bar-summary" className="text-muted">{summary}</div>}
+        </div>
+      )}
       {confirm && (
         <div data-slot="save-bar-confirm" className={cn('mb-1.5 grid min-w-0 gap-1', !(reason && reasonOpen) && 'border-b border-line/60 pb-1.5')}>
           <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-2">
