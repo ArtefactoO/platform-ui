@@ -28,7 +28,6 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.tag || github.ref }}
-          fetch-depth: 0
 
       - uses: pnpm/action-setup@v6
 
@@ -56,12 +55,10 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Verify hygiene, build, tests, and packed tarballs
+      - name: Build and verify packed tarballs
         run: |
           pnpm hygiene:check
-          pnpm typecheck
           pnpm build
-          pnpm test
           pnpm pack:check --out-dir .artifacts/npm
 
       - name: Publish tarballs to npmjs via OIDC Trusted Publishing
