@@ -4,9 +4,15 @@ on:
   push:
     tags:
       - 'v*.*.*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to publish or resume (e.g. v0.24.0)'
+        required: true
+        type: string
 
 concurrency:
-  group: release-${{ github.ref }}
+  group: release-${{ inputs.tag || github.ref }}
   cancel-in-progress: false
 
 permissions:
@@ -16,9 +22,12 @@ permissions:
 jobs:
   publish:
     runs-on: ubuntu-latest
+    env:
+      RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
     steps:
       - uses: actions/checkout@v7
         with:
+          ref: ${{ inputs.tag || github.ref }}
           fetch-depth: 0
 
       - uses: pnpm/action-setup@v6
@@ -31,7 +40,7 @@ jobs:
 
       - name: Verify tag matches fixed package versions
         run: |
-          TAG_VERSION="${GITHUB_REF_NAME#v}"
+          TAG_VERSION="${RELEASE_TAG#v}"
           node -e '
             const fs = require("node:fs");
             const expected = process.argv[1];
@@ -56,11 +65,13 @@ jobs:
           pnpm pack:check --out-dir .artifacts/npm
 
       - name: Publish tarballs to npmjs via OIDC Trusted Publishing
-        env:
-          TAG_VERSION: ${{ github.ref_name }}
         run: |
-          VER="${TAG_VERSION#v}"
+          VER="${RELEASE_TAG#v}"
           for pkg in core react; do
+            if npm view "@sintezza/platform-ui-${pkg}@${VER}" version >/dev/null 2>&1; then
+              echo "@sintezza/platform-ui-${pkg}@${VER} is already published on npmjs, skipping."
+              continue
+            fi
             npm publish ".artifacts/npm/sintezza-platform-ui-${pkg}-${VER}.tgz" --provenance --access public
           done
 
@@ -68,6 +79,10 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release create "${GITHUB_REF_NAME}" \
-            --title "${GITHUB_REF_NAME}" \
-            --generate-notes
+          if gh release view "${RELEASE_TAG}" >/dev/null 2>&1; then
+            echo "GitHub release ${RELEASE_TAG} already exists, skipping."
+          else
+            gh release create "${RELEASE_TAG}" \
+              --title "${RELEASE_TAG}" \
+              --generate-notes
+          fi
