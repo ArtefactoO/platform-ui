@@ -11,7 +11,7 @@
 
 Platform UI is a React design system for admin consoles and dashboards. It pairs an app shell, data tables, charts, dialogs, and onboarding tours with shared theme tokens. Both packages support React 18.3 and 19.
 
-Choose from five built-in palettes in light and dark mode, with soft, balanced, or high contrast. Built-in UI strings are available in English, Russian, and Uzbek.
+Choose from five built-in palettes in light and dark mode, with soft, balanced, or high contrast. Extensible i18n supports any BCP-47 locale through `createI18n` and `plural`.
 
 <img src="./assets/readme/specimen.svg" width="100%" alt="Illustration of the Cobalt theme on an app shell, data table, save bar, onboarding tour, and secret reveal dialog">
 

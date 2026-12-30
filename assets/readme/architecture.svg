@@ -21,7 +21,7 @@
     <text class="package" x="24" y="45">@sintezza/platform-ui-core</text>
     <text class="label" x="24" y="84">Tokens, themes, localization</text>
     <rect x="24" y="108" width="338" height="42" rx="8" fill="var(--soft)"/>
-    <text class="code" x="40" y="137">plural · EN / RU / UZ</text>
+    <text class="code" x="40" y="137">i18n · Intl.PluralRules</text>
   </g>
 
   <g id="dependencies" stroke="var(--accent)" stroke-width="2.5" fill="none">
