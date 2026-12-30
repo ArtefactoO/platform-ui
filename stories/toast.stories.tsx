@@ -41,6 +41,31 @@ export const LiveOperation: Story = {
   render: () => <ToastProvider><main className="bg-bg text-text" style={demoShell}><LiveOperationDemo /></main></ToastProvider>,
 }
 
+function InlineActionsDemo() {
+  const toast = useToast()
+  const [opened, setOpened] = useState(false)
+  const showActions = () => {
+    setOpened(false)
+    for (const variant of ['outline', 'ghost'] as const) {
+      toast.show({
+        id: variant,
+        title: variant === 'outline' ? 'Отчет готов' : 'Журнал обновлен',
+        description: 'Результаты доступны для просмотра',
+        duration: null,
+        action: { label: 'Открыть', variant, onAct: () => setOpened(true) },
+      })
+    }
+  }
+  return <div className={demoControls}>
+    <Button onClick={showActions}>Показать уведомления</Button>
+    {opened && <p role="status">Результаты открыты</p>}
+  </div>
+}
+
+export const InlineActions: Story = {
+  render: () => <ToastProvider><main className="bg-bg text-text" style={demoShell}><InlineActionsDemo /></main></ToastProvider>,
+}
+
 function UndoDemo() {
   const toast = useToast()
   const [connected, setConnected] = useState(true)

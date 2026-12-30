@@ -1,13 +1,29 @@
-import { act, fireEvent, render, renderHook, screen } from '@testing-library/react'
-import { useState, type ReactNode } from 'react'
-import { expect, it, vi } from 'vitest'
+import { act, fireEvent, render, renderHook, screen, within } from '@testing-library/react'
+import { StrictMode, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { afterEach, expect, it, vi } from 'vitest'
 import { ToastProvider, useNotificationFeed, useToast } from './toast'
+
+afterEach(() => { vi.useRealTimers() })
 
 function feed(keepHistory?: boolean | number, maxVisible = 0) {
   function Wrapper({ children }: { children: ReactNode }) {
     return <ToastProvider keepHistory={keepHistory} maxVisible={maxVisible}>{children}</ToastProvider>
   }
   return renderHook(() => ({ toast: useToast(), feed: useNotificationFeed() }), { wrapper: Wrapper }).result
+}
+
+function changingFeed(keepHistory: boolean | number, maxVisible: number) {
+  let setLimit!: (limit: boolean | number) => void
+  function Wrapper({ children }: { children: ReactNode }) {
+    const [limit, setHistoryLimit] = useState(keepHistory)
+    setLimit = setHistoryLimit
+    return <ToastProvider keepHistory={limit} maxVisible={maxVisible}>{children}</ToastProvider>
+  }
+  const { result } = renderHook(() => ({ toast: useToast(), feed: useNotificationFeed() }), {
+    wrapper: Wrapper,
+    reactStrictMode: true,
+  })
+  return { result, setLimit: (limit: boolean | number) => act(() => setLimit(limit)) }
 }
 
 it('keeps history disabled by default and bounds the enabled feed', () => {
@@ -72,7 +88,7 @@ it('retains only persistent keepOpen actions after dismissAll', () => {
   expect(enabled.current.feed.entries).toEqual([])
 })
 
-it.each([false, true])('programmatic dismiss removes a persistent action after manual close: %s', closeFirst => {
+it.each([false, true])('programmatic dismiss keeps the read entry and removes its persistent action (closed first: %s)', closeFirst => {
   const enabled = feed(true, 1)
   const onAct = vi.fn()
   const onDismiss = vi.fn()
@@ -84,7 +100,7 @@ it.each([false, true])('programmatic dismiss removes a persistent action after m
     })
   })
   const [action] = enabled.current.feed.entries[0].actions
-  expect(enabled.current.feed.unreadCount).toBe(2)
+  expect(enabled.current.feed.unreadCount).toBe(1)
 
   if (closeFirst) {
     fireEvent.click(screen.getByRole('button', { name: 'Закрыть уведомление' }))
@@ -98,10 +114,127 @@ it.each([false, true])('programmatic dismiss removes a persistent action after m
     enabled.current.toast.dismiss('running')
     action.onAct()
   })
-  expect(enabled.current.feed.entries.map(entry => entry.id)).toEqual(['other'])
-  expect(enabled.current.feed.unreadCount).toBe(1)
+  expect(enabled.current.feed.entries).toMatchObject([
+    { id: 'running', read: true, actions: [] },
+    { id: 'other', read: false },
+  ])
+  expect(enabled.current.feed.unreadCount).toBe(0)
   expect(onAct).toHaveBeenCalledTimes(closeFirst ? 1 : 0)
   expect(onDismiss).toHaveBeenCalledOnce()
+})
+
+it.each(['close', 'action', 'keepOpen', 'dismiss', 'dismissAll'] as const)(
+  'marks a visible toast read and keeps its history after %s',
+  (method) => {
+    const enabled = feed(true, 1)
+    const onAct = vi.fn()
+    const { toast } = enabled.current
+    act(() => {
+      toast.show({
+        id: 'event', title: 'Event', duration: null,
+        action: { label: 'Inspect', onAct, keepOpen: method === 'keepOpen' },
+      })
+    })
+    expect(enabled.current.feed.entries).toMatchObject([{ id: 'event', read: false }])
+    expect(enabled.current.feed.unreadCount).toBe(0)
+
+    if (method === 'close') fireEvent.click(screen.getByRole('button', { name: 'Закрыть уведомление' }))
+    if (method === 'action' || method === 'keepOpen') {
+      fireEvent.click(screen.getByRole('button', { name: 'Inspect' }))
+      expect(onAct).toHaveBeenCalledOnce()
+    }
+    if (method === 'dismiss') act(() => toast.dismiss('event'))
+    if (method === 'dismissAll') act(() => toast.dismissAll())
+
+    expect(enabled.current.feed.entries).toMatchObject([{ id: 'event', read: true }])
+    expect(enabled.current.feed.unreadCount).toBe(0)
+    if (method === 'keepOpen') expect(screen.getByRole('status')).toHaveTextContent('Event')
+  },
+)
+
+it.each(['expire', 'close'] as const)('counts the queue, then updates on promotion and %s', (method) => {
+  vi.useFakeTimers()
+  const enabled = feed(true, 1)
+  const { toast } = enabled.current
+  act(() => {
+    toast.show({ id: 'queued', title: 'Queued', duration: 100 })
+    toast.show({ id: 'front', title: 'Front', duration: null })
+  })
+  expect(enabled.current.feed.unreadCount).toBe(1)
+  expect(screen.getByRole('status')).toHaveTextContent('Front')
+  act(() => vi.advanceTimersByTime(200))
+  expect(enabled.current.feed.unreadCount).toBe(1)
+
+  act(() => toast.dismiss('front'))
+  expect(screen.getByRole('status')).toHaveTextContent('Queued')
+  expect(enabled.current.feed.unreadCount).toBe(0)
+  if (method === 'expire') act(() => vi.advanceTimersByTime(100))
+  else fireEvent.click(screen.getByRole('button', { name: 'Закрыть уведомление' }))
+  expect(enabled.current.feed.entries).toMatchObject([
+    { id: 'front', read: true },
+    { id: 'queued', read: method === 'close' },
+  ])
+  expect(enabled.current.feed.unreadCount).toBe(method === 'expire' ? 1 : 0)
+})
+
+it('marks queued toasts read through the overflow control even with no visible slots', () => {
+  const enabled = feed(true)
+  act(() => {
+    enabled.current.toast.show({ id: 'a', title: 'First' })
+    enabled.current.toast.show({ id: 'b', title: 'Second' })
+  })
+  expect(enabled.current.feed.unreadCount).toBe(2)
+  expect(screen.queryByRole('status')).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Скрыть все' }))
+  expect(enabled.current.feed.entries).toMatchObject([{ id: 'b', read: true }, { id: 'a', read: true }])
+  expect(enabled.current.feed.unreadCount).toBe(0)
+})
+
+it('tracks maxVisible in StrictMode and preserves the snapshot when the badge does not change', () => {
+  let toast!: ReturnType<typeof useToast>
+  let snapshot!: ReturnType<typeof useNotificationFeed>
+  function Capture() {
+    toast = useToast()
+    snapshot = useNotificationFeed()
+    return null
+  }
+
+  const surface = (maxVisible: number) => (
+    <StrictMode><ToastProvider keepHistory maxVisible={maxVisible}><Capture /></ToastProvider></StrictMode>
+  )
+  const { rerender } = render(surface(1))
+  act(() => { toast.show({ id: 'event', title: 'Event', duration: null }) })
+  expect(snapshot.unreadCount).toBe(0)
+  const entries = snapshot.entries
+  rerender(surface(0))
+  expect(snapshot.unreadCount).toBe(1)
+  expect(snapshot.entries).toBe(entries)
+  rerender(surface(1))
+  expect(snapshot.unreadCount).toBe(0)
+  act(() => snapshot.markAllRead())
+  expect(snapshot.entries).toMatchObject([{ id: 'event', read: true }])
+  const readSnapshot = snapshot
+  rerender(surface(0))
+  expect(snapshot).toBe(readSnapshot)
+})
+
+it('makes a repeated ID unread again without counting it until the updated toast expires', () => {
+  vi.useFakeTimers()
+  const enabled = feed(true, 1)
+  const { toast } = enabled.current
+  act(() => {
+    toast.show({ id: 'event', title: 'First version', duration: null })
+    enabled.current.feed.markAllRead()
+  })
+  expect(enabled.current.feed.entries).toMatchObject([{ title: 'First version', read: true }])
+  act(() => { toast.show({ id: 'event', title: 'Update', duration: 100 }) })
+  expect(enabled.current.feed.entries).toMatchObject([{ title: 'Update', read: false }])
+  expect(enabled.current.feed.unreadCount).toBe(0)
+  act(() => vi.advanceTimersByTime(100))
+  expect(enabled.current.feed.unreadCount).toBe(1)
+  act(() => toast.dismiss('event'))
+  expect(enabled.current.feed.entries).toMatchObject([{ title: 'Update', read: true }])
+  expect(enabled.current.feed.unreadCount).toBe(0)
 })
 
 it('preserves only entries with persistent keepOpen actions when requested', () => {
@@ -193,4 +326,92 @@ it.each([
   expect(screen.getByLabelText('History totals')).toHaveTextContent('0:0')
   fireEvent.click(screen.getByRole('button', { name: 'Send first event' }))
   expect(screen.getByLabelText('History totals')).toHaveTextContent(totals)
+})
+
+it('settles the current history through a dismissAll captured before history was enabled', () => {
+  const { result, setLimit } = changingFeed(false, 2)
+  const { show, dismissAll } = result.current.toast
+  act(() => {
+    show({ id: 'a', title: 'A', duration: null, action: { label: 'Dismiss all', onAct: dismissAll } })
+  })
+  setLimit(true)
+  act(() => {
+    result.current.toast.show({ id: 'b', title: 'B', duration: null, action: { label: 'Open B', onAct: vi.fn() } })
+  })
+  expect(result.current.feed.entries).toMatchObject([{ id: 'b', read: false, actions: [{ label: 'Open B' }] }])
+
+  fireEvent.click(screen.getByRole('button', { name: 'Dismiss all' }))
+  expect(screen.queryByRole('status')).not.toBeInTheDocument()
+  expect(result.current.feed.entries).toMatchObject([{ id: 'b', read: true, actions: [] }])
+  act(() => { result.current.toast.show({ id: 'c', title: 'C', duration: null }) })
+  expect(screen.getByRole('status')).toHaveTextContent('C')
+  expect(result.current.feed.unreadCount).toBe(0)
+})
+
+it('promotes the queued toast through a dismiss captured before history was enabled', () => {
+  const { result, setLimit } = changingFeed(false, 1)
+  const { dismiss } = result.current.toast
+  setLimit(true)
+  act(() => {
+    result.current.toast.show({ id: 'a', title: 'A', duration: null })
+    result.current.toast.show({ id: 'b', title: 'B', duration: null })
+  })
+  expect(screen.getByRole('status')).toHaveTextContent('B')
+  expect(result.current.feed.unreadCount).toBe(1)
+
+  act(() => dismiss('b'))
+  expect(screen.getByRole('status')).toHaveTextContent('A')
+  expect(result.current.feed.entries).toMatchObject([{ id: 'b', read: true }, { id: 'a', read: false }])
+  expect(result.current.feed.unreadCount).toBe(0)
+})
+
+it('applies the reduced history limit to show captured by a toast action', () => {
+  const { result, setLimit } = changingFeed(true, 2)
+  const { show } = result.current.toast
+  act(() => {
+    show({ id: 'a', title: 'A', duration: null, action: {
+      label: 'Show B',
+      onAct: () => { show({ id: 'b', title: 'B', duration: null }) },
+    } })
+  })
+  setLimit(1)
+
+  fireEvent.click(screen.getByRole('button', { name: 'Show B' }))
+  expect(screen.getByRole('status')).toHaveTextContent('B')
+  expect(result.current.feed.entries).toHaveLength(1)
+  expect(result.current.feed.entries[0]).toMatchObject({ id: 'b', read: false })
+  expect(result.current.feed.unreadCount).toBe(0)
+})
+
+it('uses the committed history and visibility when a child calls a saved show from a layout effect', () => {
+  function App({ active }: { active: boolean }) {
+    const show = useRef(useToast().show)
+    const { entries, unreadCount } = useNotificationFeed()
+    useLayoutEffect(() => {
+      if (active) show.current({ id: 'event', title: 'Event', duration: null })
+    }, [active])
+    return <output aria-label="History totals">{entries.length}:{unreadCount}</output>
+  }
+
+  const surface = (active: boolean) => (
+    <ToastProvider keepHistory={active} maxVisible={active ? 0 : 1}><App active={active} /></ToastProvider>
+  )
+  const { rerender } = render(surface(false), { reactStrictMode: true })
+  rerender(surface(true))
+  expect(screen.getByLabelText('History totals')).toHaveTextContent('1:1')
+  expect(within(screen.getByRole('region', { name: 'Уведомления' })).queryByRole('status')).not.toBeInTheDocument()
+})
+
+it('invalidates persistent actions held from a discarded notification history', () => {
+  const { result, setLimit } = changingFeed(true, 1)
+  const onAct = vi.fn()
+  act(() => {
+    result.current.toast.show({ title: 'A', duration: null, action: { label: 'Inspect', keepOpen: true, onAct } })
+  })
+  const [action] = result.current.feed.entries[0].actions
+  setLimit(false)
+  setLimit(true)
+  act(() => action.onAct())
+  expect(onAct).not.toHaveBeenCalled()
+  expect(result.current.feed.entries).toEqual([])
 })

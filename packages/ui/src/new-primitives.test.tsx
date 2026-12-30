@@ -10,7 +10,7 @@ import { KeyValueGrid } from './key-value-grid'
 import { SidebarNav } from './app-shell'
 import { ThemeControls } from './theme-controls'
 import { NotificationBell } from './notification-bell'
-import { ToastProvider, useToast } from './toast'
+import { ToastProvider, useNotificationFeed, useToast } from './toast'
 
 it('wires field names, required state and errors to native and Radix controls', async () => {
   const user = userEvent.setup()
@@ -155,7 +155,7 @@ it('keeps the bell action after closing the toast and restores focus after clear
   fireEvent.click(screen.getByRole('button', { name: 'Send' }))
   for (const dismiss of screen.getAllByRole('button', { name: 'Закрыть уведомление' })) fireEvent.click(dismiss)
   await waitFor(() => expect(screen.queryByText('Event')).not.toBeInTheDocument())
-  fireEvent.click(screen.getByRole('button', { name: /Уведомления: непрочитанных/ }))
+  fireEvent.click(screen.getByRole('button', { name: 'Уведомления' }))
   const panel = within(screen.getByRole('dialog', { name: 'Уведомления' }))
   expect(panel.getByText('Event')).toBeVisible()
   fireEvent.click(panel.getByRole('button', { name: 'Inspect' }))
@@ -173,7 +173,7 @@ it('keeps the bell action after closing the toast and restores focus after clear
   expect(inspect).toHaveBeenCalledTimes(2)
 })
 
-it.each(['neighbor', 'empty', 'outside'])('handles external dismissal with focus in the %s scenario', async scenario => {
+it.each(['neighbor', 'single', 'outside'])('handles external dismissal with focus in the %s scenario', async scenario => {
   const user = userEvent.setup()
   const inspect = vi.fn()
   function App() {
@@ -194,7 +194,7 @@ it.each(['neighbor', 'empty', 'outside'])('handles external dismissal with focus
   for (const dismiss of screen.getAllByRole('button', { name: 'Закрыть уведомление' })) fireEvent.click(dismiss)
   await waitFor(() => expect(screen.queryByText('Running')).not.toBeInTheDocument())
 
-  const bell = screen.getByRole('button', { name: /Уведомления: непрочитанных/ })
+  const bell = screen.getByRole('button', { name: 'Уведомления' })
   act(() => bell.focus())
   await user.keyboard('{Enter}')
   const feed = screen.getByRole('dialog', { name: 'Уведомления' })
@@ -213,7 +213,7 @@ it.each(['neighbor', 'empty', 'outside'])('handles external dismissal with focus
     await act(async () => { await new Promise(resolve => requestAnimationFrame(resolve)) })
     expect(outside).toHaveFocus()
     await user.click(bell)
-    expect(screen.getByRole('dialog', { name: 'Уведомления' })).not.toHaveTextContent('Running')
+    expect(screen.getByRole('dialog', { name: 'Уведомления' })).toHaveTextContent('Running')
     return
   }
 
@@ -224,9 +224,45 @@ it.each(['neighbor', 'empty', 'outside'])('handles external dismissal with focus
     await user.tab()
     expect(panel.getByRole('button', { name: 'Очистить уведомления' })).toHaveFocus()
   } else {
-    expect(panel.queryByRole('listitem')).not.toBeInTheDocument()
+    expect(panel.getByRole('listitem')).toHaveTextContent('Running')
   }
   await user.keyboard('{Escape}')
   await waitFor(() => expect(feed).not.toBeInTheDocument())
   await waitFor(() => expect(bell).toHaveFocus())
+})
+
+it.each([false, true])('counts expiration only when the bell has not been opened (open before expiry: %s)', openBeforeExpiry => {
+  vi.useFakeTimers()
+  try {
+    let toast!: ReturnType<typeof useToast>
+    let feed!: ReturnType<typeof useNotificationFeed>
+    function App() {
+      toast = useToast()
+      feed = useNotificationFeed()
+      return <NotificationBell />
+    }
+
+    render(<ToastProvider keepHistory><App /></ToastProvider>)
+    act(() => { toast.show({ title: 'Event', duration: 100 }) })
+    const bell = screen.getByRole('button', { name: 'Уведомления' })
+    expect(feed.entries).toMatchObject([{ title: 'Event', read: false }])
+    expect(feed.unreadCount).toBe(0)
+
+    if (openBeforeExpiry) {
+      fireEvent.click(bell)
+      expect(feed.entries).toMatchObject([{ title: 'Event', read: true }])
+      fireEvent.click(bell)
+    }
+    act(() => vi.advanceTimersByTime(100))
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+    expect(bell).toHaveAccessibleName(openBeforeExpiry ? 'Уведомления' : 'Уведомления: непрочитанных 1')
+    expect(feed.unreadCount).toBe(openBeforeExpiry ? 0 : 1)
+    fireEvent.click(bell)
+    expect(screen.getByRole('dialog', { name: 'Уведомления' })).toHaveTextContent('Event')
+    expect(bell).toHaveAccessibleName('Уведомления')
+    expect(feed.entries).toMatchObject([{ title: 'Event', read: true }])
+    expect(feed.unreadCount).toBe(0)
+  } finally {
+    vi.useRealTimers()
+  }
 })

@@ -1,5 +1,11 @@
 # @sintezza/platform-ui-react
 
+## 0.22.2
+
+- Fix interactive `SegmentedMeter` track geometry (flat seams with rounded outer ends), add bidirectional strip/legend hover highlighting (including with no active selection), and add optional `animated?: boolean` shimmer respecting `ui-motion-reduce`.
+- Refine `Toast` action buttons (`outline` and `ghost`) for compact inline rendering.
+- Synchronize `NotificationBell` unread count with `ToastProvider`: visible on-screen toasts do not inflate the badge, manual/programmatic dismissals mark entries read, and only auto-expired or overflow notifications increment the unread count.
+
 ## 0.22.1
 
 - Derive `TimeRangePicker` calendar first weekday from the base language tag (Monday for `ru`, `ru-RU`, `uz`, `uz-Latn-UZ`, `uz-UZ`) and align `Home`/`End` navigation.

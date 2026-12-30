@@ -1,5 +1,9 @@
 # @sintezza/platform-ui-core
 
+## 0.22.2
+
+- Keep the `@sintezza/platform-ui-core` version aligned with `@sintezza/platform-ui-react` 0.22.2.
+
 ## 0.22.1
 
 - Support `uz` and regional `uz-*` locales in `timeLocale`, `formatRelative`, `formatDuration`, and `formatSmartDateTime`.
