@@ -73,6 +73,30 @@ export interface SaveBarProps {
   className?: string
 }
 
+const pageBarSelector = '[data-slot="save-bar"][data-placement="floating"]:not([inert], :is([role="dialog"], [role="alertdialog"], dialog) *)'
+
+const activeSaveBars = new WeakMap<HTMLElement, Map<HTMLElement, number>>()
+
+function updateSaveBarHeight(area: HTMLElement, bar: HTMLElement, height: number) {
+  let heights = activeSaveBars.get(area)
+  if (!heights) {
+    heights = new Map()
+    activeSaveBars.set(area, heights)
+  }
+  if (height > 0) heights.set(bar, height)
+  else heights.delete(bar)
+
+  const maxHeight = Math.max(0, ...heights.values())
+  const isShell = area.dataset.slot === 'app-shell'
+  const variable = isShell ? '--ui-save-bar-clearance' : '--ui-save-bar-height'
+  if (maxHeight === 0) {
+    activeSaveBars.delete(area)
+    area.style.removeProperty(variable)
+  } else {
+    area.style.setProperty(variable, isShell ? `calc(${maxHeight}px + var(--ui-save-bar-bottom) + 1rem)` : `${maxHeight}px`)
+  }
+}
+
 const SaveBarGroupContext = createContext<{
   activeId: string | undefined
   setOrder: Dispatch<SetStateAction<string[]>>
@@ -175,6 +199,7 @@ export function SaveBar({
   const reasonBlocked = Boolean(reason && ((reason.required && !reason.value.trim()) || reason.invalid))
   const isSaveDisabled = disabled || saveDisabled || saving || reasonBlocked || (confirm !== undefined && !confirmMatches)
   const barRef = useRef<HTMLElement>(null)
+  const diffRef = useRef<HTMLDivElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
   const [expanded, setExpanded] = useState(false)
   const visible = open && (!inModal || (anchor !== null && modalTarget !== null)) &&
@@ -305,32 +330,45 @@ export function SaveBar({
     return () => view.removeEventListener('keydown', onKeyDown)
   }, [visible, hotkeyEnabled, isSaveDisabled, scopeRef, onSave, modalTarget, anchor])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const bar = barRef.current
-    if (!visible || !bar || typeof ResizeObserver !== 'function') return
+    if (!visible || !bar) return
     const content = bar.closest<HTMLElement>(
       '[data-slot="dialog-content"], [data-slot="drawer-content"], [data-slot="app-shell-main"], [data-slot="dialog-body"], [data-slot="drawer-body"]',
     )
-    const scrollAreas = inDrawer && content ? [content] : content ? [bar.ownerDocument.documentElement, content] : [bar.ownerDocument.documentElement]
-    const updateClearance = (exclude?: HTMLElement) => {
-      for (const area of scrollAreas) {
-        const bars = area.querySelectorAll<HTMLElement>('[data-slot="save-bar"]')
-        const height = Array.from(bars).reduce((max, item) => (
-          item === exclude || (area === bar.ownerDocument.documentElement && item.dataset.placement === 'drawer')
-            ? max : Math.max(max, item.offsetHeight)
-        ), 0)
-        if (height > 0) area.style.setProperty('--ui-save-bar-height', `${height}px`)
-        else area.style.removeProperty('--ui-save-bar-height')
+    const areas = inDrawer ? [] : [bar.ownerDocument.documentElement]
+    if (content) areas.push(content)
+    const shell = bar.matches(pageBarSelector) ? bar.closest<HTMLElement>('[data-slot="app-shell"]') : null
+    if (shell) areas.push(shell)
+
+    const diffPanel = expandedDiff ? diffRef.current : null
+    const dialogChrome = diffPanel && content?.dataset.slot === 'dialog-content'
+      ? content.querySelectorAll<HTMLElement>(
+        ':scope > [data-slot="dialog-panel"] > :is([data-slot="dialog-header"], [data-slot="dialog-footer"])',
+      )
+      : []
+    const updateClearance = () => {
+      const bounds = bar.getBoundingClientRect()
+      if (diffPanel) {
+        // Use the bar and fixed dialog elements so the diff cannot affect its own limit.
+        const chromeHeight = Array.from(dialogChrome).reduce((total, element) => total + element.offsetHeight, 0)
+        bar.style.setProperty('--ui-save-bar-fixed-height', `${Math.ceil(bounds.height) + chromeHeight}px`)
       }
+      const top = diffPanel ? Math.min(bounds.top, diffPanel.getBoundingClientRect().top) : bounds.top
+      const height = Math.ceil(bounds.bottom - top)
+      for (const area of areas) updateSaveBarHeight(area, bar, height)
     }
-    const observer = new ResizeObserver(() => updateClearance())
-    observer.observe(bar, { box: 'border-box' })
     updateClearance()
+    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(updateClearance) : undefined
+    observer?.observe(bar, { box: 'border-box' })
+    if (diffPanel) observer?.observe(diffPanel, { box: 'border-box' })
+    for (const element of dialogChrome) observer?.observe(element, { box: 'border-box' })
     return () => {
-      observer.disconnect()
-      updateClearance(bar)
+      observer?.disconnect()
+      if (diffPanel) bar.style.removeProperty('--ui-save-bar-fixed-height')
+      for (const area of areas) updateSaveBarHeight(area, bar, 0)
     }
-  }, [visible, modalTarget, inDrawer])
+  }, [visible, modalTarget, inDrawer, expandedDiff])
 
   const { add = 0, change = 0, remove = 0 } = counts ?? {}
   const motionOffset = inModal || reducedMotion ? 0 : 6
@@ -382,9 +420,10 @@ export function SaveBar({
       data-placement={inDrawer ? 'drawer' : 'floating'}
       aria-label={t('unsavedChanges')}
       className={cn(
+        'bottom-[var(--ui-save-bar-inset)]',
         inDrawer
-          ? 'absolute inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))]'
-          : 'fixed bottom-[var(--ui-save-bar-bottom)] left-1/2 w-max max-w-[calc(100%-1.5rem)] -translate-x-1/2',
+          ? 'absolute inset-x-3'
+          : 'fixed left-1/2 w-max max-w-[calc(100%-1.5rem)] -translate-x-1/2',
         inModal ? 'z-[60]' : 'z-40',
         'flex flex-col rounded-xl border bg-panel2 px-2.5 py-1.5 shadow-[var(--elevation-4)] sm:px-3',
         !inDrawer && (reason || confirm) && 'min-w-[min(calc(100%-1.5rem),28rem)] max-w-[min(calc(100%-1.5rem),40rem)]',
@@ -498,12 +537,13 @@ export function SaveBar({
         ) : <div className={headingClassName} role="status">{heading}</div>}
         {hasDiff && (
           <div
+            ref={diffRef}
             id={diffId}
             data-slot="save-bar-diff"
             role="region"
             aria-label={t('saveBarDiff')}
             hidden={!expandedDiff}
-            className="absolute bottom-[calc(100%+0.5rem)] left-1/2 max-h-[min(50dvh,24rem)] w-[min(36rem,calc(100vw-1.5rem))] -translate-x-1/2 overflow-y-auto overscroll-contain rounded-lg border border-line bg-panel p-3 shadow-[var(--highlight-inset),var(--elevation-3)]"
+            className="absolute bottom-[calc(100%+0.5rem)] left-1/2 w-[min(36rem,calc(100vw-1.5rem))] -translate-x-1/2 overflow-y-auto overscroll-contain rounded-lg border border-line bg-panel p-3 shadow-[var(--highlight-inset),var(--elevation-3)]"
           >
             {expandedDiff && <>
               <p className="mb-2 text-sm font-semibold text-text">{t('saveBarDiff')}</p>

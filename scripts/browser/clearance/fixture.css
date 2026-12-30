@@ -1,0 +1,5 @@
+@layer theme, base, platform-ui, components, utilities;
+@import "@sintezza/platform-ui-react/styles.css" layer(platform-ui);
+@import "tailwindcss" source(none);
+@source inline("p-4");
+@source "./fixture.tsx";

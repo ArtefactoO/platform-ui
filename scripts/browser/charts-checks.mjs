@@ -26,6 +26,13 @@ export async function checkChartResize({ browser, newPage, assertClean, version,
           const left = frame.left + viewport.clientLeft
           const right = left + viewport.clientWidth
           const bounds = element.getBoundingClientRect()
+          const style = getComputedStyle(element)
+          const mobileCell = innerWidth === 360 && element.matches('button')
+          const outlineFits = !mobileCell || (
+            element.matches(':focus-visible') &&
+            style.outlineStyle === 'solid' && parseFloat(style.outlineWidth) > 0 &&
+            parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset) <= 0
+          )
           const wideRow = element.matches('tr') && bounds.width > viewport.clientWidth
           const x = (Math.max(left, bounds.left) + Math.min(right, bounds.right)) / 2
           const y = (Math.max(top, bounds.top) + Math.min(bottom, bounds.bottom)) / 2
@@ -36,8 +43,9 @@ export async function checkChartResize({ browser, newPage, assertClean, version,
             left: wideRow ? bounds.left <= left + 1 : bounds.left >= left - 1,
             right: wideRow ? bounds.right >= right - 1 : bounds.right <= right + 1,
             hit: element.contains(document.elementFromPoint(x, y)),
+            outlineFits,
           }
-        })).toEqual({ focused: true, top: true, bottom: true, left: true, right: true, hit: true })
+        })).toEqual({ focused: true, top: true, bottom: true, left: true, right: true, hit: true, outlineFits: true })
         await checkVisible()
 
         const otherWidth = startWidth === 360 ? 1440 : 360

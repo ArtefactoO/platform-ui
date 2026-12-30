@@ -296,7 +296,7 @@ export function AppShell({
           ref={mainRef}
           id={resolvedMainId}
           tabIndex={-1}
-          className={cn('mx-auto w-full min-w-0 flex-1 p-3 focus:outline-none sm:p-5', mainClassName)}
+          className={cn('mx-auto w-full min-w-0 flex-1 px-3 pt-3 focus:outline-none sm:px-5 sm:pt-5', mainClassName)}
         >
           {children}
         </main>
