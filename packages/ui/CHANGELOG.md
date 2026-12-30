@@ -1,5 +1,14 @@
 # @sintezza/platform-ui-react
 
+## 0.24.0
+
+- Добавляет четырехтональный `Notice` и компактный `ActorChip` для пользователей и системных учетных записей.
+- Добавляет сортировку, итоги по строкам и выбор целой строки в таблице графика. Закрепляет шапку и уплотняет отметку незавершенного сбора.
+- Использует название и видимое описание в доступном имени действий `ActionList`.
+- Добавляет варианты оформления для `PageSurfaceHeader`, `StatTile`, `StatusBadge`, `KeyValueGrid` и `MetadataChip`.
+- Поддерживает пустое значение варианта в `Select`, блокировку закрытия в `Drawer` и нижний отступ под плавающим `SaveBar` в модальных формах.
+- Сохраняет полные подписи контраста в настройках и переносит длинные строки в `RadioOptionCard`.
+
 ## 0.23.0
 
 - Render `ToastProvider` notifications above open Radix `Dialog`, `Drawer`, and `ConfirmDialog` surfaces while preserving mounted toast DOM nodes, clickability, and focus restoration across nested modals.

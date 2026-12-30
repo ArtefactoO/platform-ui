@@ -47,6 +47,34 @@ function ChartSurface() {
   )
 }
 
-export function ChartsFixture() {
-  return <TimezoneProvider storageKey="fixture-chart-timezone" defaultTimeZone="UTC"><ChartSurface /></TimezoneProvider>
+const resizeSeries = [
+  { key: 'requests', label: 'Количество запросов после повторной отправки за выбранный период' },
+  { key: 'errors', label: 'Ошибки обработки' },
+]
+const resizePoints = Array.from({ length: 10 }, (_, index) => ({
+  timestamp: new Date(Date.UTC(2026, 11, 30, index + 1)).toISOString(),
+  values: { requests: 1, errors: 2 },
+  incomplete: index === 9,
+}))
+
+function ResizeChart({ mode }: { mode: 'row' | 'cell' }) {
+  const [height, setHeight] = useState(143)
+  const [selections, setSelections] = useState<string[]>([])
+  return (
+    <main>
+      <Button onClick={() => setHeight(previous => previous === 143 ? 300 : 143)}>Toggle table height</Button>
+      <ChartCard label="Resizable table" view="table" summary="none" height={height} granularity="hour"
+        points={resizePoints} series={resizeSeries} tableSelectionMode={mode}
+        onPointSelect={(point, key) => setSelections(previous => [...previous, `${resizePoints.indexOf(point)} ${key ?? 'row'}`])} />
+      <output data-chart-selection>{selections.join(', ')}</output>
+    </main>
+  )
+}
+
+export function ChartsFixture({ resizeMode }: { resizeMode?: string | null }) {
+  return (
+    <TimezoneProvider storageKey="fixture-chart-timezone" defaultTimeZone="UTC">
+      {resizeMode === 'row' || resizeMode === 'cell' ? <ResizeChart mode={resizeMode} /> : <ChartSurface />}
+    </TimezoneProvider>
+  )
 }

@@ -11,7 +11,7 @@ import { checkReview } from './browser/review-checks.mjs'
 import { checkRegressions } from './browser/regression-checks.mjs'
 import { checkSetup } from './browser/setup-checks.mjs'
 import { checkTargets } from './browser/target-checks.mjs'
-import { checkCharts } from './browser/charts-checks.mjs'
+import { checkChartResize, checkCharts } from './browser/charts-checks.mjs'
 import { checkPatch } from './browser/patch-checks.mjs'
 import { checkTourDesign, checkTourHandoff } from './browser/tour-design-checks.mjs'
 import { checkRelease } from './browser/release-checks.mjs'
@@ -51,14 +51,40 @@ let browser
 
 async function audit(page) {
   const result = await page.evaluate(async () => {
-    await Promise.allSettled(document.getAnimations().filter(animation => animation.effect.getTiming().iterations !== Infinity).map(animation => animation.finished))
+    const pending = new Set(document.getAnimations().filter(({ effect }) =>
+      effect?.getTiming().iterations !== Infinity &&
+      effect?.target?.checkVisibility({ visibilityProperty: true, opacityProperty: true, contentVisibilityAuto: true }),
+    ))
+    const finished = Promise.all([...pending].map(animation => {
+      const settle = () => pending.delete(animation)
+      return animation.finished.then(settle, settle)
+    }))
+    let timer
+    const deadline = new Promise((_, reject) => {
+      timer = setTimeout(() => {
+        const remaining = [...pending].map(animation => {
+          const target = animation.effect.target
+          const selector = target.localName + (target.id ? `#${target.id}` : '') + [...target.classList].map(name => `.${name}`).join('')
+          const keyframeProperties = animation.effect.getKeyframes().flatMap(frame =>
+            Object.keys(frame).filter(key => !['offset', 'computedOffset', 'easing', 'composite'].includes(key)),
+          )
+          return `${selector} (${animation.transitionProperty ?? [...new Set(keyframeProperties)].join(', ')})`
+        })
+        reject(new Error(`Timed out after 5000ms waiting for animations before axe: ${remaining.join('; ')}`))
+      }, 5000)
+    })
+    try {
+      await Promise.race([finished, deadline])
+    } finally {
+      clearTimeout(timer)
+    }
     const { violations } = await globalThis.axe.run()
     return violations.map(({ id, nodes }) => ({ id, targets: nodes.map(({ target }) => target) }))
   })
   assert.deepEqual(result, [])
 }
 
-async function newPage(context, { width, mode, tour = false, feature = false, host = 'one', user, missing = false, review, final, setup, controlsLanguage, regression, targets, charts, tourDesign, tourHandoff, release = false, nonce = false } = {}) {
+async function newPage(context, { width, mode, tour = false, feature = false, host = 'one', user, missing = false, review, final, setup, controlsLanguage, regression, targets, charts, chartResize, tourDesign, tourHandoff, release = false, nonce = false } = {}) {
   const page = await context.newPage()
   await page.setViewportSize({ width, height: 900 })
   const errors = []
@@ -87,6 +113,7 @@ async function newPage(context, { width, mode, tour = false, feature = false, ho
   if (regression) params.set('regression', regression)
   if (targets) params.set('targets', targets)
   if (charts) params.set('charts', charts)
+  if (chartResize) params.set('chartResize', chartResize)
   if (tourDesign) params.set('tourDesign', tourDesign)
   if (tourHandoff) params.set('tourHandoff', tourHandoff)
   if (release) params.set('release', '')
@@ -456,6 +483,8 @@ try {
         continue
       }
       if (process.env.PLATFORM_BROWSER_CHARTS_ONLY) {
+        await checkChartResize({ browser, newPage, assertClean, version, mode })
+        if (process.env.PLATFORM_BROWSER_CHARTS_ONLY === 'resize') continue
         for (const width of [320, 390, 1440]) {
           for (const language of ['ru', 'en']) {
             for (const nonce of [false, true]) {

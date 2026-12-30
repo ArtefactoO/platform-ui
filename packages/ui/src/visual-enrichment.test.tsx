@@ -479,6 +479,23 @@ it.each([undefined, 'start', 'end'] as const)('constrains an inline stat label w
   render(<StatTile label={label} value={42} interactive layout="inline" iconPosition={iconPosition}
     icon={iconPosition && <svg />} />)
   const heading = screen.getByText(label)
-  expect(heading).toHaveClass('min-w-0', 'flex-1', 'truncate')
-  expect(heading.parentElement).toHaveClass('min-w-0', 'flex', 'flex-1')
+  expect(heading).toHaveClass('min-w-0', 'flex-1', '[overflow-wrap:anywhere]')
+  expect(heading.parentElement).toHaveClass('min-w-0', 'flex', 'flex-[1_1_6rem]')
+})
+
+it.each([
+  ['stacked', 'badge'], ['stacked', 'plain'], ['inline', 'badge'], ['inline', 'plain'],
+] as const)('contains a long metric and its label in a %s %s tile', (layout, iconVariant) => {
+  const label = 'DurationOfRequestProcessing'.repeat(4)
+  const { container } = render(<StatTile label={label} value="123456789012345" unit="шт."
+    layout={layout} iconVariant={iconVariant} iconPosition="start" icon={<svg data-testid="metric-icon" />} interactive />)
+  const content = container.firstElementChild?.firstElementChild
+  const arrow = container.querySelector<SVGElement>('.lucide-arrow-right')
+  expect(content).toHaveClass('pr-6')
+  expect(content).toContainElement(screen.getByTestId('metric-icon'))
+  expect(content).toContainElement(screen.getByText(label))
+  expect(arrow).toBeInTheDocument()
+  expect(content).not.toContainElement(arrow)
+  expect(screen.getByText(label)).toHaveClass('[overflow-wrap:anywhere]')
+  expect(screen.getByText('123456789012345')).toHaveClass('min-w-0', '[overflow-wrap:anywhere]')
 })

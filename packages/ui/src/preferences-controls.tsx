@@ -104,9 +104,9 @@ const SCHEME_OPTIONS = [
 
 const CONTRAST_OPTIONS = [
   { value: 'soft', labelKey: 'themeContrastSoft' },
-  { value: 'balanced', labelKey: 'accountContrastBalanced' },
+  { value: 'balanced', labelKey: 'themeContrastBalanced' },
   { value: 'high', labelKey: 'themeContrastHigh' },
-] as const satisfies readonly { value: ThemeContrast; labelKey: 'themeContrastSoft' | 'accountContrastBalanced' | 'themeContrastHigh' }[]
+] as const satisfies readonly { value: ThemeContrast; labelKey: 'themeContrastSoft' | 'themeContrastBalanced' | 'themeContrastHigh' }[]
 
 const preferenceRowClassName = 'flex min-h-7 items-center justify-between gap-2'
 const preferenceLabelClassName = 'shrink-0 text-xs font-medium text-muted'
@@ -220,11 +220,12 @@ export function PreferencesControls({
           </div>
         </div>
 
-        <div className={preferenceRowClassName}>
+        <div className={cn(preferenceRowClassName, 'flex-wrap')}>
           <span className={preferenceLabelClassName}>{t('themeContrast')}</span>
           <InlineRadioGroup
             compact
-            className="min-w-0 w-[196px]"
+            wrapLabels
+            className="min-w-0 grow basis-64 grid-cols-[minmax(0,1fr)_minmax(0,2fr)_minmax(0,1fr)]"
             label={t('themeContrast')}
             value={appearance.preferences.contrast}
             onValueChange={appearance.chooseContrast}

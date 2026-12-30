@@ -1,6 +1,82 @@
 import assert from 'node:assert/strict'
 import { expect } from '@playwright/test'
 
+export async function checkChartResize({ browser, newPage, assertClean, version, mode }) {
+  const context = await browser.newContext({ reducedMotion: 'reduce' })
+  try {
+    for (const [series, index] of [['row', 4], ['requests', 8], ['errors', 9]]) {
+      const chartResize = series === 'row' ? 'row' : 'cell'
+      for (const startWidth of [360, 1440]) {
+        const run = await newPage(context, { width: startWidth, mode, charts: 'ru', chartResize })
+        const { page } = run
+        await expect(page.locator('html')).toHaveAttribute('data-theme', mode)
+        const header = page.locator('thead')
+        const viewport = page.locator('table').locator('..')
+        await expect(header).toHaveCSS('position', startWidth === 360 ? 'static' : 'sticky')
+        const items = page.locator(chartResize === 'row' ? 'tbody tr' : 'tbody button')
+        await items.first().focus()
+        for (let step = 0; step < index; step++) await page.keyboard.press('Tab')
+        const target = items.nth(index)
+        const checkVisible = () => expect.poll(() => target.evaluate(element => {
+          const table = element.closest('table')
+          const viewport = table.parentElement
+          const frame = viewport.getBoundingClientRect()
+          const top = Math.max(frame.top, table.tHead.getBoundingClientRect().bottom)
+          const bottom = frame.top + viewport.clientHeight
+          const left = frame.left + viewport.clientLeft
+          const right = left + viewport.clientWidth
+          const bounds = element.getBoundingClientRect()
+          const wideRow = element.matches('tr') && bounds.width > viewport.clientWidth
+          const x = (Math.max(left, bounds.left) + Math.min(right, bounds.right)) / 2
+          const y = (Math.max(top, bounds.top) + Math.min(bottom, bounds.bottom)) / 2
+          return {
+            focused: document.activeElement === element,
+            top: bounds.top >= top - 1,
+            bottom: bounds.bottom <= bottom + 1,
+            left: wideRow ? bounds.left <= left + 1 : bounds.left >= left - 1,
+            right: wideRow ? bounds.right >= right - 1 : bounds.right <= right + 1,
+            hit: element.contains(document.elementFromPoint(x, y)),
+          }
+        })).toEqual({ focused: true, top: true, bottom: true, left: true, right: true, hit: true })
+        await checkVisible()
+
+        const otherWidth = startWidth === 360 ? 1440 : 360
+        const selection = page.locator('[data-chart-selection]')
+        const selected = []
+        await expect(selection).toBeEmpty()
+        for (const [width, height] of [[otherWidth, 143], [otherWidth, 300], [startWidth, 300], [startWidth, 143]]) {
+          if (width !== page.viewportSize().width) {
+            await page.setViewportSize({ width, height: width === 360 ? 800 : 900 })
+          } else {
+            await page.getByRole('button', { name: 'Toggle table height' }).evaluate(button => button.click())
+          }
+          await expect(viewport).toHaveCSS('height', `${height}px`)
+          await expect(header).toHaveCSS('position', width === 360 && height === 143 ? 'static' : 'sticky')
+          for (const key of ['Enter', 'Space']) {
+            await checkVisible()
+            await page.keyboard.press(key)
+            selected.push(`4 ${series}`)
+            await expect(selection).toHaveText(selected.join(', '))
+          }
+        }
+        if (startWidth === 360 && series === 'errors') {
+          await viewport.hover()
+          const beforeWheel = await viewport.evaluate(element => element.scrollLeft)
+          assert(beforeWheel > 0)
+          await page.mouse.wheel(-beforeWheel, 0)
+          await expect.poll(() => viewport.evaluate(element => element.scrollLeft)).toBe(0)
+          await expect(target).toBeFocused()
+        }
+        await assertClean(run)
+        console.log(`React ${version} ${mode} ${chartResize} ${series} resize from ${startWidth}: PASS`)
+        await page.close()
+      }
+    }
+  } finally {
+    await context.close()
+  }
+}
+
 export async function checkCharts({ browser, newPage, audit, assertClean, version, mode, width, language, nonce }) {
   const context = await browser.newContext()
   try {
@@ -76,7 +152,7 @@ export async function checkCharts({ browser, newPage, audit, assertClean, versio
       )).toBe('CanvasText')
     }
     await assertClean(run)
-    console.log(`React ${version} ${mode} ${width} ${language} CSP ${nonce ? 'nonce' : 'self'} charts: PASS`)
+    console.log(`React ${version} ${mode} ${width} ${language} CSP ${nonce ? 'nonce' : 'self'} charts: PASS (2 axe checks)`)
   } finally {
     await context.close()
   }

@@ -4,6 +4,8 @@ import { languages, languageNames, uiMessages } from './ui-strings'
 describe('UI message catalog', () => {
   it.each([
     'details',
+    'chartTotal',
+    'dismissNotice',
     'hideToastDetails',
     'toastDetails',
     'operationElapsed',
@@ -21,9 +23,9 @@ describe('UI message catalog', () => {
     })
   })
 
-  it('uses е and avoids em dashes in every Russian message', () => {
+  it('uses е and avoids em dashes and semicolons in every Russian message', () => {
     for (const [key, { ru, en }] of Object.entries(uiMessages)) {
-      expect(ru, key).not.toMatch(/[ёЁ—]/u)
+      expect(ru, key).not.toMatch(/[ёЁ—;]/u)
       expect(ru.trim(), key).not.toBe('')
       expect(en.trim(), key).not.toBe('')
     }

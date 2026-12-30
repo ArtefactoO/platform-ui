@@ -35,6 +35,7 @@ export interface DrawerProps {
   description?: ReactNode
   initialFocusRef?: RefObject<HTMLElement | null>
   closeOnOverlayClick?: boolean
+  closeDisabled?: boolean
   preventCloseWhenDirty?: boolean
 }
 
@@ -57,6 +58,7 @@ export function Drawer({
   description,
   initialFocusRef,
   closeOnOverlayClick = true,
+  closeDisabled = false,
   preventCloseWhenDirty = true,
 }: DrawerProps) {
   const { t } = useUIStrings()
@@ -98,6 +100,10 @@ export function Drawer({
         }}
         onCloseAutoFocus={onCloseAutoFocus}
         onEscapeKeyDown={event => {
+          if (closeDisabled) {
+            event.preventDefault()
+            return
+          }
           onEscapeKeyDown?.(event)
           if (!event.defaultPrevented && nudgeIfDirty()) event.preventDefault()
         }}
@@ -106,7 +112,7 @@ export function Drawer({
         }}
         onFocusOutside={preventToastDismissal}
         onPointerDownOutside={(event) => {
-          if (isToastTarget(event) || !closeOnOverlayClick || isDismissingPopover(event.detail.originalEvent)) {
+          if (isToastTarget(event) || closeDisabled || !closeOnOverlayClick || isDismissingPopover(event.detail.originalEvent)) {
             event.preventDefault()
           } else if (nudgeIfDirty()) {
             event.detail.originalEvent.preventDefault()
@@ -150,6 +156,7 @@ export function Drawer({
                   <DialogPrimitive.Close asChild>
                     <IconButton
                       data-modal-close
+                      disabled={closeDisabled}
                       label={closeLabel ?? t('close')}
                       icon={<X aria-hidden="true" className="size-4" />}
                     />
@@ -183,7 +190,7 @@ export function Drawer({
       modal={modal}
       open={open}
       onOpenChange={(nextOpen) => {
-        if (open && !nextOpen && !nudgeIfDirty()) onClose()
+        if (open && !nextOpen && !closeDisabled && !nudgeIfDirty()) onClose()
       }}
     >
       {portal}

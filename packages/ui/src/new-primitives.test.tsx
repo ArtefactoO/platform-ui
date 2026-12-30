@@ -1,7 +1,11 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, it, vi } from 'vitest'
-import { Card } from './card'
+import { useState } from 'react'
+import { axe } from 'vitest-axe'
+import { Card, PageSurfaceHeader } from './card'
+import { ActorChip } from './actor-chip'
+import { Notice } from './notice'
 import { Field, Input } from './input'
 import { Select } from './select'
 import { FileInput } from './file-input'
@@ -40,6 +44,134 @@ it('wires field names, required state and errors to native and Radix controls', 
   await waitFor(() => expect(format).toHaveFocus())
 })
 
+it.each(['controlled', 'uncontrolled'] as const)('preserves native Select submission across edits in %s mode', async mode => {
+  const user = userEvent.setup()
+  const changed = vi.fn()
+  const submits = vi.fn()
+  const changes = vi.fn()
+  const collision = '__platform_ui_empty__'
+  const prefixed = `${collision}literal`
+  function Example() {
+    const [value, setValue] = useState('')
+    const [includeAll, setIncludeAll] = useState(true)
+    return (
+      <form aria-label="Filters" onChange={event => {
+        const target = event.nativeEvent.target as HTMLSelectElement
+        changes(target.name, target.value)
+        event.currentTarget.requestSubmit()
+      }} onSubmit={event => {
+        event.preventDefault()
+        submits(new FormData(event.currentTarget).getAll('state'))
+      }}>
+        <Select name="state" required aria-label="State" placeholder="Choose state" options={[
+          { label: 'Filters', options: [
+            ...(includeAll ? [{ value: '', label: 'All' }] : []),
+            { value: 'ready', label: 'Ready' }, { value: collision, label: 'Exact' }, { value: prefixed, label: 'Prefixed' },
+          ] },
+        ]} {...(mode === 'controlled' ? { value } : { defaultValue: '' })} onValueChange={next => {
+          changed(next)
+          setValue(next)
+        }} />
+        <button type="button" onClick={() => setIncludeAll(current => !current)}>Toggle All</button>
+        <button type="submit">Submit</button>
+        <button type="reset">Reset</button>
+      </form>
+    )
+  }
+  render(<Example />)
+  const trigger = screen.getByRole('combobox', { name: 'State' })
+  const form = screen.getByRole<HTMLFormElement>('form', { name: 'Filters' })
+  const toggle = screen.getByRole('button', { name: 'Toggle All' })
+  const expectSelection = (label: string, value: string, valid: boolean) => {
+    expect(trigger).toHaveTextContent(label)
+    expect(new FormData(form).getAll('state')).toEqual([value])
+    expect(form.checkValidity()).toBe(valid)
+  }
+  const choose = async (label: string, key = '{Enter}') => {
+    trigger.focus()
+    await user.keyboard('{Enter}')
+    const option = await screen.findByRole('option', { name: label })
+    option.focus()
+    await user.keyboard(key)
+    await waitFor(() => expect(trigger).toHaveFocus())
+  }
+
+  expectSelection('All', '', true)
+  await user.click(toggle)
+  expectSelection('Choose state', '', false)
+  await user.click(toggle)
+  expectSelection('All', '', true)
+  expect(changed).not.toHaveBeenCalled()
+
+  await choose('Ready')
+  expectSelection('Ready', 'ready', true)
+  await choose('Exact')
+  await choose('Prefixed')
+  await user.click(toggle)
+  expectSelection('Prefixed', prefixed, true)
+  await user.click(toggle)
+  expectSelection('Prefixed', prefixed, true)
+  await choose('All', ' ')
+  expectSelection('All', '', true)
+  expect(changes.mock.calls).toEqual(['ready', collision, prefixed, ''].map(next => ['state', next]))
+  expect(changed.mock.calls).toEqual(['ready', collision, prefixed, ''].map(next => [next]))
+  expect(submits.mock.calls).toEqual(['ready', collision, prefixed, ''].map(next => [[next]]))
+
+  await user.click(screen.getByRole('button', { name: 'Submit' }))
+  expect(submits).toHaveBeenLastCalledWith([''])
+  await choose('Ready')
+  submits.mockClear()
+  await user.click(screen.getByRole('button', { name: 'Reset' }))
+  await waitFor(() => expectSelection('All', '', true))
+  expect(submits).not.toHaveBeenCalled()
+})
+
+it.each(['accepted', 'canceled', 'stopped'])('uses the latest uncontrolled Select default on %s reset', mode => {
+  const canceled = mode === 'canceled'
+  const change = vi.fn()
+  const valueChange = vi.fn()
+  const submit = vi.fn()
+  const example = (defaultValue: string) => (
+    <form aria-label="Filter" onChange={change} onReset={event => {
+      if (canceled) event.preventDefault()
+      if (mode === 'stopped') event.stopPropagation()
+    }} onSubmit={event => {
+      event.preventDefault()
+      submit(new FormData(event.currentTarget).getAll('kind'))
+    }}>
+      <Select name="kind" aria-label="Kind" required defaultValue={defaultValue} onValueChange={valueChange}
+        options={[{ value: 'a', label: 'Alpha' }, { value: 'b', label: 'Beta' }]} />
+      <button type="reset">Reset</button>
+    </form>
+  )
+
+  vi.useFakeTimers()
+  try {
+    const { rerender } = render(example('a'))
+    const trigger = screen.getByRole('combobox', { name: 'Kind' })
+    const form = screen.getByRole<HTMLFormElement>('form', { name: 'Filter' })
+    rerender(example('b'))
+    expect(screen.getByRole('combobox', { name: 'Kind' })).toBe(trigger)
+    expect(trigger).toHaveTextContent('Alpha')
+    expect(new FormData(form).getAll('kind')).toEqual(['a'])
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reset' }))
+    act(() => vi.runOnlyPendingTimers())
+    expect(trigger).toHaveTextContent(canceled ? 'Alpha' : 'Beta')
+    act(() => form.requestSubmit())
+    expect(submit.mock.calls).toEqual([[[canceled ? 'a' : 'b']]])
+    expect(valueChange.mock.calls).toEqual(canceled ? [] : [['b']])
+    expect(change).not.toHaveBeenCalled()
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+it('preserves the Select placeholder for empty values without a matching option', () => {
+  render(<Select value="" placeholder="Choose state" options={[{ value: 'ready', label: 'Ready' }]} />)
+  expect(screen.getByRole('combobox')).toHaveTextContent('Choose state')
+})
+
 it('preserves a native file field and displays uploaded names', async () => {
   const user = userEvent.setup()
   render(
@@ -61,7 +193,7 @@ it('preserves a native file field and displays uploaded names', async () => {
 it('composes a Card with named facts and actionable native links and buttons', async () => {
   const user = userEvent.setup()
   const run = vi.fn()
-  render(
+  const { container } = render(
     <Card title="Details" action={<button type="button">Refresh</button>} padded={false}>
       <KeyValueGrid items={[{ id: 'key', label: 'Identifier', value: 'sample-1', mono: true, copyValue: 'sample-1' }]} />
       <ActionList items={[
@@ -77,10 +209,61 @@ it('composes a Card with named facts and actionable native links and buttons', a
   expect(screen.getByRole('button', { name: 'Скопировать: Identifier' })).toBeVisible()
   expect(screen.getByRole('link', { name: 'Open record' })).toHaveAttribute('href', '#record')
   expect(screen.getByRole('link', { name: 'Record' })).toHaveAttribute('aria-current', 'page')
-  const retry = screen.getByRole('button', { name: 'Retry check' })
-  expect(retry).toHaveAccessibleDescription('Run one check')
+  const retry = screen.getByRole('button', { name: 'Retry check Run one check' })
+  expect(retry).not.toHaveAttribute('aria-labelledby')
+  expect(retry).not.toHaveAttribute('aria-describedby')
+  expect((await axe(container, { rules: { 'color-contrast': { enabled: false } } })).violations).toEqual([])
   await user.click(retry)
   expect(run).toHaveBeenCalledOnce()
+})
+
+it('renders inline notices with a role by tone and a localized close action', async () => {
+  const close = vi.fn()
+  const run = vi.fn()
+  const user = userEvent.setup()
+  const { rerender } = render(<Notice tone="danger" title="Update failed" onClose={close}
+    action={<button type="button" onClick={run}>Retry</button>}>Check the connection.</Notice>)
+  const alert = screen.getByRole('alert')
+  expect(alert).toHaveTextContent('Update failed')
+  expect(alert).toHaveTextContent('Check the connection.')
+  await user.click(within(alert).getByRole('button', { name: 'Retry' }))
+  await user.click(within(alert).getByRole('button', { name: 'Скрыть уведомление' }))
+  expect(run).toHaveBeenCalledOnce()
+  expect(close).toHaveBeenCalledOnce()
+
+  rerender(<Notice icon={false}>No new changes.</Notice>)
+  expect(screen.getByRole('status')).toHaveTextContent('No new changes.')
+  expect(screen.getByRole('status').querySelector('svg')).toBeNull()
+  rerender(<Notice role="none" title="Settings saved" />)
+  expect(screen.queryByRole('status')).toBeNull()
+  expect(screen.getByText('Settings saved')).toBeVisible()
+})
+
+it('detects system actors, honors explicit overrides and labels empty values', () => {
+  const { rerender } = render(<ActorChip actor=" system:sync " />)
+  const chip = screen.getByTitle('system:sync')
+  expect(chip).toHaveAttribute('title', ' system:sync ')
+  expect(chip.querySelector('svg')).toBeInTheDocument()
+  expect(chip).toHaveClass('font-sans')
+  rerender(<ActorChip actor="system:sync" system={false} />)
+  expect(screen.getByTitle('system:sync').querySelector('svg')).toBeNull()
+  rerender(<ActorChip actor=" " />)
+  expect(screen.getByText('–')).toHaveAttribute('aria-hidden', 'true')
+  expect(screen.getByText('Нет данных')).toHaveClass('sr-only')
+  rerender(<ActorChip fallback="Unknown actor" />)
+  expect(screen.getByText('Unknown actor')).toBeVisible()
+})
+
+it('supports a plain header with back action and programmatic heading focus', async () => {
+  const headingRef = { current: null as HTMLHeadingElement | null }
+  const user = userEvent.setup()
+  render(<PageSurfaceHeader title="Details" variant="plain" headingRef={headingRef}
+    back={{ label: 'Back to list', onClick: () => headingRef.current?.focus() }} />)
+  const heading = screen.getByRole('heading', { name: 'Details', level: 1 })
+  expect(heading.closest('header')).not.toHaveClass('ui-header-ambient')
+  expect(heading).toHaveAttribute('tabindex', '-1')
+  await user.click(screen.getByRole('button', { name: 'Back to list' }))
+  expect(heading).toHaveFocus()
 })
 
 it('makes key-value items span the requested grid columns', () => {

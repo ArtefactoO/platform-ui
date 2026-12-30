@@ -107,7 +107,9 @@ export function ThemeControls({ paletteStorageKey, themeStorageKey, defaultPalet
           }, document.activeElement instanceof HTMLElement ? document.activeElement : null)
         }}>
           {themeContrasts.map((contrast) => (
-            <DropdownMenuRadioItem key={contrast} value={contrast}>{t(contrastLabels[contrast])}</DropdownMenuRadioItem>
+            <DropdownMenuRadioItem key={contrast} value={contrast}>
+              <span className="min-w-0 [overflow-wrap:anywhere]">{t(contrastLabels[contrast])}</span>
+            </DropdownMenuRadioItem>
           ))}
         </DropdownMenuRadioGroup>
       </DropdownMenu>
