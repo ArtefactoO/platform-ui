@@ -1,13 +1,24 @@
+import { plural as pluralFromCore, type PluralForms } from '@sintezza/platform-ui-core'
 import { uiMessages } from '@sintezza/platform-ui-core/messages'
 import {
-  createI18n as createCoreI18n, useUILanguage as useCoreLanguage,
+  createI18n as createCoreI18n, plural as corePlural, useUILanguage as useCoreLanguage,
   type Language as CoreLanguage, type LanguageCode as CoreLanguageCode, type Messages as CoreMessages,
 } from '@sintezza/platform-ui-core/i18n'
 import {
-  createI18n as createReactI18n, useUILanguage as useReactLanguage,
+  createI18n as createReactI18n, plural as reactPlural, useUILanguage as useReactLanguage,
   type Language as ReactLanguage, type LanguageCode as ReactLanguageCode, type Messages as ReactMessages,
 } from '@sintezza/platform-ui-react/i18n'
-import { AccountMenu, BulkActionBar, HotkeyRegistryProvider, RelativeTime, ShortcutHelpDialog, SplitButton, TagInput, useHotkeys, useTimeFormat, type AccountMenuProps } from '@sintezza/platform-ui-react'
+import { AccountMenu, BulkActionBar, HotkeyRegistryProvider, RelativeTime, ShortcutHelpDialog, SplitButton, TagInput, plural as pluralFromReact, useHotkeys, useTimeFormat, type AccountMenuProps } from '@sintezza/platform-ui-react'
+
+const pluralForms: PluralForms = { one: '{count} file', other: '{count} files' }
+export const pluralStrings: string[] = [
+  pluralFromCore('en', 1, pluralForms), corePlural('ru-RU', 2, { few: 'файла', other: 'файлов' }),
+  reactPlural('ar-EG', 2, { two: 'pair', other: 'items' }), pluralFromReact('uz', 0, { other: 'fayl' }),
+]
+// @ts-expect-error The required fallback is missing.
+corePlural('en', 1, { one: 'file' })
+// @ts-expect-error Only Intl plural categories are accepted.
+reactPlural('en', 1, { singular: 'file', other: 'files' })
 
 const languages = ['ru', 'en', 'uz'] as const
 type ExpandedLanguage = (typeof languages)[number]

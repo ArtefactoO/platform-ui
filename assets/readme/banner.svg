@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="316" viewBox="0 0 1200 316" role="img" aria-labelledby="title desc">
+  <title id="title">Platform UI</title>
+  <desc id="desc">Five palette samples, each showing the background, surface, and accent.</desc>
+  <style>
+    svg { --bg:#edf1f7; --ink:#1f2937; --muted:#46546a; --line:#c7d3e5; --paper:#fafcff; --accent:#30589c; }
+    .mono { --base:#eff1f3; --panel:#fbfcfd; --sample:#39444d; }
+    .cobalt { --base:#edf1f7; --panel:#fafcff; --sample:#30589c; }
+    .orange { --base:#f4f3f0; --panel:#fdfdfc; --sample:#9b4b1f; }
+    .emerald { --base:#edf4f1; --panel:#fafdfb; --sample:#1d6b50; }
+    .violet { --base:#f2eff7; --panel:#fcfbfe; --sample:#6346a3; }
+    @media (prefers-color-scheme: dark) {
+      svg { --bg:#141921; --ink:#dfe4ec; --muted:#a4afc0; --line:#374459; --paper:#1b222d; --accent:#7aa2e3; }
+      .mono { --base:#15171a; --panel:#1d2024; --sample:#b8c0c8; }
+      .cobalt { --base:#141921; --panel:#1b222d; --sample:#7aa2e3; }
+      .orange { --base:#181919; --panel:#202121; --sample:#db8948; }
+      .emerald { --base:#131b18; --panel:#1a2420; --sample:#52c098; }
+      .violet { --base:#191620; --panel:#221e2b; --sample:#ab8fe0; }
+    }
+    text { font-family:system-ui,-apple-system,"Segoe UI",sans-serif; fill:var(--ink); }
+    .code { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; }
+    .muted { fill:var(--muted); }
+    .base { fill:var(--base); }
+    .panel { fill:var(--panel); }
+    .sample { fill:var(--sample); }
+  </style>
+
+  <rect x="1" y="1" width="1198" height="314" rx="22" fill="var(--bg)" stroke="var(--line)" stroke-width="2"/>
+  <path d="M56 78H1144 M56 237H1144 M612 44V272" fill="none" stroke="var(--line)"/>
+  <g fill="var(--accent)">
+    <path d="M608 78h8m-4-4v8 M608 237h8m-4-4v8" fill="none" stroke="var(--accent)" stroke-width="2"/>
+    <rect x="56" y="48" width="18" height="6" rx="3"/>
+  </g>
+
+  <g id="type-specimen">
+    <text class="code muted" x="86" y="58" font-size="21">@sintezza</text>
+    <text x="50" y="183" font-size="105" font-weight="680" letter-spacing="-4">Platform UI</text>
+    <text x="56" y="275" font-size="25">Design system for React</text>
+  </g>
+
+  <g id="palette-specimen" transform="translate(646 0)">
+    <text class="muted" x="0" y="58" font-size="21">Palettes</text>
+    <text class="code muted" x="498" y="58" text-anchor="end" font-size="19">balanced</text>
+    <g transform="translate(0 100)">
+      <g class="mono">
+        <rect class="base" width="88" height="118" rx="10" stroke="var(--line)"/>
+        <rect class="panel" x="9" y="9" width="70" height="58" rx="5"/>
+        <rect class="sample" x="9" y="74" width="70" height="34" rx="5"/>
+        <text x="44" y="174" text-anchor="middle" font-size="20">Mono</text>
+      </g>
+      <g class="cobalt" transform="translate(102)">
+        <rect class="base" width="88" height="118" rx="10" stroke="var(--line)"/>
+        <rect class="panel" x="9" y="9" width="70" height="58" rx="5"/>
+        <rect class="sample" x="9" y="74" width="70" height="34" rx="5"/>
+        <text x="44" y="174" text-anchor="middle" font-size="20">Cobalt</text>
+      </g>
+      <g class="orange" transform="translate(204)">
+        <rect class="base" width="88" height="118" rx="10" stroke="var(--line)"/>
+        <rect class="panel" x="9" y="9" width="70" height="58" rx="5"/>
+        <rect class="sample" x="9" y="74" width="70" height="34" rx="5"/>
+        <text x="44" y="174" text-anchor="middle" font-size="20">Orange</text>
+      </g>
+      <g class="emerald" transform="translate(306)">
+        <rect class="base" width="88" height="118" rx="10" stroke="var(--line)"/>
+        <rect class="panel" x="9" y="9" width="70" height="58" rx="5"/>
+        <rect class="sample" x="9" y="74" width="70" height="34" rx="5"/>
+        <text x="44" y="174" text-anchor="middle" font-size="20">Emerald</text>
+      </g>
+      <g class="violet" transform="translate(408)">
+        <rect class="base" width="88" height="118" rx="10" stroke="var(--line)"/>
+        <rect class="panel" x="9" y="9" width="70" height="58" rx="5"/>
+        <rect class="sample" x="9" y="74" width="70" height="34" rx="5"/>
+        <text x="44" y="174" text-anchor="middle" font-size="20">Violet</text>
+      </g>
+    </g>
+  </g>
+</svg>

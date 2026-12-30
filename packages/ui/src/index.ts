@@ -70,8 +70,8 @@ export { syncThemedFavicon, useThemedFavicon, useTabBadge, type FaviconBadge, ty
 export { runThemeTransition } from './theme'
 export * from './code-block'
 export {
-  adaptivePollInterval, FAST_OPERATION_POLL, BULK_OPERATION_POLL, DEPLOYMENT_POLL,
-  type AdaptivePollOptions, type AdaptivePollStage,
+  adaptivePollInterval, FAST_OPERATION_POLL, BULK_OPERATION_POLL, DEPLOYMENT_POLL, plural,
+  type AdaptivePollOptions, type AdaptivePollStage, type PluralForms,
 } from '@sintezza/platform-ui-core'
 export { useToastTopOffset } from './use-toast-top-offset'
 export * from './app-switcher'

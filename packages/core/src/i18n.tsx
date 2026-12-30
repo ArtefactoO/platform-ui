@@ -5,6 +5,7 @@ import { readPreferenceCookie, writePreferenceCookie } from './preference-cookie
 import { languages, languageNames } from './ui-strings'
 
 export * from './messages.mjs'
+export { plural, type PluralForms } from './plural'
 export { useUILanguage, useUILanguageControl, useUIStrings, type UILanguageControl } from './language-context'
 export { languages, languageNames, uiMessages } from './ui-strings'
 

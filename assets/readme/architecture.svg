@@ -1,72 +1,38 @@
-<svg xmlns="http://www.w3.org/2000/svg"
-     width="1200" height="310" viewBox="0 0 1200 310"
-     role="img" aria-labelledby="arch-title arch-desc">
-  <title id="arch-title">Архитектура пакетов Platform UI</title>
-  <desc id="arch-desc">Схема зависимостей: @sintezza/platform-ui-core поставляет токены, шрифты, иконки, локализацию и часовые пояса в @sintezza/platform-ui-react, который подключается в React 18 и 19 приложения и Storybook.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="260" viewBox="0 0 1200 260" role="img" aria-labelledby="title desc">
+  <title id="title">Platform UI packages</title>
+  <desc id="desc">Core provides tokens, themes, and localization to the React component library.</desc>
+  <style>
+    svg { --bg:#edf1f7; --paper:#fafcff; --ink:#1f2937; --muted:#46546a; --line:#c7d3e5; --soft:#e4ebf5; --accent:#30589c; }
+    @media (prefers-color-scheme: dark) {
+      svg { --bg:#141921; --paper:#1b222d; --ink:#dfe4ec; --muted:#a4afc0; --line:#374459; --soft:#26354b; --accent:#acc2ec; }
+    }
+    text { font-family:system-ui,-apple-system,"Segoe UI",sans-serif; fill:var(--ink); }
+    .package, .code { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; }
+    .package { font-size:27px; font-weight:650; }
+    .label { font-size:24px; fill:var(--muted); }
+    .code { font-size:23px; fill:var(--accent); }
+    .card { fill:var(--paper); stroke:var(--line); stroke-width:2; }
+  </style>
 
-  <!-- Canvas -->
-  <rect width="1200" height="310" rx="22" fill="#1c2229"/>
-  <rect x="1" y="1" width="1198" height="308" rx="21" fill="none" stroke="#2e3842" stroke-width="2"/>
+  <rect x="1" y="1" width="1198" height="258" rx="22" fill="var(--bg)" stroke="var(--line)" stroke-width="2"/>
 
-  <!-- Header -->
-  <text x="48" y="52" fill="#eef3f8"
-        font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif"
-        font-size="26" font-weight="700">Слои и точки входа</text>
-  <text x="312" y="51" fill="#8fa0b2"
-        font-family="ui-monospace, SFMono-Regular, Menlo, monospace"
-        font-size="18">fixed-версия · ESM + d.ts · без циклических импортов</text>
-
-  <!-- Box 1: Core -->
-  <g transform="translate(48 80)">
-    <rect x="0" y="0" width="336" height="190" rx="14" fill="#232a32" stroke="#7594d0" stroke-width="1.5"/>
-    <rect x="0" y="0" width="336" height="44" rx="14" fill="#29323c"/>
-    <rect x="0" y="30" width="336" height="14" fill="#29323c"/>
-    <circle cx="22" cy="22" r="5.5" fill="#7594d0"/>
-    <text x="38" y="28" fill="#eef3f8" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="18" font-weight="700">platform-ui-core</text>
-
-    <text x="20" y="76" fill="#d5dfe8" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="20">• 5 палитр и 3 контраста</text>
-    <text x="20" y="108" fill="#d5dfe8" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="20">• Шрифты IBM Plex (WOFF2)</text>
-    <text x="20" y="140" fill="#d5dfe8" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="20">• i18n (RU/EN) и Timezone</text>
-    <text x="20" y="172" fill="#9fb0c2" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="17">/tokens · /icons · /fonts.css</text>
+  <g id="core" transform="translate(56 44)">
+    <rect class="card" width="464" height="172" rx="14"/>
+    <text class="package" x="24" y="45">@sintezza/platform-ui-core</text>
+    <text class="label" x="24" y="84">Tokens, themes, localization</text>
+    <rect x="24" y="108" width="338" height="42" rx="8" fill="var(--soft)"/>
+    <text class="code" x="40" y="137">plural · EN / RU / UZ</text>
   </g>
 
-  <!-- Arrow 1 -> 2 -->
-  <g stroke="#7594d0" stroke-width="2.5" fill="none">
-    <line x1="384" y1="175" x2="432" y2="175"/>
-    <path d="M422 167 L434 175 L422 183" stroke-linecap="round" stroke-linejoin="round"/>
+  <g id="dependencies" stroke="var(--accent)" stroke-width="2.5" fill="none">
+    <path d="M520 130h99"/>
+    <path d="M610 122l9 8-9 8" stroke-linecap="round" stroke-linejoin="round"/>
   </g>
 
-  <!-- Box 2: React UI -->
-  <g transform="translate(436 80)">
-    <rect x="0" y="0" width="372" height="190" rx="14" fill="#232a32" stroke="#72e0ba" stroke-width="1.5"/>
-    <rect x="0" y="0" width="372" height="44" rx="14" fill="#29323c"/>
-    <rect x="0" y="30" width="372" height="14" fill="#29323c"/>
-    <circle cx="22" cy="22" r="5.5" fill="#72e0ba"/>
-    <text x="38" y="28" fill="#eef3f8" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="18" font-weight="700">platform-ui-react</text>
-
-    <text x="20" y="76" fill="#d5dfe8" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="20">• AppShell, Tabs, Dialog, Drawer</text>
-    <text x="20" y="108" fill="#d5dfe8" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="20">• DataTable, SaveBar, Toast</text>
-    <text x="20" y="140" fill="#d5dfe8" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="20">• CommandPalette, API Keys</text>
-    <text x="20" y="172" fill="#9fb0c2" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="17">/styles.css · /tailwind-theme.css</text>
-  </g>
-
-  <!-- Arrow 2 -> 3 -->
-  <g stroke="#72e0ba" stroke-width="2.5" fill="none">
-    <line x1="808" y1="175" x2="856" y2="175"/>
-    <path d="M846 167 L858 175 L846 183" stroke-linecap="round" stroke-linejoin="round"/>
-  </g>
-
-  <!-- Box 3: Consumers -->
-  <g transform="translate(860 80)">
-    <rect x="0" y="0" width="292" height="190" rx="14" fill="#232a32" stroke="#d98b52" stroke-width="1.5"/>
-    <rect x="0" y="0" width="292" height="44" rx="14" fill="#29323c"/>
-    <rect x="0" y="30" width="292" height="14" fill="#29323c"/>
-    <circle cx="22" cy="22" r="5.5" fill="#d98b52"/>
-    <text x="38" y="28" fill="#eef3f8" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="18" font-weight="700">Приложения</text>
-
-    <text x="20" y="76" fill="#d5dfe8" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="20">• React 18.3 и 19</text>
-    <text x="20" y="108" fill="#d5dfe8" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="20">• Tailwind CSS v4</text>
-    <text x="20" y="140" fill="#d5dfe8" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="20">• Zero-flicker SSR/SPA</text>
-    <text x="20" y="172" fill="#efb68b" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="17">+ GitHub Pages Storybook</text>
+  <g id="react" transform="translate(632 44)">
+    <rect class="card" width="512" height="172" rx="14"/>
+    <text class="package" x="24" y="44">@sintezza/platform-ui-react</text>
+    <text class="label" x="24" y="84">App shell, tables, charts</text>
+    <text class="label" x="24" y="116">Dialogs and onboarding tours</text>
   </g>
 </svg>
