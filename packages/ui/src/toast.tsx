@@ -1,6 +1,7 @@
 import { useUIStrings } from '@sintezza/platform-ui-core/i18n'
 import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { animate, AnimatePresence, motion, useIsPresent, useMotionValue } from 'motion/react'
 import { CheckCircle2, ChevronDown, CircleAlert, Info, TriangleAlert, X } from './icons'
 import { motionTransition, MOTION_VARIANTS, useReducedMotion } from './motion'
@@ -10,6 +11,7 @@ import { ElapsedTime } from './elapsed-time'
 import { IconButton } from './icon-button'
 import { ProgressBar, SegmentedMeter, type ProgressBarProps, type SegmentedMeterProps } from './progress'
 import { Spinner } from './spinner'
+import { ToastTargetContext, useToastPortal } from './modal-toast'
 
 const DEFAULT_DURATION = 7000
 const MAX_TIMEOUT = 2_147_483_647
@@ -449,6 +451,7 @@ function SyncToastHistory({ sync }: { sync: () => void }) {
 export function ToastProvider({ children, position = 'top-right', maxVisible = 3, keepHistory = false }: ToastProviderProps) {
   const { t } = useUIStrings()
   const [items, setItems] = useState<ToastItem[]>([])
+  const { host, home, registerTarget } = useToastPortal()
   const historyLimit = keepHistory === true ? 60 : typeof keepHistory === 'number' && Number.isFinite(keepHistory)
     ? Math.max(0, Math.floor(keepHistory)) : 0
   const historyEnabled = historyLimit > 0
@@ -561,8 +564,11 @@ export function ToastProvider({ children, position = 'top-right', maxVisible = 3
     <ToastContext.Provider value={value}>
       {/* Commit the history settings before consumers run their layout effects. */}
       <SyncToastHistory sync={syncHistory} />
-      <NotificationFeedContext.Provider value={history}>{children}</NotificationFeedContext.Provider>
-      <div
+      <NotificationFeedContext.Provider value={history}>
+        <ToastTargetContext.Provider value={registerTarget}>{children}</ToastTargetContext.Provider>
+      </NotificationFeedContext.Provider>
+      <div ref={home} className="contents" />
+      {host && createPortal(<div
         className={cn('pointer-events-none fixed z-(--ui-z-toast) -mx-2 -mt-2 -mb-4 flex items-center gap-2 overflow-y-auto overscroll-contain px-2 pt-2 pb-4 sm:w-[25rem]', POSITIONS[position])}
         data-slot="toast-viewport"
         data-position={position}
@@ -583,7 +589,7 @@ export function ToastProvider({ children, position = 'top-right', maxVisible = 3
             </Button>
           </div>
         )}
-      </div>
+      </div>, host)}
     </ToastContext.Provider>
   )
 }

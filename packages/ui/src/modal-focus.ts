@@ -17,7 +17,7 @@ function focusFirst(content: HTMLElement, popover: boolean) {
     // Radix excludes links from automatic Popover focus, while keeping them tabbable.
     if (popover && candidate.tagName === 'A') continue
     if (!(candidate.tabIndex >= 0 || (!popover && candidate.hasAttribute('data-autofocus')))) continue
-    if (candidate.querySelector('[data-slot="copy-button"]') || !isVisible(candidate)) continue
+    if (candidate.closest('[data-slot="toast-viewport"]') || candidate.querySelector('[data-slot="copy-button"]') || !isVisible(candidate)) continue
     candidate.focus({ preventScroll: true })
     if (content.ownerDocument.activeElement === candidate) {
       if (popover && candidate.tagName === 'INPUT') (candidate as HTMLInputElement).select()

@@ -6,6 +6,7 @@ import { cn } from './cn'
 import { IconButton } from './icon-button'
 import { ArrowLeft, ArrowRight, Check, X } from './icons'
 import { useReducedMotion } from './motion'
+import { ModalToastTarget, preventToastDismissal } from './modal-toast'
 
 const TRACKING_WINDOW_MS = 500
 const TRACKING_LIMIT_MS = 1000
@@ -343,6 +344,8 @@ function TourRun({ item, onFinish, onDismissAll, handoffFromSetup }: Omit<Onboar
               : 'inset-0',
           )}
           onPointerDownOutside={event => event.preventDefault()}
+          onInteractOutside={preventToastDismissal}
+          onFocusOutside={preventToastDismissal}
           onOpenAutoFocus={event => {
             event.preventDefault()
             const active = document.activeElement
@@ -410,6 +413,7 @@ function TourRun({ item, onFinish, onDismissAll, handoffFromSetup }: Omit<Onboar
           </div> : (
             <DialogPrimitive.Title className="sr-only">{t('tourRestart')}</DialogPrimitive.Title>
           )}
+          <ModalToastTarget />
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>
     </DialogPrimitive.Root>

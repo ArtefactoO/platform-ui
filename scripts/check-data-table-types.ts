@@ -12,6 +12,7 @@ export { a, b, c }
 
 export const persistedTable = {
   label: 'Entries',
+  busy: true,
   rows: [{ id: '1' }],
   columns: [a, b, c],
   getRowId: ({ id }) => id,

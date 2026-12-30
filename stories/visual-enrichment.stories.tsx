@@ -1,8 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { useState, type ComponentProps } from 'react'
 import {
-  Button, Card, CodeBlock, Combobox, CommandPalette, DataTable, DetailDisclosure, Dialog, DiffBlock, Drawer,
-  EmptyState, Input, Kbd, OperationProgressBanner, PageSurfaceHeader, ProgressBar, RadioOptionCard,
+  Button, Card, CodeBlock, CopyButton, ExpandableError, Combobox, CommandPalette, DataTable, DetailDisclosure, Dialog, DiffBlock, Drawer,
+  EmptyState, Input, Kbd, OperationProgressBanner, PageSurfaceHeader, ProgressBar, RadioOptionCard, RelativeTime,
   MultiCombobox, SaveBar, SaveBarGroup, SegmentedMeter, Select, Skeleton, Sparkline, StatTile, StatusBadge, StatusStrip, ThemeControls,
   ToastProvider, useToast, type DiffLine,
 } from '@sintezza/platform-ui-react'
@@ -71,6 +71,7 @@ function ConfigurationPanel() {
 
 function Dashboard() {
   const [dialog, setDialog] = useState(false)
+  const [refreshing, setRefreshing] = useState(false)
   const [running, setRunning] = useState(true)
   return (
     <main className="showcase visual-showcase">
@@ -88,8 +89,10 @@ function Dashboard() {
         details={<StatusBadge status={running ? 'running' : 'ready'} pulse tone={running ? 'info' : 'success'}>
           {running ? 'Reconciling replicas' : 'Desired capacity reached'}
         </StatusBadge>} />
-      <Card title="Inventory" icon={<Server />} padded={false} className="overflow-hidden">
-        <DataTable label="Workloads" rows={services} getRowId={({ id }) => id} columns={columns} sticky embedded />
+      <Card title="Inventory" icon={<Server />} padded={false} className="overflow-hidden" action={
+        <Button size="sm" variant="outline" aria-pressed={refreshing} onClick={() => setRefreshing(!refreshing)}>Refreshing</Button>
+      }>
+        <DataTable label="Workloads" rows={services} busy={refreshing} getRowId={({ id }) => id} columns={columns} sticky embedded />
       </Card>
       <DetailDisclosure label="Configuration change" icon={<FileDiff size={14} />} summary="Configuration change" defaultExpanded>
         <ConfigurationPanel />
@@ -307,3 +310,39 @@ function ModalChoicesExample() {
 export const ModalChoices: Story = { render: () => <ModalChoicesExample /> }
 
 export const DangerSaveBar: Story = { render: () => <DangerSaveBarExample /> }
+
+export const CompactDetails = {
+  render: () => (
+    <main className="showcase space-y-4">
+      <StatTile label="Ready replicas" value={11} tone="ok" icon={<Server />} interactive />
+      <StatTile label="API latency" value={42} unit="ms" icon={<Activity />} layout="inline" iconPosition="start"
+        delta={{ value: '−6 ms', direction: 'down', tone: 'ok' }}
+        sparkline={<Sparkline data={[54, 51, 65, 50, 42]} />} note="Last 30 minutes" />
+      <StatTile label="Queue latency" value={31} unit="ms" icon={<Activity />} layout="inline" iconPosition="end" />
+      <CopyButton value="report-42" variant="outline">Copy report ID</CopyButton>
+      <ExpandableError text="Report is unavailable." />
+      <ExpandableError text={'Report generation failed.\nRetry after the maintenance window.'} />
+      <RelativeTime value={Date.now() - 3 * 60_000} style="long" />
+      <SegmentedMeter label="Sample capacity" onSelect={() => {}} segments={[
+        { id: 'ready', label: 'Ready', tone: 'success', value: 0 },
+        { id: 'pending', label: 'Pending', tone: 'warning', value: 0 },
+      ]} />
+    </main>
+  ),
+} satisfies Story
+
+export const NarrowMetrics: Story = {
+  render: () => (
+    <main className="showcase space-y-3">
+      {[
+        'Среднее время обработки входящих запросов за последние сутки',
+        'RequestProcessingDurationForTheLastTwentyFourHours',
+      ].flatMap(label => ([undefined, 'start', 'end'] as const).map(iconPosition => (
+        <div key={label + iconPosition} style={{ width: 260 }}>
+          <StatTile label={label} value={42} unit="ms" layout="inline" interactive
+            icon={iconPosition && <Activity />} iconPosition={iconPosition} />
+        </div>
+      )))}
+    </main>
+  ),
+}

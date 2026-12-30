@@ -76,3 +76,13 @@ it('uses a fallback for an invalid timestamp', () => {
   expect(container.querySelector('time')).toBeNull()
   expect(screen.getByText('Unknown')).toBeVisible()
 })
+
+it('includes the past direction in long mode and keeps the existing future and just-now labels', () => {
+  vi.useFakeTimers({ now })
+  const { rerender } = render(<RelativeTime value={value} style="long" tooltip={false} />)
+  expect(screen.getByText('2 мин назад')).toBeVisible()
+  rerender(<RelativeTime value={Number(now) + 60_000} style="long" tooltip={false} />)
+  expect(screen.getByText('через 1 мин')).toBeVisible()
+  rerender(<RelativeTime value={now} style="long" tooltip={false} />)
+  expect(screen.getByText('только что')).toBeVisible()
+})

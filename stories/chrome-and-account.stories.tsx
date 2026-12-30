@@ -399,7 +399,10 @@ export const HorizontalTopbarWithAccountMenuOpen: StoryObj = {
   ),
 }
 
-function CompactAccountMenuDemo({ showPreferences }: { showPreferences: boolean }) {
+function CompactAccountMenuDemo({ showPreferences, confirmLogout }: {
+  showPreferences: boolean
+  confirmLogout: boolean
+}) {
   const { t } = useI18n()
   const toast = useToast()
   const [soundEnabled, setSoundEnabled] = useState(true)
@@ -429,6 +432,7 @@ function CompactAccountMenuDemo({ showPreferences }: { showPreferences: boolean 
           ) : undefined}
           actions={[{ label: t('apiTokens'), icon: <KeyRound />, onSelect: () => toast.show({ title: t('apiTokens'), tone: 'info' }) }]}
           about={SAMPLE_ABOUT}
+          confirmLogout={confirmLogout}
           onLogout={() => { toast.show({ title: t('sessionEnded'), tone: 'info' }) }}
         />
       </div>
@@ -436,11 +440,11 @@ function CompactAccountMenuDemo({ showPreferences }: { showPreferences: boolean 
   )
 }
 
-export const CompactAccountMenu: StoryObj<{ showPreferences: boolean }> = {
-  args: { showPreferences: true },
-  render: ({ showPreferences }) => (
+export const CompactAccountMenu: StoryObj<{ showPreferences: boolean; confirmLogout: boolean }> = {
+  args: { showPreferences: true, confirmLogout: true },
+  render: ({ showPreferences, confirmLogout }) => (
     <Providers>
-      <CompactAccountMenuDemo showPreferences={showPreferences} />
+      <CompactAccountMenuDemo showPreferences={showPreferences} confirmLogout={confirmLogout} />
     </Providers>
   ),
 }

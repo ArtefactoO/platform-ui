@@ -93,7 +93,10 @@ export function SegmentedMeter({
 
   return (
     <div role="group" aria-label={label ?? t('distribution')} className={cn('min-w-0', className)}>
-      <div aria-hidden={interactive ? undefined : true} className={cn('flex rounded-full', interactive ? 'min-h-6' : 'gap-px overflow-hidden bg-panel2', trackHeight[size])}>
+      <div aria-hidden={interactive ? undefined : true} className={cn('flex rounded-full', interactive ? 'min-h-6 items-center' : 'gap-px overflow-hidden bg-panel2', trackHeight[size])}>
+        {interactive && visibleSegments.length === 0 && (
+          <span aria-hidden="true" className={cn('w-full rounded-full bg-panel2', trackHeight[size])} />
+        )}
         {visibleSegments.map(({ id, tone, value, label: name, animated }) => interactive ? (
           <button
             key={id}

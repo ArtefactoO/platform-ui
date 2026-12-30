@@ -616,3 +616,18 @@ it('keeps the name accessible with the compact timezone layout', () => {
   expect(screen.getByText(name)).toHaveClass('hidden', 'sm:inline')
   expect(container.querySelector('svg')).toHaveClass('max-[360px]:hidden')
 })
+
+it('signs out immediately when confirmation is disabled', async () => {
+  const user = userEvent.setup()
+  const onLogout = vi.fn(() => new Promise<void>(() => {}))
+  const onBeforeLogout = vi.fn().mockReturnValueOnce(false)
+  render(<AccountMenu user={{ name: 'Operator' }} confirmLogout={false} onLogout={onLogout} onBeforeLogout={onBeforeLogout} />)
+  await user.click(screen.getByRole('button', { name: /Operator/ }))
+  const logout = await screen.findByRole('button', { name: 'Выйти' })
+  await user.click(logout)
+  expect(onLogout).not.toHaveBeenCalled()
+  await user.click(logout)
+  expect(onLogout).toHaveBeenCalledOnce()
+  expect(screen.queryByRole('button', { name: 'Да, выйти' })).not.toBeInTheDocument()
+  await waitFor(() => expect(logout).not.toBeInTheDocument())
+})

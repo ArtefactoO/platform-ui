@@ -69,6 +69,7 @@ export interface DataTableHandle {
 export interface DataTableProps<T extends RowData> {
   label: string
   rows: T[]
+  busy?: boolean
   columns: ColumnDef<T>[]
   getRowId: (row: T) => string
   state?: DataTableState
@@ -129,9 +130,10 @@ const ungrouped: GroupingState = []
 export const DataTable = forwardRef(function DataTable<T extends RowData>({
   label,
   rows,
+  busy = false,
   columns,
   getRowId,
-  state = { kind: 'ready' },
+  state: queryState = { kind: 'ready' },
   empty,
   onRowClick,
   rowChevron = false,
@@ -152,6 +154,7 @@ export const DataTable = forwardRef(function DataTable<T extends RowData>({
   sticky = false,
 }: DataTableProps<T>, ref: ForwardedRef<DataTableHandle>) {
   const { t } = useUIStrings()
+  const state = busy && queryState.kind === 'loading' && rows.length > 0 ? { kind: 'ready' as const } : queryState
   const persistedIds = useMemo(() => persistKey ? new Set(leafIds(columns)) : undefined, [columns, persistKey])
   const sizing = useMemo(() => {
     if (!enableColumnResizing) return
@@ -332,6 +335,7 @@ export const DataTable = forwardRef(function DataTable<T extends RowData>({
   return (
     <div
       ref={scrollRef}
+      aria-busy={busy || undefined}
       role="region"
       aria-label={label}
       tabIndex={0}
@@ -435,7 +439,7 @@ export const DataTable = forwardRef(function DataTable<T extends RowData>({
             </TableRow>
           ))}
         </TableHeader>
-        <TableBody>
+        <TableBody className={cn('transition-opacity ui-motion-reduce:transition-none', busy && 'opacity-60')}>
           {state.kind === 'loading' ? (
             <TableRow>
               <TableCell colSpan={span} className={cellSizing}>

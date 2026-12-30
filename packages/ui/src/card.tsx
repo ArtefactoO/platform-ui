@@ -136,6 +136,8 @@ export interface StatTileProps {
   hint?: string
   note?: ReactNode
   icon?: ReactNode
+  iconPosition?: 'start' | 'end'
+  layout?: 'stacked' | 'inline'
   detail?: ReactNode
   interactive?: boolean
   animated?: boolean
@@ -167,6 +169,8 @@ export function StatTile({
   icon,
   detail,
   interactive = false,
+  iconPosition = interactive ? 'start' : 'end',
+  layout = 'stacked',
   animated = false,
   delta,
   sparkline,
@@ -175,16 +179,53 @@ export function StatTile({
   const { t, locale } = useUIStrings()
   const hasValue = value !== null && value !== ''
   const applied = (typeof value === 'number' ? value > 0 : hasValue) ? tone : 'default'
-  const hasIcon = icon != null
+  const inline = layout === 'inline'
+  const iconAtStart = iconPosition === 'start'
   const DeltaIcon = delta?.direction ? DELTA_ICONS[delta.direction] : null
   const metric = (
-    <div className={cn('mt-1 text-2xl font-semibold tabular-nums', STAT_TONE_CLASSES[applied])}>
+    <div className={cn('font-semibold tabular-nums', inline ? 'whitespace-nowrap text-lg' : 'mt-1 text-2xl', STAT_TONE_CLASSES[applied])}>
       {!hasValue
         ? <span className="text-sm font-normal text-muted" aria-label={t('noCurrentData')}>{t('noData')}</span>
         : typeof value === 'number'
           ? animated ? <Suspense fallback={value.toLocaleString(locale)}><AnimatedNumber value={value} animated /></Suspense> : value.toLocaleString(locale)
           : value}
       {hasValue && unit && <span className="text-sm font-medium">{' '}{unit}</span>}
+    </div>
+  )
+  const heading = (
+    <div className={cn(
+      'min-w-0 text-xs text-muted',
+      !inline && (!icon || interactive) && 'pr-6',
+      inline && 'flex-1',
+      (inline || icon != null) && 'flex items-center gap-2',
+      icon != null && !iconAtStart && 'justify-between',
+    )}>
+      {icon != null && (
+        <span
+          aria-hidden="true"
+          className={cn(
+            'grid size-8 shrink-0 place-items-center rounded-md [&>svg]:size-4',
+            !iconAtStart && 'order-1',
+            STAT_ICON_BACKGROUNDS[applied],
+            STAT_TONE_CLASSES[applied],
+          )}
+        >
+          {icon}
+        </span>
+      )}
+      <span className={cn(inline && 'min-w-0 flex-1 truncate')}>{label}</span>
+    </div>
+  )
+  const valueGroup = delta == null && sparkline == null ? metric : (
+    <div className={cn('flex min-w-0 gap-x-2', inline ? 'shrink-0 items-center justify-end' : 'flex-wrap items-baseline', !inline && interactive && sparkline != null && 'pr-6')}>
+      {metric}
+      {delta && (
+        <span className={cn('inline-flex max-w-full items-center gap-1 rounded px-1.5 py-0.5 text-xs font-medium tabular-nums [overflow-wrap:anywhere]', DELTA_TONES[delta.tone ?? 'neutral'])}>
+          {DeltaIcon && <DeltaIcon className="size-3 shrink-0" aria-hidden="true" />}
+          {delta.value}
+        </span>
+      )}
+      {sparkline != null && <div className="ml-auto min-w-0 max-w-full self-center">{sparkline}</div>}
     </div>
   )
   return (
@@ -197,37 +238,10 @@ export function StatTile({
       title={hint}
       {...(spotlight ? spotlightHandlers : undefined)}
     >
-      <div className={cn(
-        'text-xs text-muted',
-        (!hasIcon || interactive) && 'pr-6',
-        hasIcon && 'flex items-center justify-between gap-2',
-      )}>
-        {label}
-        {hasIcon && (
-          <span
-            aria-hidden="true"
-            className={cn(
-              'grid size-8 shrink-0 place-items-center rounded-md [&>svg]:size-4',
-              STAT_ICON_BACKGROUNDS[applied],
-              STAT_TONE_CLASSES[applied],
-            )}
-          >
-            {icon}
-          </span>
-        )}
+      <div className={cn(inline && 'flex items-center justify-between gap-3', inline && interactive && 'pr-6')}>
+        {heading}
+        {valueGroup}
       </div>
-      {delta == null && sparkline == null ? metric : (
-        <div className={cn('flex flex-wrap items-baseline gap-x-2', interactive && sparkline != null && 'pr-6')}>
-          {metric}
-          {delta && (
-            <span className={cn('inline-flex max-w-full items-center gap-1 rounded px-1.5 py-0.5 text-xs font-medium tabular-nums [overflow-wrap:anywhere]', DELTA_TONES[delta.tone ?? 'neutral'])}>
-              {DeltaIcon && <DeltaIcon className="size-3 shrink-0" aria-hidden="true" />}
-              {delta.value}
-            </span>
-          )}
-          {sparkline != null && <div className="ml-auto min-w-0 max-w-full self-center">{sparkline}</div>}
-        </div>
-      )}
       {detail != null && <div className="mt-1 pr-6 text-xs text-muted [overflow-wrap:anywhere]">{detail}</div>}
       {note !== undefined && <div className="mt-1 pr-6 text-[11px] text-muted">{note}</div>}
       {interactive && (

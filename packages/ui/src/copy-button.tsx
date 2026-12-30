@@ -1,8 +1,9 @@
 import { useUIStrings } from '@sintezza/platform-ui-core/i18n'
-import { useEffect, useRef, useState } from 'react'
-import { Check, Copy } from './icons'
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
+import { Check, CircleAlert, Copy } from './icons'
 import { copyText } from './clipboard'
 import { cn } from './cn'
+import { Button } from './button'
 import { IconButton } from './icon-button'
 
 export interface CopyButtonProps {
@@ -18,11 +19,12 @@ export interface CopyButtonProps {
   onCopyError?: (error: unknown) => void
   /** 24px action for dense table cells; regular copy surfaces stay 32px. */
   compact?: boolean
+  children?: ReactNode
+  variant?: 'ghost' | 'outline'
 }
 
 type CopyState = 'idle' | 'copied' | 'error'
 
-/** Icon-only Copy -> Check action shared by every real copy surface. */
 export function CopyButton({
   value,
   label,
@@ -35,6 +37,8 @@ export function CopyButton({
   onCopied,
   onCopyError,
   compact = false,
+  children,
+  variant = 'ghost',
 }: CopyButtonProps) {
   const { t } = useUIStrings()
   const [state, setState] = useState<CopyState>('idle')
@@ -69,30 +73,26 @@ export function CopyButton({
   const currentLabel = copied
     ? successLabel ?? t('copied')
     : state === 'error' ? errorLabel ?? t('copyFailed') : label ?? t('copy')
+  const onClick = (event: MouseEvent<HTMLButtonElement>) => {
+    event.stopPropagation()
+    void copy()
+  }
+  const glyphSize = compact && children == null ? 'size-3.5' : 'size-4'
+  const failed = children != null && state === 'error'
+  const glyph = (
+    <span className={cn('ui-copy-glyph', copied && children != null && 'text-ok', failed && 'text-danger')} data-copied={copied || undefined}>
+      {failed ? <CircleAlert className={glyphSize} aria-hidden="true" /> : <>
+        <Copy className={cn('ui-copy-idle', glyphSize)} aria-hidden="true" />
+        <Check className={cn('ui-copy-success', glyphSize)} aria-hidden="true" />
+      </>}
+    </span>
+  )
+  const buttonProps = { 'data-slot': 'copy-button', disabled, tabIndex, onClick, className: 'ui-copy-button' }
   return (
     <span className={cn('relative inline-flex', className)}>
-      <IconButton
-        data-slot="copy-button"
-        label={currentLabel}
-        success={copied}
-        disabled={disabled}
-        tabIndex={tabIndex}
-        compact={compact}
-        // Копирование не должно активировать контейнер: кнопка живет внутри
-        // кликабельных строк таблиц и узлов дерева, и клик по ней выбирал бы
-        // строку заодно. Тот же прием, что у «+N» в AccessChipList.
-        onClick={(event) => {
-          event.stopPropagation()
-          void copy()
-        }}
-        className="ui-copy-button"
-        icon={
-          <span className="ui-copy-glyph" data-copied={copied || undefined}>
-            <Copy className={cn('ui-copy-idle', compact ? 'size-3.5' : 'size-4')} aria-hidden="true" />
-            <Check className={cn('ui-copy-success', compact ? 'size-3.5' : 'size-4')} aria-hidden="true" />
-          </span>
-        }
-      />
+      {children == null
+        ? <IconButton {...buttonProps} label={currentLabel} success={copied} compact={compact} icon={glyph} />
+        : <Button {...buttonProps} size="sm" variant={variant} aria-label={label}>{glyph}{children}</Button>}
       <span className="sr-only" role="status" aria-live="polite">
         {state === 'idle' ? '' : currentLabel}
       </span>

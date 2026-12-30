@@ -12,6 +12,7 @@ import { motionTransition, MOTION_VARIANTS, useReducedMotion } from './motion'
 import { IconButton } from './icon-button'
 import { focusModalContent } from './modal-focus'
 import { ModalExit, useModalLifecycle } from './modal-lifecycle'
+import { isToastTarget, ModalToastTarget, preventToastDismissal } from './modal-toast'
 import { useModalPopoverDismissal } from './modal-popover-portal'
 import { ModalSaveBarContext, useModalSaveBar } from './modal-save-bar'
 
@@ -101,10 +102,11 @@ export function Drawer({
           if (!event.defaultPrevented && nudgeIfDirty()) event.preventDefault()
         }}
         onInteractOutside={event => {
-          if (!modal) event.preventDefault()
+          if (!modal || isToastTarget(event)) event.preventDefault()
         }}
+        onFocusOutside={preventToastDismissal}
         onPointerDownOutside={(event) => {
-          if (!closeOnOverlayClick || isDismissingPopover(event.detail.originalEvent)) {
+          if (isToastTarget(event) || !closeOnOverlayClick || isDismissingPopover(event.detail.originalEvent)) {
             event.preventDefault()
           } else if (nudgeIfDirty()) {
             event.detail.originalEvent.preventDefault()
@@ -170,6 +172,7 @@ export function Drawer({
             </motion.div>
           </ModalSaveBarContext.Provider>
           <div ref={setSaveBarTarget} data-slot="modal-save-bar" />
+          {modal && <ModalToastTarget />}
         </div>
       </DialogPrimitive.Content>
     </DialogPrimitive.Portal>

@@ -1,11 +1,13 @@
-import { useId, useMemo, type ReactNode } from 'react'
+import { useId, useMemo } from 'react'
 import { useUIStrings } from '@sintezza/platform-ui-core/i18n'
 import { Area, Bar, CartesianGrid, ComposedChart, Line, Rectangle, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { ErrorBoundary } from './error-boundary'
 import { useReducedMotion } from './motion'
-import { LoadingSkeleton, Skeleton } from './skeleton'
 import { useTimezone } from './timezone'
-import { ChartGradient, chartColor, pointValue, seriesDash, SeriesMarker, seriesTone, type TimeSeriesChartProps } from './chart-shared'
+import {
+  ChartFrame, ChartGradient, ChartSkeleton, ChartViewSwitch, chartColor, pointValue,
+  seriesDash, SeriesMarker, seriesTone, useChartView, type TimeSeriesChartProps,
+} from './chart-shared'
 
 type PlotProps = Pick<TimeSeriesChartProps, 'points' | 'series' | 'onPointSelect'> & {
   height: number
@@ -38,6 +40,8 @@ function TimeSeriesPlot({ points, series, onPointSelect, height, formatValue, fo
     <ResponsiveContainer width="100%" height={height} minWidth={0}>
       <ComposedChart
         data={data}
+        accessibilityLayer={false}
+        stackOffset="sign"
         className={onPointSelect ? 'cursor-pointer' : undefined}
         margin={{ top: 8, right: 16, bottom: 0, left: 0 }}
         onClick={onPointSelect ? ({ activeTooltipIndex }) => {
@@ -103,7 +107,7 @@ function TimeSeriesPlot({ points, series, onPointSelect, height, formatValue, fo
           const dataKey = `value${index}`
           if (item.variant === 'bar') {
             return (
-              <Bar key={item.key} {...animation} dataKey={dataKey} fill={color}
+              <Bar key={item.key} {...animation} dataKey={dataKey} fill={color} stackId={item.stackId}
                 shape={({ x, y, width, height: barHeight, index: pointIndex }) => (
                   <Rectangle
                     x={x} y={y} width={width} height={barHeight} fill={color}
@@ -140,75 +144,54 @@ function TimeSeriesPlot({ points, series, onPointSelect, height, formatValue, fo
 function ChartDataTable({ points, series, onPointSelect, label, formatValue, formatDate }: Omit<PlotProps, 'height' | 'formatTick'> & { label: string }) {
   const { t } = useUIStrings()
   return (
-    <details>
-      <summary className="w-fit cursor-pointer rounded py-3 text-sm sm:py-1 text-text underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
-        {t('chartDataTable')}
-      </summary>
-      <div className="max-w-full overflow-x-auto">
-        <table className="w-full border-collapse text-sm tabular-nums">
-          <caption className="sr-only">{label}</caption>
-          <thead>
-            <tr className="border-b border-line">
-              <th scope="col" className="p-2 text-left">{t('chartTime')}</th>
-              {series.map(item => <th key={item.key} scope="col" className="p-2 text-right">{item.label}</th>)}
-            </tr>
-          </thead>
-          <tbody>
-            {points.map((point, index) => {
-              const date = formatDate(point.timestamp)
-              return (
-                <tr key={index} className="border-b border-line">
-                  <th scope="row" className="p-2 text-left font-normal">
-                    <time dateTime={point.timestamp}>{date}</time>
-                    {point.incomplete && <span className="block text-xs text-muted">{t('chartIncomplete')}</span>}
-                    {point.annotation && <span className="block text-xs text-muted">{point.annotation}</span>}
-                  </th>
-                  {series.map(item => {
-                    const value = pointValue(point, item.key)
-                    const formatted = value === null ? null : formatValue(value)
-                    return (
-                      <td key={item.key} className="p-2 text-right">
-                        {formatted === null ? <><span aria-hidden="true">–</span><span className="sr-only">{t('chartMissingValue')}</span></>
-                          : onPointSelect && value !== 0 ? (
-                            <button type="button" onClick={() => onPointSelect(point, item.key)}
-                              aria-label={`${item.label}, ${date}, ${formatted}`}
-                              className="min-h-11 rounded px-2 text-accent-text sm:min-h-8 underline underline-offset-4 hover:bg-hover focus-visible:outline-2 focus-visible:outline-focus">
-                              {formatted}
-                            </button>
-                          ) : formatted}
-                      </td>
-                    )
-                  })}
-                </tr>
-              )
-            })}
-          </tbody>
-        </table>
-      </div>
-    </details>
-  )
-}
-
-function ChartFrame({ height, children }: { height: number; children: ReactNode }) {
-  return (
-    <div className="relative">
-      <svg aria-hidden="true" height={height} className="block w-full" />
-      <div className="absolute inset-0 grid place-items-center">{children}</div>
+    <div className="max-w-full overflow-x-auto">
+      <table className="w-full border-collapse text-sm tabular-nums">
+        <caption className="sr-only">{label}</caption>
+        <thead>
+          <tr className="border-b border-line">
+            <th scope="col" className="p-2 text-left">{t('chartTime')}</th>
+            {series.map(item => <th key={item.key} scope="col" className="p-2 text-right">{item.label}</th>)}
+          </tr>
+        </thead>
+        <tbody>
+          {points.map((point, index) => {
+            const date = formatDate(point.timestamp)
+            return (
+              <tr key={index} className="border-b border-line">
+                <th scope="row" className="p-2 text-left font-normal">
+                  <time dateTime={point.timestamp}>{date}</time>
+                  {point.incomplete && <span className="block text-xs text-muted">{t('chartIncomplete')}</span>}
+                  {point.annotation && <span className="block text-xs text-muted">{point.annotation}</span>}
+                </th>
+                {series.map(item => {
+                  const value = pointValue(point, item.key)
+                  const formatted = value === null ? null : formatValue(value)
+                  return (
+                    <td key={item.key} className="p-2 text-right">
+                      {formatted === null ? <><span aria-hidden="true">–</span><span className="sr-only">{t('chartMissingValue')}</span></>
+                        : onPointSelect && value !== 0 ? (
+                          <button type="button" onClick={() => onPointSelect(point, item.key)}
+                            aria-label={`${item.label}, ${date}, ${formatted}`}
+                            className="min-h-11 rounded px-2 text-accent-text sm:min-h-8 underline underline-offset-4 hover:bg-hover focus-visible:outline-2 focus-visible:outline-focus">
+                            {formatted}
+                          </button>
+                        ) : formatted}
+                    </td>
+                  )
+                })}
+              </tr>
+            )
+          })}
+        </tbody>
+      </table>
     </div>
-  )
-}
-
-function ChartSkeleton({ height }: { height: number }) {
-  return (
-    <LoadingSkeleton>
-      <ChartFrame height={height}><Skeleton className="size-full" /></ChartFrame>
-    </LoadingSkeleton>
   )
 }
 
 export function TimeSeriesChart({
   points, series, granularity, label, height = 220, formatValue, onPointSelect,
-  showDataTable = true, loading = false, error, empty,
+  showDataTable = true, dataTableDefaultOpen = false, view, defaultView, onViewChange,
+  viewSwitch = false, loading = false, error, empty,
 }: TimeSeriesChartProps) {
   const { locale, t } = useUIStrings()
   const timezone = useTimezone()
@@ -222,11 +205,17 @@ export function TimeSeriesChart({
     ...(granularity === 'hour' ? { hour: '2-digit', minute: '2-digit' } : {}),
   })
   const hasData = points.length > 0 && series.length > 0
+  const { activeView, changeView } = useChartView({ view, defaultView, onViewChange })
+  const legacyTable = showDataTable && !viewSwitch && view === undefined && defaultView === undefined
+  const table = hasData && <ChartDataTable {...{ points, series, onPointSelect, label, formatDate }} formatValue={formatNumber} />
 
   return (
     <figure aria-label={label} className="ui-time-series-chart m-0 min-w-0 space-y-2">
+      {viewSwitch && <ChartViewSwitch value={activeView} onValueChange={changeView} />}
       {loading ? <ChartSkeleton height={height} /> : error != null ? (
         <ChartFrame height={height}><div role="alert">{error}</div></ChartFrame>
+      ) : hasData && activeView === 'table' ? (
+        <div className="overflow-auto" style={{ height }}>{table}</div>
       ) : hasData ? (
         <ErrorBoundary
           resetKeys={[points, series]}
@@ -237,8 +226,13 @@ export function TimeSeriesChart({
       ) : (
         <ChartFrame height={height}><div className="text-sm text-text">{empty ?? t('chartEmpty')}</div></ChartFrame>
       )}
-      {showDataTable && (hasData ? (
-        <ChartDataTable {...{ points, series, onPointSelect, label, formatDate }} formatValue={formatNumber} />
+      {legacyTable && (hasData ? (
+        <details open={dataTableDefaultOpen || undefined}>
+          <summary className="w-fit cursor-pointer rounded py-3 text-sm sm:py-1 text-text underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
+            {t('chartDataTable')}
+          </summary>
+          {table}
+        </details>
       ) : <div aria-hidden="true" className="h-11 sm:h-7" />)}
     </figure>
   )

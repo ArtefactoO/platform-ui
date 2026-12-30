@@ -11,6 +11,7 @@ import { Drawer } from './drawer'
 import { HelpTip } from './help-tip'
 import { SaveBar } from './save-bar'
 import { Select } from './select'
+import { ToastProvider, useToast } from './toast'
 
 const motionPreference = vi.hoisted(() => ({ reduced: false as boolean | null }))
 
@@ -569,4 +570,71 @@ describe('drawer optional footer', () => {
     expect(leftDrawer).toHaveClass('left-0', 'top-0')
     expect(leftDrawer).not.toHaveClass('right-0')
   })
+})
+
+it.each<ModalKind>(['dialog', 'drawer'])('returns focus to the keep-open toast that launched the %s', async kind => {
+  const user = userEvent.setup()
+  const Surface = kind === 'dialog' ? Dialog : Drawer
+
+  function Harness() {
+    const toast = useToast()
+    const [open, setOpen] = useState(false)
+    return <>
+      <button onClick={() => toast.show({
+        title: 'Отчет готов', duration: null,
+        action: { label: 'Настроить', keepOpen: true, onAct: () => setOpen(true) },
+      })}>Показать уведомление</button>
+      <Surface open={open} title="Настройки" onClose={() => setOpen(false)}>
+        <button>Редактировать</button>
+      </Surface>
+    </>
+  }
+
+  render(<ToastProvider><Harness /></ToastProvider>)
+  await user.click(screen.getByRole('button', { name: 'Показать уведомление' }))
+  const trigger = screen.getByRole('button', { name: 'Настроить' })
+  trigger.focus()
+  await user.keyboard('{Enter}')
+  expect(screen.getByRole('button', { name: 'Редактировать' })).toHaveFocus()
+  await user.keyboard('{Escape}')
+  await waitFor(() => expect(trigger).toHaveFocus())
+})
+
+it.each<ModalKind>(['dialog', 'drawer'])('restores focus inside the parent %s when a nested confirmation loses its toast opener', async kind => {
+  const user = userEvent.setup()
+  const Surface = kind === 'dialog' ? Dialog : Drawer
+
+  function Harness() {
+    const toast = useToast()
+    const [open, setOpen] = useState(false)
+    const [nested, setNested] = useState(false)
+    return <>
+      <button onClick={() => toast.show({
+        id: 'report', title: 'Отчет готов', duration: null,
+        actions: [
+          { label: 'Настроить', keepOpen: true, onAct: () => setOpen(true) },
+          { label: 'Подтвердить', keepOpen: true, onAct: () => setNested(true) },
+        ],
+      })}>Показать уведомление</button>
+      <Surface open={open} title="Настройки" onClose={() => setOpen(false)}>
+        <button>Редактировать</button>
+      </Surface>
+      <ConfirmDialog open={nested} title="Подтверждение" confirmLabel="Готово"
+        onConfirm={() => setNested(false)} onClose={() => setNested(false)}>
+        <button onClick={() => toast.dismiss('report')}>Убрать уведомление</button>
+      </ConfirmDialog>
+    </>
+  }
+
+  render(<ToastProvider><Harness /></ToastProvider>)
+  await user.click(screen.getByRole('button', { name: 'Показать уведомление' }))
+  screen.getByRole('button', { name: 'Настроить' }).focus()
+  await user.keyboard('{Enter}')
+  const opener = screen.getByRole('button', { name: 'Подтвердить' })
+  opener.focus()
+  await user.keyboard('{Enter}')
+  await user.click(screen.getByRole('button', { name: 'Убрать уведомление' }))
+  await waitFor(() => expect(opener).not.toBeInTheDocument())
+  await user.keyboard('{Escape}')
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Редактировать' })).toHaveFocus())
 })

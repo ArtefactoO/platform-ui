@@ -190,7 +190,8 @@ html:has([data-ui-css-scroll-lock]) {
   background-color: color-mix(in srgb, var(--selected) 88%, var(--hover));
 }
 
-.ui-overlay-landmark {
+.ui-overlay-landmark,
+[data-modal-toast] {
   position: fixed;
   inset: 0;
   box-sizing: border-box;
@@ -203,6 +204,14 @@ html:has([data-ui-css-scroll-lock]) {
   overflow: visible;
   pointer-events: none;
   z-index: var(--ui-z-popover);
+}
+
+.ui-toast-host:not([data-modal-toast]) {
+  display: contents;
+}
+
+[data-modal-toast] {
+  z-index: var(--ui-z-toast);
 }
 
 .ui-overlay-landmark > [data-radix-popper-content-wrapper]:has(> [data-state='open']) {
@@ -713,7 +722,18 @@ html {
   [data-slot='target-card'] [data-slot='target-environment'] { display: none; }
 }
 
-.ui-time-series-chart {
+.recharts-wrapper svg {
+  user-select: none;
+  outline: none;
+}
+
+.recharts-surface:focus,
+.ui-bar-chart-category:focus:not(:focus-visible) {
+  outline: none;
+}
+
+.ui-time-series-chart,
+.ui-bar-chart {
   container-type: inline-size;
 }
 
@@ -736,6 +756,7 @@ html {
 
 @media (forced-colors: active) {
   .ui-time-series-chart svg,
+  .ui-bar-chart svg,
   .ui-chart-sparkline svg {
     forced-color-adjust: none;
   }

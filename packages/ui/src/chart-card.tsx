@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { AnimatedNumber } from './animated-number'
 import { Card } from './card'
 import { formatTimeZoneOffset, useTimezone } from './timezone'
-import { pointValue, SeriesMarker, type TimeSeriesChartProps } from './chart-shared'
+import { ChartViewSwitch, pointValue, SeriesMarker, useChartView, type TimeSeriesChartProps } from './chart-shared'
 import { TimeSeriesChart } from './time-series-chart'
 
 export interface ChartCardProps extends TimeSeriesChartProps {
@@ -11,7 +11,8 @@ export interface ChartCardProps extends TimeSeriesChartProps {
   summary?: 'sum' | 'last' | 'none' | ((points: TimeSeriesChartProps['points'], key: string) => number | null)
 }
 
-export function ChartCard({ controls, summary = 'sum', ...chart }: ChartCardProps) {
+export function ChartCard({ controls, summary = 'sum', viewSwitch = false, ...chart }: ChartCardProps) {
+  const { activeView, changeView } = useChartView(chart)
   const timezone = useTimezone()
   const badge = timezone.badgeLabel ?? formatTimeZoneOffset(timezone.timeZone)
 
@@ -21,7 +22,12 @@ export function ChartCard({ controls, summary = 'sum', ...chart }: ChartCardProp
         <span>{chart.label}</span>
         <span className="rounded border border-line px-1.5 text-xs font-normal tabular-nums" title={timezone.timeZone}>{badge}</span>
       </span>
-    } action={controls == null ? undefined : <div className="flex min-w-0 max-w-full flex-wrap gap-2">{controls}</div>}>
+    } action={controls != null || viewSwitch ? (
+      <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
+        {controls}
+        {viewSwitch && <ChartViewSwitch value={activeView} onValueChange={changeView} />}
+      </div>
+    ) : undefined}>
       {summary !== 'none' && <dl className="mb-3 flex flex-wrap gap-x-5 gap-y-2 text-sm">
         {chart.series.map((series, index) => {
           const total = typeof summary === 'function' ? summary(chart.points, series.key)
@@ -38,7 +44,7 @@ export function ChartCard({ controls, summary = 'sum', ...chart }: ChartCardProp
           )
         })}
       </dl>}
-      <TimeSeriesChart {...chart} />
+      <TimeSeriesChart {...chart} view={viewSwitch ? activeView : chart.view} />
     </Card>
   )
 }
