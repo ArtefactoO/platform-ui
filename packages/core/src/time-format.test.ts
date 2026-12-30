@@ -38,3 +38,15 @@ describe('compact time formats', () => {
     expect(formatSmartDateTime('2026-07-12T18:55:00Z', { now, timeZone: 'Asia/Tashkent', locale })).toBe('12.07 23:55')
   })
 })
+
+it.each([
+  ['ru', '3 мин', '3 мин назад', 'через 3 мин', 'только что'],
+  ['en', '3m', '3m ago', 'in 3m', 'just now'],
+  ['uz', '3 daq', '3 daq oldin', '3 daqdan keyin', 'hozirgina'],
+])('supports compact and long relative times in %s', (locale, compact, long, future, justNow) => {
+  const now = 300_000
+  expect(formatRelative(now - 180_000, { now, locale, style: 'compact' })).toBe(compact)
+  expect(formatRelative(now - 180_000, { now, locale, style: 'long' })).toBe(long)
+  expect(formatRelative(now + 180_000, { now, locale, style: 'long' })).toBe(future)
+  expect(formatRelative(now, { now, locale, style: 'long' })).toBe(justNow)
+})

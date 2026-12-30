@@ -80,6 +80,7 @@ export interface AccountMenuProps<L extends string = Language> {
   onRestartTour?: () => void
   about?: Omit<AboutDialogProps, 'open' | 'onClose'> | (() => void)
   onLogout?: () => void | Promise<void>
+  confirmLogout?: boolean
   onBeforeLogout?: () => boolean
   open?: boolean
   defaultOpen?: boolean
@@ -177,6 +178,7 @@ export function AccountMenu<L extends string = Language>({
   onRestartTour,
   about,
   onLogout,
+  confirmLogout = true,
   onBeforeLogout,
   open: controlledOpen,
   defaultOpen,
@@ -300,10 +302,13 @@ export function AccountMenu<L extends string = Language>({
 
   const handleLogoutClick = async () => {
     if (!onLogout || logoutPending) return
-    if (!confirmingLogout) {
+    if (!confirmLogout || !confirmingLogout) {
       if (onBeforeLogout && onBeforeLogout() === false) return
-      setConfirmingLogout(true)
-      return
+      if (confirmLogout) {
+        setConfirmingLogout(true)
+        return
+      }
+      setOpen(false)
     }
     setLogoutPending(true)
     try {
@@ -460,21 +465,21 @@ export function AccountMenu<L extends string = Language>({
                           type="button"
                           disabled={logoutPending}
                           data-slot="account-logout"
-                          data-confirming={confirmingLogout || undefined}
+                          data-confirming={(confirmLogout && confirmingLogout) || undefined}
                           onClick={handleLogoutClick}
                           className={cn(
                             'ui-touch-target ui-control-feedback flex min-h-8 min-w-0 flex-1 items-center gap-2 rounded-md border px-2 py-1.5 text-left text-sm font-medium focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus disabled:pointer-events-none disabled:opacity-50',
-                            confirmingLogout
+                            confirmLogout && confirmingLogout
                               ? 'border-danger/60 bg-danger-soft text-danger'
                               : 'border-transparent text-muted hover:bg-hover hover:text-danger',
                           )}
                         >
                           <LogOut aria-hidden="true" className="size-4 shrink-0" />
                           <span className="truncate">
-                            {confirmingLogout ? t('signOutConfirm') : t('signOut')}
+                            {confirmLogout && confirmingLogout ? t('signOutConfirm') : t('signOut')}
                           </span>
                         </button>
-                        {confirmingLogout && (
+                        {confirmLogout && confirmingLogout && (
                           <Button
                             size="sm"
                             variant="ghost"

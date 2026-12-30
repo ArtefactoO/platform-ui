@@ -6,7 +6,7 @@ import { axe } from 'vitest-axe'
 import { createI18n } from '@sintezza/platform-ui-core/i18n'
 import {
   AboutDialog, ActionPreview, ConfirmDialog, DangerConfirm, DateTimeInput, Dialog, Drawer,
-  OperationProgressBanner, SecretRevealDialog, SelectionChipGroup,
+  ExpandableError, OperationProgressBanner, SecretRevealDialog, SelectionChipGroup,
 } from './index'
 
 const { Provider: English } = createI18n({}, { storageKey: 'operator-test-language', defaultLanguage: 'en' })
@@ -482,4 +482,22 @@ it('places interactive dialog header actions after the title and before the clos
   expect(close).not.toHaveBeenCalled()
   await user.click(dialog.getByRole('button', { name: 'Закрыть' }))
   expect(close).toHaveBeenCalledOnce()
+})
+
+it('renders short single-line errors as plain text at the threshold', () => {
+  render(<ExpandableError text="Too long" collapseThreshold={8} />)
+  expect(screen.getByText('Too long')).toBeVisible()
+  expect(screen.queryByRole('button')).not.toBeInTheDocument()
+})
+
+it.each([
+  ['Long failure '.repeat(8), undefined],
+  ['Failed\nTry again', undefined],
+  ['Failed', 0],
+])('expands, offers copying, and collapses %j', (text, collapseThreshold) => {
+  render(<ExpandableError text={text} collapseThreshold={collapseThreshold} />)
+  fireEvent.click(screen.getByTitle('Показать полный текст ошибки'))
+  expect(screen.getByRole('button', { name: 'Скопировать текст ошибки' })).toBeVisible()
+  fireEvent.click(screen.getByTitle('Свернуть текст ошибки'))
+  expect(screen.getByTitle('Показать полный текст ошибки')).toBeVisible()
 })

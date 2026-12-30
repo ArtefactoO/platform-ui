@@ -1,5 +1,11 @@
 # @sintezza/platform-ui-core
 
+## 0.23.0
+
+- Raise `--ui-z-toast` above `--ui-z-modal` and `--ui-z-popover` so notifications remain visible and interactive above open dialogs and drawers.
+- Add `style?: 'compact' | 'long'` to `formatRelative` (preserving directional phrasing by default and supporting RU, EN, and UZ).
+- Add chart view switch (`chart` / `table`) and categorical bar chart strings to `ui-strings.ts`.
+
 ## 0.22.2
 
 - Keep the `@sintezza/platform-ui-core` version aligned with `@sintezza/platform-ui-react` 0.22.2.

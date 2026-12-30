@@ -350,9 +350,11 @@ export interface TimeFormatOptions {
 
 export interface RelativeTimeOptions extends TimeFormatOptions {
   now?: Date | number
+  /** Defaults to long in Core formatters. */
+  style?: 'compact' | 'long'
 }
 
-export interface SmartDateTimeOptions extends RelativeTimeOptions {
+export interface SmartDateTimeOptions extends Omit<RelativeTimeOptions, 'style'> {
   timeZone?: TimezonePreference
 }
 
@@ -381,13 +383,13 @@ export function relativeTimeParts(value: Date | number | string, now: Date | num
   return { count: Math.floor(age / duration), unit, future: difference > 0 } as const
 }
 
-export function formatRelative(value: Date | number | string, { now = Date.now(), locale }: RelativeTimeOptions = {}): string {
+export function formatRelative(value: Date | number | string, { now = Date.now(), locale, style = 'long' }: RelativeTimeOptions = {}): string {
   const parts = relativeTimeParts(value, now)
   if (!parts) return ''
   const language = timeLocale(locale)
   const count = new Intl.NumberFormat(language).format(parts.count)
   const interval = translateMessage(uiMessages, language, parts.unit, { count })
-  return parts.count === 0 ? interval : translateMessage(
+  return parts.count === 0 || (!parts.future && style === 'compact') ? interval : translateMessage(
     uiMessages, language, parts.future ? 'relativeFuture' : 'relativePast', { interval },
   )
 }

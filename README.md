@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="https://github.com/ArtefactoO/platform-ui/actions/workflows/ci.yml"><img src="https://github.com/ArtefactoO/platform-ui/actions/workflows/ci.yml/badge.svg?branch=main" alt="GitHub Actions CI status"></a>
-  <a href="https://www.npmjs.com/package/@sintezza/platform-ui-react"><img src="./assets/readme/badge-npm.svg" alt="npm v0.22.2"></a>
+  <a href="https://www.npmjs.com/package/@sintezza/platform-ui-react"><img src="./assets/readme/badge-npm.svg" alt="npm v0.23.0"></a>
   <a href="https://artefactoo.github.io/platform-ui/"><img src="./assets/readme/badge-storybook.svg" alt="Storybook"></a>
   <a href="LICENSE"><img src="./assets/readme/badge-license.svg" alt="MIT License"></a>
 </p>
@@ -18,7 +18,7 @@ Choose from five built-in palettes in light and dark mode, with soft, balanced, 
 ## Quick start
 
 ```sh
-npm install @sintezza/platform-ui-core@0.22.2 @sintezza/platform-ui-react@0.22.2
+npm install @sintezza/platform-ui-core@0.23.0 @sintezza/platform-ui-react@0.23.0
 ```
 
 For a Vite app, copy the packaged theme script into `public` before starting the dev server or building the app. Save the script below in your app and run it with Node.js.

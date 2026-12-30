@@ -1,7 +1,8 @@
-import { act, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ComponentProps, ReactNode } from 'react'
 import { createI18n } from './i18n'
+import { BarChart } from './bar-chart'
 import { ChartCard } from './chart-card'
 import { Sparkline } from './chart-sparkline'
 import { TimeSeriesChart } from './time-series-chart'
@@ -12,9 +13,9 @@ const mocks = vi.hoisted(() => ({ broken: false }))
 vi.mock('recharts', async importOriginal => {
   const actual = await importOriginal<typeof import('recharts')>()
   const Container = ({ children }: { children: ReactNode }) => <div>{children}</div>
-  const Plot = ({ children }: { children: ReactNode }) => {
+  const Plot = ({ children, stackOffset }: { children: ReactNode; stackOffset?: string }) => {
     if (mocks.broken) throw new Error('Plot failure')
-    return <svg>{children}</svg>
+    return <svg data-stack-offset={stackOffset}>{children}</svg>
   }
   const mockSeries = (name: string) => ({ isAnimationActive }: { isAnimationActive: boolean }) =>
     <g data-testid={name} data-animated={String(isAnimationActive)} />
@@ -122,4 +123,57 @@ it('summarizes weekly points by sum, last available value, or a caller function'
   expect(values()).toEqual(['3', '–', '–'])
   rerender(<ChartCard {...props} summary="none" />)
   expect(values()).toEqual([])
+})
+
+it('uses a fixed table area for the switch, including controlled and empty views', () => {
+  const onViewChange = vi.fn()
+  const { rerender } = render(<ChartCard {...chart} viewSwitch height={143} onViewChange={onViewChange} />)
+  fireEvent.click(screen.getByRole('radio', { name: 'Таблица' }))
+  const table = screen.getByRole('table', { name: 'Activity' })
+  expect(table.closest('details')).toBeNull()
+  expect(table.closest('[style]')).toHaveStyle({ height: '143px' })
+  expect(onViewChange).toHaveBeenLastCalledWith('table')
+  rerender(<ChartCard {...chart} viewSwitch height={143} view="chart" onViewChange={onViewChange} />)
+  fireEvent.click(screen.getByRole('radio', { name: 'Таблица' }))
+  expect(onViewChange).toHaveBeenCalledTimes(2)
+  expect(screen.queryByRole('table')).not.toBeInTheDocument()
+  rerender(<ChartCard {...chart} viewSwitch height={143} view="table" points={[]} />)
+  expect(screen.getByText('Нет данных').closest('[style]')).toHaveStyle({ minHeight: '143px' })
+})
+
+it('preserves a populated plot and table with a configured empty fallback', () => {
+  const empty = 'No jobs for this period'
+  const { rerender } = render(<TimeSeriesChart {...chart} height={180} empty={empty} />)
+  expect(screen.getByTestId('bar')).toBeInTheDocument()
+  expect(screen.queryByText(empty)).not.toBeInTheDocument()
+  rerender(<TimeSeriesChart {...chart} view="table" empty={empty} />)
+  expect(screen.getByRole('table', { name: 'Activity' })).toBeVisible()
+  expect(screen.queryByText(empty)).not.toBeInTheDocument()
+  rerender(<TimeSeriesChart {...chart} points={[]} height={180} view="table" empty={empty} />)
+  expect(screen.getByText(empty).closest('[style]')).toHaveStyle({ minHeight: '180px' })
+  expect(screen.queryByRole('table')).not.toBeInTheDocument()
+})
+
+it('offsets positive and negative series separately in the composited plot', () => {
+  render(<TimeSeriesChart {...chart} />)
+  expect(screen.getByTestId('bar').closest('svg')).toHaveAttribute('data-stack-offset', 'sign')
+})
+
+it('can start with the legacy details table open', () => {
+  render(<TimeSeriesChart {...chart} dataTableDefaultOpen />)
+  expect(screen.getByRole('table', { name: 'Activity' }).closest('details')).toHaveAttribute('open')
+})
+
+it('uses the same category selection in the bar table as in the plot', () => {
+  const onSelect = vi.fn()
+  const items = [{ id: 'a', label: 'Queue', value: 12, detail: 'Last hour' }] as const
+  const { rerender } = render(<BarChart label="Counts" items={items} view="table" onSelect={onSelect} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Queue' }))
+  expect(onSelect).toHaveBeenLastCalledWith('a')
+  rerender(<BarChart label="Counts" items={items} view="table" onSelect={onSelect} selectedId="a" />)
+  const queue = screen.getByRole('button', { name: 'Queue', pressed: true })
+  expect(queue).toHaveClass('aria-pressed:bg-accent-soft', 'aria-pressed:font-semibold')
+  fireEvent.click(queue)
+  expect(onSelect).toHaveBeenLastCalledWith(null)
+  expect(screen.getByText('Last hour')).toBeVisible()
 })

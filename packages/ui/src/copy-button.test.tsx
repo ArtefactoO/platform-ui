@@ -63,3 +63,17 @@ describe('CopyButton', () => {
     expect(selectRow).not.toHaveBeenCalled()
   })
 })
+
+it('keeps the caption, stops the click and announces success independently', async () => {
+  const onClick = vi.fn()
+  const writeText = vi.fn().mockResolvedValue(undefined)
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } })
+  render(<div onClick={onClick}><CopyButton value="report-42" variant="outline">Copy ID</CopyButton></div>)
+  const button = screen.getByRole('button', { name: 'Copy ID' })
+  fireEvent.click(button)
+  expect(await screen.findByText('Скопировано')).toHaveAttribute('role', 'status')
+  expect(button).toHaveAccessibleName('Copy ID')
+  expect(button.querySelector('.ui-copy-glyph')).toHaveAttribute('data-copied', 'true')
+  expect(writeText).toHaveBeenCalledWith('report-42')
+  expect(onClick).not.toHaveBeenCalled()
+})

@@ -1,5 +1,12 @@
 # @sintezza/platform-ui-react
 
+## 0.23.0
+
+- Render `ToastProvider` notifications above open Radix `Dialog`, `Drawer`, and `ConfirmDialog` surfaces while preserving mounted toast DOM nodes, clickability, and focus restoration across nested modals.
+- Extend `StatTile` with `iconPosition?: 'start' | 'end'` (defaulting to `'start'` for interactive tiles) and compact single-row `layout?: 'stacked' | 'inline'` with long-label truncation.
+- Update `@sintezza/platform-ui-react/charts`: disable mouse focus outlines (`accessibilityLayer={false}`), add built-in `Chart | Table` view switching without height jumps to `ChartCard` and `TimeSeriesChart`, support sign-aware stacked bars (`stackOffset="sign"`), and add categorical `BarChart` (horizontal/vertical, selection sync, non-overlapping zero markers, table mode).
+- Add `style?: 'compact' | 'long'` to `RelativeTime`, `collapseThreshold` to `ExpandableError`, labeled `children` and `variant` to `CopyButton`, `busy` to `DataTable`, `confirmLogout?: boolean` to `AccountMenu`, and empty-track rendering for zero-value interactive `SegmentedMeter`.
+
 ## 0.22.2
 
 - Fix interactive `SegmentedMeter` track geometry (flat seams with rounded outer ends), add bidirectional strip/legend hover highlighting (including with no active selection), and add optional `animated?: boolean` shimmer respecting `ui-motion-reduce`.

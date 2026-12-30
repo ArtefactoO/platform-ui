@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { useEffect, useState, type CSSProperties } from 'react'
-import { AppShell, Button, SaveBar, ToastProvider, useToast } from '@sintezza/platform-ui-react'
+import { StrictMode, useEffect, useState, type CSSProperties } from 'react'
+import { AppShell, Button, ConfirmDialog, Dialog, Drawer, SaveBar, ToastProvider, useToast } from '@sintezza/platform-ui-react'
 
 const meta = {
   title: 'Feedback/Toast',
@@ -185,3 +185,74 @@ function PositionTrigger({ overflow }: { overflow: boolean }) {
 export const StackPosition: Story = { render: () => <PositionDemo /> }
 
 export const OverflowDetails: Story = { render: () => <PositionDemo overflow /> }
+
+function ToastOverModalDemo() {
+  const toast = useToast()
+  const [modal, setModal] = useState<'dialog' | 'drawer' | null>(null)
+  const [actions, setActions] = useState(0)
+  const [dismissals, setDismissals] = useState(0)
+  const notify = (title: string) => toast.show({
+    title, duration: null,
+    action: { label: 'Применить', onAct: () => setActions(count => count + 1), keepOpen: true },
+    onDismiss: () => setDismissals(count => count + 1),
+  })
+  const trigger = <Button onClick={() => notify('Уведомление из окна')}>Создать уведомление</Button>
+  const counts = <p>Действий: {actions}. Закрытий: {dismissals}.</p>
+  return (
+    <div className={demoControls}>
+      <Button variant="outline" onClick={() => notify('Уведомление до открытия')}>Показать уведомление</Button>
+      <Button onClick={() => setModal('dialog')}>Открыть диалог</Button>
+      <Button onClick={() => setModal('drawer')}>Открыть панель</Button>
+      <Dialog open={modal === 'dialog'} onClose={() => setModal(null)} title="Настройки отчета" height="viewport" footer={trigger}>
+        {counts}
+      </Dialog>
+      <Drawer open={modal === 'drawer'} onClose={() => setModal(null)} title="Настройки отчета" footer={trigger}>
+        {counts}
+      </Drawer>
+    </div>
+  )
+}
+
+export const OverModal: Story = {
+  render: () => <ToastProvider><main className="bg-bg text-text" style={demoShell}><ToastOverModalDemo /></main></ToastProvider>,
+}
+
+function ToastOpenerDemo() {
+  const toast = useToast()
+  const [modal, setModal] = useState<'dialog' | 'drawer' | null>(null)
+  const [confirm, setConfirm] = useState(false)
+  const [pageActions, setPageActions] = useState(0)
+  const showActions = () => toast.show({
+    id: 'report-settings',
+    title: 'Отчет готов',
+    duration: null,
+    actions: [
+      { label: 'Диалог из уведомления', keepOpen: true, onAct: () => setModal('dialog') },
+      { label: 'Панель из уведомления', keepOpen: true, onAct: () => setModal('drawer') },
+      { label: 'Подтверждение из уведомления', keepOpen: true, onAct: () => setConfirm(true) },
+    ],
+  })
+  const body = <Button onClick={() => toast.dismiss('report-settings')}>Убрать исходное уведомление</Button>
+  return (
+    <div className={demoControls}>
+      <Button onClick={showActions}>Показать действия</Button>
+      <Button onClick={() => setPageActions(count => count + 1)}>Действий на странице: {pageActions}</Button>
+      <Button onClick={() => setModal('dialog')}>Открыть настройки</Button>
+      <Dialog open={modal === 'dialog'} onClose={() => setModal(null)} title="Настройки отчета" height="viewport">
+        {body}
+        <Button onClick={() => setModal('drawer')}>Перейти к параметрам</Button>
+      </Dialog>
+      <Drawer open={modal === 'drawer'} onClose={() => setModal(null)} title="Параметры отчета">
+        {body}
+      </Drawer>
+      <ConfirmDialog open={confirm} onClose={() => setConfirm(false)} onConfirm={() => setConfirm(false)}
+        title="Удалить отчет?" confirmLabel="Удалить" tone="danger">
+        {body}
+      </ConfirmDialog>
+    </div>
+  )
+}
+
+export const ModalOpener: Story = {
+  render: () => <StrictMode><ToastProvider><main className="bg-bg text-text" style={demoShell}><ToastOpenerDemo /></main></ToastProvider></StrictMode>,
+}

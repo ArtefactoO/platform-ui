@@ -1,7 +1,3 @@
-// Разворачиваемый текст ошибки для табличных ячеек: свернуто — одна
-// усеченная строка-кнопка, по клику — блок с полным текстом (font-mono,
-// переносы) и кнопкой копирования (паттерн копирования — как в
-// OneTimeSecretDialog, плюс fallback для окружений без Clipboard API).
 import { useUIStrings } from '@sintezza/platform-ui-core/i18n'
 import { useState } from 'react'
 import { ChevronDown, ChevronRight } from './icons'
@@ -10,9 +6,10 @@ import { CopyButton } from './copy-button'
 export interface ExpandableErrorProps {
   /** Полный текст ошибки; пустая строка рендерит прочерк. */
   text: string
+  collapseThreshold?: number
 }
 
-export function ExpandableError({ text }: ExpandableErrorProps) {
+export function ExpandableError({ text, collapseThreshold = 80 }: ExpandableErrorProps) {
   const { t } = useUIStrings()
   const [expanded, setExpanded] = useState(false)
 
@@ -23,6 +20,10 @@ export function ExpandableError({ text }: ExpandableErrorProps) {
         <span className="sr-only">{t('noData')}</span>
       </span>
     )
+  }
+
+  if (collapseThreshold > 0 && text.length <= collapseThreshold && !text.includes('\n')) {
+    return <span className="break-words text-[13px] text-danger">{text}</span>
   }
 
   if (!expanded) {

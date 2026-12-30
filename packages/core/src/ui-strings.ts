@@ -1,6 +1,11 @@
 export const languages = ['ru', 'en'] as const
 
 export const uiMessages = {
+  chartView: { ru: 'График', en: 'Chart', uz: 'Diagramma' },
+  chartTableView: { ru: 'Таблица', en: 'Table', uz: 'Jadval' },
+  chartDisplay: { ru: 'Вид данных', en: 'Data view', uz: 'Ma’lumot ko‘rinishi' },
+  chartCategory: { ru: 'Категория', en: 'Category', uz: 'Toifa' },
+  chartValue: { ru: 'Значение', en: 'Value', uz: 'Qiymat' },
   chartDataTable: { ru: 'Показать значения таблицей', en: 'Show data table', uz: 'Qiymatlarni jadvalda ko‘rsatish' },
   chartEmpty: { ru: 'Нет данных', en: 'No data', uz: 'Ma’lumot yo‘q' },
   chartIncomplete: { ru: 'Идет сбор', en: 'In progress', uz: 'Yig‘ilmoqda' },

@@ -11,6 +11,7 @@ import { cn } from './cn'
 import { IconButton } from './icon-button'
 import { focusModalContent } from './modal-focus'
 import { ModalExit, useModalLifecycle } from './modal-lifecycle'
+import { isToastTarget, ModalToastTarget, preventToastDismissal } from './modal-toast'
 import { useModalPopoverDismissal } from './modal-popover-portal'
 import { ModalSaveBarContext, useModalSaveBar } from './modal-save-bar'
 
@@ -109,9 +110,11 @@ export function Dialog({
         onEscapeKeyDown={event => {
           if (closeDisabled || nudgeIfDirty()) event.preventDefault()
         }}
+        onInteractOutside={preventToastDismissal}
+        onFocusOutside={preventToastDismissal}
         onPointerDownOutside={(event) => {
           // Both Radix layers see this pointer; dismiss the child before its modal.
-          if (closeDisabled || !closeOnOverlayClick || isDismissingPopover(event.detail.originalEvent)) {
+          if (isToastTarget(event) || closeDisabled || !closeOnOverlayClick || isDismissingPopover(event.detail.originalEvent)) {
             event.preventDefault()
           } else if (nudgeIfDirty()) {
             event.detail.originalEvent.preventDefault()
@@ -183,6 +186,7 @@ export function Dialog({
             </motion.div>
           </ModalSaveBarContext.Provider>
           <div ref={setSaveBarTarget} data-slot="modal-save-bar" />
+          <ModalToastTarget />
         </div>
       </DialogPrimitive.Content>
     </DialogPrimitive.Portal>

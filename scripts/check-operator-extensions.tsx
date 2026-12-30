@@ -1,6 +1,6 @@
 import { createRef } from 'react'
 import type { PaletteId } from '@sintezza/platform-ui-core'
-import { AccountMenu, ChangeMark, ConfirmDialog, Countdown, DataTable, DiffBlock, FirstRunSetupDialog,
+import { AccountMenu, CopyButton, ExpandableError, RelativeTime, ChangeMark, ConfirmDialog, Countdown, DataTable, DiffBlock, FirstRunSetupDialog,
   SecretRevealDialog, Select, type DataTableHandle, type SelectOptionGroup } from '@sintezza/platform-ui-react'
 import { createThemeController, initTheme, type ThemeControllerOptions } from '@sintezza/platform-ui-react/theme'
 import {
@@ -78,7 +78,11 @@ const ref = createRef<DataTableHandle>()
 const optionGroup: SelectOptionGroup = { label: 'State', options: [{ value: 'open', label: 'Open' }] }
 
 export const componentUpdates = <AppShell sidebarStatus={<span>Ready</span>}>
-  <AccountMenu user={{ name: 'Operator' }} themeOptions={themeOptions} />
+  <AccountMenu user={{ name: 'Operator' }} themeOptions={themeOptions} confirmLogout={false} onLogout={() => {}} />
+  <CopyButton value="sample" variant="outline">Copy</CopyButton>
+  <ExpandableError text="Error" collapseThreshold={0} />
+  <RelativeTime value={0} style="long" />
+  <StatTile label="Jobs" value={3} layout="inline" iconPosition="start" />
   <FirstRunSetupDialog themeOptions={themeOptions} />
   <Select options={[optionGroup, { value: 'any', label: 'Any' }]} />
   <Countdown deadline={0} onExpire={() => ref.current?.focusRow('one')} />

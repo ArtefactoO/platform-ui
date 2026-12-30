@@ -156,7 +156,7 @@ it('renders stat extensions and updates the spotlight without state', async () =
       <RadioOptionCard name="window" label="Last hour" hint="60 samples" checked onSelect={() => {}} spotlight={false} />
     </Card>,
   )
-  const tile = screen.getByText('Requests').parentElement!
+  const tile = screen.getByText('Requests').closest<HTMLElement>('.ui-spotlight')!
   await waitFor(() => expect(tile.querySelector('number-flow-react')).toBeInTheDocument())
   expect(screen.getByText('+2%')).toHaveClass('text-ok')
   expect(within(tile).getByRole('img', { name: 'Trend' })).toBeInTheDocument()
@@ -452,4 +452,33 @@ it('keeps a reset available for a selected zero meter segment with the legend hi
   expect(clear).toHaveFocus()
   await user.keyboard(' ')
   expect(onSelect).toHaveBeenCalledExactlyOnceWith(null)
+})
+
+it('shows a rounded, sized track while an interactive meter has only zero values', () => {
+  render(<SegmentedMeter label="Capacity" size="sm" onSelect={vi.fn()} segments={[
+    { id: 'ready', label: 'Ready', tone: 'success', value: 0 },
+  ]} />)
+  const strip = screen.getByRole('group', { name: 'Capacity' }).firstElementChild
+  expect(strip).toHaveClass('min-h-6')
+  const track = strip?.firstElementChild
+  expect(track).toHaveClass('bg-panel2', 'rounded-full', 'h-1')
+  expect(track).toBeEmptyDOMElement()
+})
+
+it('puts the interactive stat icon at the start and honors explicit end placement', () => {
+  const props = { label: 'Jobs', value: 25, icon: <svg data-testid="metric-icon" />, interactive: true }
+  const { rerender } = render(<StatTile {...props} />)
+  expect(screen.getByTestId('metric-icon').parentElement).not.toHaveClass('order-1')
+  rerender(<StatTile {...props} layout="inline" iconPosition="end" />)
+  expect(screen.getByTestId('metric-icon').parentElement).toHaveClass('order-1')
+  expect(screen.getByText('25')).toHaveClass('text-lg')
+})
+
+it.each([undefined, 'start', 'end'] as const)('constrains an inline stat label with icon position %s', iconPosition => {
+  const label = 'RequestProcessingDurationForTheLastTwentyFourHours'
+  render(<StatTile label={label} value={42} interactive layout="inline" iconPosition={iconPosition}
+    icon={iconPosition && <svg />} />)
+  const heading = screen.getByText(label)
+  expect(heading).toHaveClass('min-w-0', 'flex-1', 'truncate')
+  expect(heading.parentElement).toHaveClass('min-w-0', 'flex', 'flex-1')
 })

@@ -2,6 +2,8 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { createPortal } from 'react-dom'
 import { motion } from 'motion/react'
 import { MOTION_VARIANTS } from './motion'
+import { hasDisplacedToastFocus, takeToastOpener } from './modal-toast'
+import { focusModalContent } from './modal-focus'
 
 interface ExitFrame {
   document: Document
@@ -22,7 +24,11 @@ export function useModalLifecycle(open: boolean, reducedMotion: boolean) {
   const contentRef = useRef<HTMLDivElement | null>(null)
   const overlayRef = useRef<HTMLDivElement | null>(null)
   const overlayOpacityRef = useRef<number | undefined>(undefined)
-  const openerRef = useRef<HTMLElement | null>(null)
+  const openerRef = useRef<{
+    element: HTMLElement
+    content: HTMLElement
+    toast?: ReturnType<typeof takeToastOpener>
+  } | null>(null)
   const frameRef = useRef<Omit<ExitFrame, 'overlayOpacity'> | null>(null)
   const [exitFrame, setExitFrame] = useState<ExitFrame | null>(null)
 
@@ -58,15 +64,34 @@ export function useModalLifecycle(open: boolean, reducedMotion: boolean) {
   }, [reducedMotion])
 
   const rememberFocus = () => {
-    const active = contentRef.current?.ownerDocument.activeElement
-    openerRef.current = active instanceof HTMLElement ? active : null
+    const content = contentRef.current
+    const toast = content && takeToastOpener(content)
+    const active = toast?.element ?? content?.ownerDocument.activeElement
+    openerRef.current = content && active instanceof HTMLElement
+      ? { element: active, content, toast: toast ?? undefined }
+      : null
   }
-  const restoreFocus = useCallback(() => {
+  const restoreFocus = useCallback((afterUnmount = false) => {
     const opener = openerRef.current
+    if (!opener) return
+    const { ownerDocument } = opener.element
+    const active = ownerDocument.activeElement
+    const fallback = !opener.element.isConnected || opener.element.closest('[inert]')
+
+    // Radix resumes the parent focus trap as it finishes the closing autofocus event.
+    if (fallback && !afterUnmount) return
     openerRef.current = null
-    if (opener && opener.ownerDocument.activeElement === opener.ownerDocument.body) {
-      opener.focus({ preventScroll: true })
+    if (active !== ownerDocument.body && !hasDisplacedToastFocus(opener.content, active)) return
+    if (fallback) {
+      const parent = opener.toast?.parents.find(target =>
+        target.isConnected && target.parentElement?.dataset.state === 'open' &&
+        target.querySelector('[data-slot="toast-viewport"]'),
+      )?.parentElement
+      if (parent) focusModalContent(parent)
+      return
     }
+    if (opener.toast && opener.element.closest('[aria-modal="true"]') !== opener.toast.scope) return
+    opener.element.focus({ preventScroll: true })
   }, [])
 
   useLayoutEffect(() => {
@@ -86,7 +111,7 @@ export function useModalLifecycle(open: boolean, reducedMotion: boolean) {
   function onCloseAutoFocus(event: Event) {
     event.preventDefault()
     // Also cover consumers that unmount the entire component on close.
-    if (!contentRef.current) restoreFocus()
+    if (!contentRef.current) restoreFocus(true)
   }
 
   return {

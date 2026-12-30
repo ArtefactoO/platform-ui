@@ -1,4 +1,5 @@
 export { TimeSeriesChart } from './time-series-chart'
 export { ChartCard, type ChartCardProps } from './chart-card'
 export { Sparkline, type SparklineProps } from './chart-sparkline'
-export type { ChartSeriesTone, TimeSeriesDef, TimeSeriesPoint, TimeSeriesChartProps } from './chart-shared'
+export type { ChartSeriesTone, ChartView, TimeSeriesDef, TimeSeriesPoint, TimeSeriesChartProps } from './chart-shared'
+export { BarChart, type BarChartProps, type BarChartItem } from './bar-chart'

@@ -40,9 +40,9 @@ blocks.push(`:root {
   --elevation-3: 0 2px 4px color-mix(in srgb, var(--shadow-color) 45%, transparent), 0 14px 28px -8px color-mix(in srgb, var(--shadow-color) 68%, transparent);
   --elevation-4: 0 4px 8px color-mix(in srgb, var(--shadow-color) 48%, transparent), 0 18px 36px -10px color-mix(in srgb, var(--shadow-color) 72%, transparent);
   --shadow-floating: var(--elevation-2);
-  --ui-z-toast: 45;
   --ui-z-modal: 50;
   --ui-z-popover: 60;
+  --ui-z-toast: 90;
   --motion-fast: ${motionTokens.fast}ms;
   --motion-state: ${motionTokens.state}ms;
   --motion-feedback: ${Math.round(MOTION_DURATION.feedback * 1_000)}ms;
