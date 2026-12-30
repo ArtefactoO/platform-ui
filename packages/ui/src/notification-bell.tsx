@@ -28,8 +28,8 @@ export function NotificationBell({ className, contentClassName }: NotificationBe
   const label = t('notifications')
   const canClear = entries.some(entry => !entry.persistent || !entry.actions.some(action => action.keepOpen === true))
   useEffect(() => {
-    if (open && unreadCount > 0) markAllRead()
-  }, [open, unreadCount, markAllRead])
+    if (open && entries.some(entry => !entry.read)) markAllRead()
+  }, [open, entries, markAllRead])
 
   useLayoutEffect(() => {
     if (!open) {

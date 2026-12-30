@@ -238,6 +238,28 @@ export const OperatorDashboard: Story = { render: () => <Dashboard /> }
 export const Microvisualizations: Story = {
   render: () => <main className="showcase visual-showcase"><h1>Workload metrics</h1><Metrics /></main>,
 }
+function InteractiveMeterDemo({ total }: { total: number }) {
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+  return (
+    <main className="showcase visual-showcase">
+      <Card title="Sample capacity">
+        <SegmentedMeter label="Sample capacity" selectedId={selectedId} onSelect={setSelectedId} segments={[
+          { id: 'ready', value: total - 2, tone: 'success', label: 'Ready' },
+          { id: 'pending', value: 1, tone: 'warning', label: 'Pending', animated: true },
+          { id: 'spare', value: 1, tone: 'neutral', label: 'Spare' },
+          { id: 'unavailable', value: 0, tone: 'danger', label: 'Unavailable' },
+        ]} />
+      </Card>
+    </main>
+  )
+}
+
+export const InteractiveMeter: StoryObj<{ total: number }> = {
+  args: { total: 60 },
+  argTypes: { total: { options: [60, 1000], control: 'select' } },
+  render: ({ total }) => <InteractiveMeterDemo total={total} />,
+}
+
 export const Configuration: Story = {
   render: () => <main className="showcase visual-showcase"><h1>Configuration preview</h1><ConfigurationPanel /></main>,
 }

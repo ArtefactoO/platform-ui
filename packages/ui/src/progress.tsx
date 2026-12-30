@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from 'react'
+import { useId, useState, type ReactNode } from 'react'
 import { useUIStrings } from '@sintezza/platform-ui-core/i18n'
 import { Button } from './button'
 import { cn } from './cn'
@@ -56,7 +56,7 @@ export function ProgressBar({
 }
 
 export interface SegmentedMeterProps {
-  segments: readonly { id: string; value: number; tone: StatusTone; label?: string }[]
+  segments: readonly { id: string; value: number; tone: StatusTone; label?: string; animated?: boolean }[]
   label?: string
   showLegend?: boolean
   size?: 'sm' | 'md'
@@ -65,10 +65,13 @@ export interface SegmentedMeterProps {
   onSelect?: (id: string | null) => void
 }
 
+type MeterHover = { id: string; source: 'strip' | 'legend' }
+
 export function SegmentedMeter({
   segments, label, showLegend, size = 'md', className, selectedId, onSelect,
 }: SegmentedMeterProps) {
   const { t, locale } = useUIStrings()
+  const [hover, setHover] = useState<MeterHover | null>(null)
   const normalized = segments.map((segment, index) => ({
     ...segment,
     label: segment.label ?? t('meterSegment', { number: index + 1 }),
@@ -78,32 +81,44 @@ export function SegmentedMeter({
   const interactive = onSelect !== undefined
   const selectedSegment = interactive ? normalized.find(({ id }) => id === selectedId) : undefined
   const active = selectedSegment !== undefined
+  const visibleSegments = normalized.filter(({ value }) => value > 0)
+  const hoveredId = hover && interactive && (hover.source === 'strip' || showLegend !== false)
+    && visibleSegments.some(({ id }) => id === hover.id) ? hover.id : null
+  if (hover && hoveredId === null) setHover(null)
+
+  const clearHover = (id: string, source: MeterHover['source']) => {
+    setHover(previous => previous?.id === id && previous.source === source ? null : previous)
+  }
   const focusClass = 'focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-focus'
 
   return (
     <div role="group" aria-label={label ?? t('distribution')} className={cn('min-w-0', className)}>
-      <div aria-hidden={interactive ? undefined : true} className={cn('flex gap-px rounded-full', interactive ? 'min-h-6' : 'overflow-hidden bg-panel2', trackHeight[size])}>
-        {normalized.filter(({ value }) => value > 0).map(({ id, tone, value, label: name }) => interactive ? (
+      <div aria-hidden={interactive ? undefined : true} className={cn('flex rounded-full', interactive ? 'min-h-6' : 'gap-px overflow-hidden bg-panel2', trackHeight[size])}>
+        {visibleSegments.map(({ id, tone, value, label: name, animated }) => interactive ? (
           <button
             key={id}
             type="button"
             aria-label={name}
             aria-pressed={id === selectedId}
             onClick={() => onSelect(id === selectedId ? null : id)}
+            onMouseEnter={() => setHover({ id, source: 'strip' })}
+            onMouseLeave={() => clearHover(id, 'strip')}
+            onBlur={() => clearHover(id, 'strip')}
             ref={element => { if (element) element.style.flex = value / scale + ' 1 0%' }}
             className={cn(
-              'group flex min-w-0 cursor-pointer items-center rounded-sm outline-offset-1 first:rounded-l-full last:rounded-r-full',
+              'flex min-h-6 min-w-0 cursor-pointer items-center rounded-none outline-offset-1 first:rounded-l-full last:rounded-r-full',
               focusClass,
             )}
           >
             <span aria-hidden="true" className={cn(
-              'w-full rounded-[inherit] transition-[opacity,scale] ui-motion-reduce:transition-none',
+              'w-full rounded-[inherit] transition-opacity ui-motion-reduce:transition-none',
               trackHeight[size], statusFill[tone],
-              active && (id === selectedId ? 'scale-y-125' : 'opacity-70 group-hover:opacity-100'),
+              (active || hoveredId !== null) && (id === selectedId || id === hoveredId ? 'opacity-100' : active ? 'opacity-45' : 'opacity-55'),
+              animated === true && 'ui-meter-shimmer',
             )} />
           </button>
         ) : (
-          <span key={id} className={statusFill[tone]} style={{ flex: value / scale + ' 1 0%' }} />
+          <span key={id} className={cn(statusFill[tone], animated === true && 'ui-meter-shimmer')} style={{ flex: value / scale + ' 1 0%' }} />
         ))}
       </div>
       {onSelect && showLegend === false && selectedSegment?.value === 0 && (
@@ -115,13 +130,14 @@ export function SegmentedMeter({
         <ul role="list" className={(showLegend ?? interactive) ? 'mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted' : 'sr-only'}>
           {normalized.map(({ id, label: name, tone, value }) => {
             const selected = id === selectedId
+            const highlighted = hoveredId === id
             const content = <>
               <span aria-hidden="true" className={cn(
                 'size-1.5 shrink-0 rounded-full transition-opacity ui-motion-reduce:transition-none',
                 statusFill[tone],
-                active && !selected && 'opacity-60 group-hover:opacity-100',
+                active && !selected && !highlighted && 'opacity-60',
               )} />
-              <span>{name} <span className={cn('tabular-nums', (!active || selected) && 'text-text')}>{value.toLocaleString(locale)}</span></span>
+              <span>{name} <span className={cn('tabular-nums', (!active || selected || highlighted) && 'text-text')}>{value.toLocaleString(locale)}</span></span>
             </>
             const classes = 'inline-flex max-w-full items-center gap-1.5 [overflow-wrap:anywhere]'
             return interactive && showLegend !== false ? (
@@ -131,9 +147,15 @@ export function SegmentedMeter({
                   aria-pressed={selected}
                   disabled={value === 0 && !selected}
                   onClick={() => onSelect(selected ? null : id)}
+                  onMouseEnter={value > 0 ? () => setHover({ id, source: 'legend' }) : undefined}
+                  onMouseLeave={() => clearHover(id, 'legend')}
+                  onBlur={() => clearHover(id, 'legend')}
                   className={cn(
-                    classes, focusClass, 'group min-h-6 rounded px-1 hover:bg-hover hover:text-text',
-                    selected && 'bg-selected font-medium text-text ring-1 ring-line-strong',
+                    classes, focusClass, 'min-h-6 cursor-pointer rounded px-1 disabled:cursor-not-allowed disabled:opacity-50',
+                    selected
+                      ? 'bg-selected font-medium text-text ring-1 ring-line-strong'
+                      : 'enabled:hover:bg-panel2 enabled:hover:ring-1 enabled:hover:ring-line enabled:hover:text-text',
+                    !selected && highlighted && 'bg-panel2 ring-1 ring-line text-text',
                   )}
                 >
                   {content}

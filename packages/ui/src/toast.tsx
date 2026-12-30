@@ -56,9 +56,11 @@ type ToastItem = ToastOptions & {
   lifetime: { total: number; remaining: number } | null
 }
 
+type DismissReason = 'dismiss' | 'expire' | 'complete'
+
 interface ToastContextValue {
   show: (options: ToastOptions) => string
-  /** Close the toast and remove its persistent keepOpen entry from notification history. */
+  /** Close the toast, mark its history entry read and remove its actions. */
   dismiss: (id: string) => void
   dismissAll: () => void
 }
@@ -100,14 +102,20 @@ const subscribeToEmptyFeed = () => () => {}
 
 function createNotificationHistory() {
   const listeners = new Set<() => void>()
+  let visibleIds: ReadonlySet<string> = new Set()
 
-  function update(entries: readonly NotificationEntry[]) {
-    snapshot = { entries, unreadCount: entries.filter(entry => !entry.read).length, markAllRead, clearHistory }
+  function update(entries: readonly NotificationEntry[], nextVisibleIds = visibleIds) {
+    visibleIds = nextVisibleIds
+    const unreadCount = entries.filter(entry => !entry.read && !visibleIds.has(entry.id)).length
+    if (entries === snapshot.entries && unreadCount === snapshot.unreadCount) return
+    snapshot = { entries, unreadCount, markAllRead, clearHistory }
     listeners.forEach(listener => listener())
   }
 
   function markAllRead() {
-    if (snapshot.unreadCount) update(snapshot.entries.map(entry => entry.read ? entry : { ...entry, read: true }))
+    if (snapshot.entries.some(entry => !entry.read)) {
+      update(snapshot.entries.map(entry => entry.read ? entry : { ...entry, read: true }))
+    }
   }
 
   const clearHistory: NotificationFeed['clearHistory'] = (options) => {
@@ -127,25 +135,31 @@ function createNotificationHistory() {
     },
     getSnapshot: () => snapshot,
     getInitialSnapshot: () => initialSnapshot,
-    record(entry: NotificationEntry, limit: number) {
-      update([entry, ...snapshot.entries.filter(candidate => candidate.id !== entry.id)].slice(0, limit))
+    syncVisible(ids: ReadonlySet<string>, limit: number) {
+      const entries = snapshot.entries
+      update(entries.length > limit ? entries.slice(0, limit) : entries, ids)
     },
-    removePersistentActionEntry(id: string) {
-      if (snapshot.entries.some(entry => entry.id === id && entry.persistent && entry.actions.some(action => action.keepOpen === true))) {
-        update(snapshot.entries.filter(entry => entry.id !== id))
+    record(entry: NotificationEntry, limit: number, ids: ReadonlySet<string>) {
+      update([entry, ...snapshot.entries.filter(candidate => candidate.id !== entry.id)].slice(0, limit), ids)
+    },
+    markRead(id: string) {
+      if (snapshot.entries.some(entry => entry.id === id && !entry.read)) {
+        update(snapshot.entries.map(entry => entry.id === id ? { ...entry, read: true } : entry))
       }
     },
-    removeActions(ids: ReadonlySet<string>) {
-      const shouldPrune = (entry: NotificationEntry) =>
-        ids.has(entry.id) && entry.actions.some(action => !entry.persistent || action.keepOpen !== true)
-      if (snapshot.entries.some(shouldPrune)) {
-        update(snapshot.entries.map(entry => shouldPrune(entry)
-          ? { ...entry, actions: entry.persistent ? entry.actions.filter(action => action.keepOpen === true) : [] }
-          : entry))
-      }
-    },
-    limit(size: number) {
-      if (snapshot.entries.length > size) update(snapshot.entries.slice(0, size))
+    settle(ids: ReadonlySet<string>, reason: DismissReason, visible: ReadonlySet<string>) {
+      let changed = false
+      const entries = snapshot.entries.map(entry => {
+        if (!ids.has(entry.id)) return entry
+        const read = reason !== 'expire' || entry.read
+        const actions = reason !== 'complete' && entry.persistent
+          ? entry.actions.filter(action => action.keepOpen === true)
+          : []
+        if (read === entry.read && actions.length === entry.actions.length) return entry
+        changed = true
+        return { ...entry, read, actions }
+      })
+      update(changed ? entries : snapshot.entries, visible)
     },
   }
 }
@@ -184,10 +198,10 @@ function ToastActionButton({ variant = 'outline', children, className, ...props 
       className={cn('group h-auto min-h-7 p-0 hover:bg-transparent focus-visible:outline-none', className)}
     >
       <span className={cn(
-        'inline-flex max-w-full items-center gap-1 rounded text-xs font-medium leading-4 whitespace-normal [overflow-wrap:anywhere] group-focus-visible:outline-2 group-focus-visible:outline-offset-1 group-focus-visible:outline-focus',
+        'inline-flex max-w-full items-center gap-1 rounded-md text-xs font-medium leading-4 whitespace-normal [overflow-wrap:anywhere] group-focus-visible:outline-2 group-focus-visible:outline-offset-1 group-focus-visible:outline-focus',
         variant === 'outline'
-          ? 'border border-line bg-panel2 px-2.5 py-1 text-text group-hover:bg-hover group-active:bg-selected'
-          : 'px-2 py-1 text-muted group-hover:text-text',
+          ? 'border border-control bg-transparent px-2.5 py-1 text-text group-hover:border-control-hover group-hover:bg-panel2 group-active:bg-selected'
+          : 'px-2 py-1 text-muted group-hover:bg-panel2 group-hover:text-text group-active:bg-selected',
       )}>{children}</span>
     </Button>
   )
@@ -197,13 +211,15 @@ interface ToastCardProps {
   item: ToastItem
   visible: boolean
   onDismiss: (item: ToastItem) => void
+  onExpire: (item: ToastItem) => void
+  onAction: (item: ToastItem, action: ToastAction) => void
 }
 
 function ToastEntry({ visible, ...card }: ToastCardProps) {
   return visible ? <ToastCard {...card} /> : null
 }
 
-function ToastCard({ item, onDismiss }: Omit<ToastCardProps, 'visible'>) {
+function ToastCard({ item, onDismiss, onExpire, onAction }: Omit<ToastCardProps, 'visible'>) {
   const { t } = useUIStrings()
   const isPresent = useIsPresent()
   const reducedMotion = useReducedMotion()
@@ -240,7 +256,7 @@ function ToastCard({ item, onDismiss }: Omit<ToastCardProps, 'visible'>) {
       if (remaining > 0) {
         timeout = setTimeout(expire, Math.min(Math.ceil(remaining), MAX_TIMEOUT))
       } else {
-        onDismiss(item)
+        onExpire(item)
       }
     }
     expire()
@@ -254,7 +270,7 @@ function ToastCard({ item, onDismiss }: Omit<ToastCardProps, 'visible'>) {
       animation?.stop()
       lifetime.remaining = Math.max(0, deadline - performance.now())
     }
-  }, [item, lifetime, onDismiss, paused, countdown, reducedMotion])
+  }, [item, lifetime, onExpire, paused, countdown, reducedMotion])
 
   const tone = item.tone ?? 'info'
   const { Icon, text, progress: progressColor } = TONES[tone]
@@ -266,12 +282,9 @@ function ToastCard({ item, onDismiss }: Omit<ToastCardProps, 'visible'>) {
     <ToastActionButton
       key={index}
       variant={action.variant}
-      className={inlineAction ? 'max-w-[45%]' : 'max-w-full'}
+      className={inlineAction ? 'max-w-[45%] shrink-0' : 'max-w-full'}
       disabled={!isPresent}
-      onClick={() => {
-        action.onAct()
-        if (!action.keepOpen) onDismiss(item)
-      }}
+      onClick={() => onAction(item, action)}
     >
       {action.label}
     </ToastActionButton>
@@ -428,6 +441,11 @@ export interface ToastProviderProps {
   keepHistory?: boolean | number
 }
 
+function SyncToastHistory({ sync }: { sync: () => void }) {
+  useLayoutEffect(sync, [sync])
+  return null
+}
+
 export function ToastProvider({ children, position = 'top-right', maxVisible = 3, keepHistory = false }: ToastProviderProps) {
   const { t } = useUIStrings()
   const [items, setItems] = useState<ToastItem[]>([])
@@ -435,40 +453,64 @@ export function ToastProvider({ children, position = 'top-right', maxVisible = 3
     ? Math.max(0, Math.floor(keepHistory)) : 0
   const historyEnabled = historyLimit > 0
   const history = useMemo(() => historyEnabled ? createNotificationHistory() : null, [historyEnabled])
-  useEffect(() => {
-    history?.limit(historyLimit)
-  }, [history, historyLimit])
+  const historyRef = useRef(history)
+  const historyLimitRef = useRef(historyLimit)
   const prefix = useId()
   const nextId = useRef(1)
 
   const currentItems = useRef<ToastItem[]>([])
+  const visibleLimit = Math.max(0, Math.floor(maxVisible)) || 0
+  const visibleCountRef = useRef(visibleLimit)
+  const getVisibleIds = useCallback(() => new Set(
+    currentItems.current.slice(0, visibleCountRef.current).map(item => item.id),
+  ), [])
 
-  const dismissMatching = useCallback((matches: (item: ToastItem) => boolean, completedId?: string) => {
+  const syncHistory = useCallback(() => {
+    historyRef.current = history
+    historyLimitRef.current = historyLimit
+    visibleCountRef.current = visibleLimit
+    historyRef.current?.syncVisible(getVisibleIds(), historyLimitRef.current)
+  }, [getVisibleIds, history, historyLimit, visibleLimit])
+
+  const dismissMatching = useCallback((
+    matches: (item: ToastItem) => boolean, reason: DismissReason, completedId?: string,
+  ) => {
     const removed = currentItems.current.filter(matches)
     if (removed.length) {
       currentItems.current = currentItems.current.filter((item) => !matches(item))
       setItems(currentItems.current)
     }
-    if (completedId !== undefined) history?.removePersistentActionEntry(completedId)
-    if (!removed.length) return
-    history?.removeActions(new Set(removed.map(item => item.id)))
+    if (removed.length || completedId !== undefined) {
+      const ids = completedId === undefined ? removed.map(item => item.id) : [completedId]
+      historyRef.current?.settle(new Set(ids), reason, getVisibleIds())
+    }
     const errors: unknown[] = []
     for (const item of removed) {
       try { item.onDismiss?.() } catch (error) { errors.push(error) }
     }
     if (errors.length === 1) throw errors[0]
     if (errors.length > 1) throw new AggregateError(errors, 'Toast dismissal callbacks failed')
-  }, [history])
+  }, [getVisibleIds])
 
   const dismiss = useCallback((id: string) => {
-    dismissMatching((item) => item.id === id, id)
+    dismissMatching((item) => item.id === id, 'complete', id)
   }, [dismissMatching])
 
   const dismissItem = useCallback((item: ToastItem) => {
-    dismissMatching((candidate) => candidate === item)
+    dismissMatching((candidate) => candidate === item, 'dismiss')
   }, [dismissMatching])
 
-  const dismissAll = useCallback(() => dismissMatching(() => true), [dismissMatching])
+  const expireItem = useCallback((item: ToastItem) => {
+    dismissMatching((candidate) => candidate === item, 'expire')
+  }, [dismissMatching])
+
+  const dismissAll = useCallback(() => dismissMatching(() => true, 'dismiss'), [dismissMatching])
+
+  const runAction = useCallback((item: ToastItem, action: ToastAction) => {
+    historyRef.current?.markRead(item.id)
+    action.onAct()
+    if (!action.keepOpen) dismissItem(item)
+  }, [dismissItem])
 
   const show = useCallback((options: ToastOptions) => {
     const id = options.id ?? `toast-${prefix}-${nextId.current++}`
@@ -481,17 +523,18 @@ export function ToastProvider({ children, position = 'top-right', maxVisible = 3
       ? current.map((candidate) => candidate.id === id ? item : candidate)
       : [item, ...current]
     setItems(currentItems.current)
+    const history = historyRef.current
     if (history) {
       const actions = [...(item.action ? [item.action] : []), ...(item.actions ?? [])].map(action => {
         const feedAction: ToastAction = {
           ...action,
           onAct: () => {
+            if (history !== historyRef.current) return
             const available = persistent && action.keepOpen === true
               ? history.getSnapshot().entries.find(entry => entry.id === id)?.actions.includes(feedAction)
               : currentItems.current.includes(item)
             if (!available) return
-            action.onAct()
-            if (!action.keepOpen) dismissItem(item)
+            runAction(item, action)
           },
         }
         return feedAction
@@ -505,17 +548,19 @@ export function ToastProvider({ children, position = 'top-right', maxVisible = 3
         persistent,
         actions,
       }
-      history.record(entry, historyLimit)
+      history.record(entry, historyLimitRef.current, getVisibleIds())
     }
     return id
-  }, [dismissItem, history, historyLimit, prefix])
+  }, [getVisibleIds, prefix, runAction])
 
   const value = useMemo(() => ({ show, dismiss, dismissAll }), [show, dismiss, dismissAll])
-  const visibleCount = Math.min(items.length, Math.max(0, Math.floor(maxVisible)) || 0)
+  const visibleCount = Math.min(items.length, visibleLimit)
   const overflow = items.length - visibleCount
 
   return (
     <ToastContext.Provider value={value}>
+      {/* Commit the history settings before consumers run their layout effects. */}
+      <SyncToastHistory sync={syncHistory} />
       <NotificationFeedContext.Provider value={history}>{children}</NotificationFeedContext.Provider>
       <div
         className={cn('pointer-events-none fixed z-(--ui-z-toast) -mx-2 -mt-2 -mb-4 flex items-center gap-2 overflow-y-auto overscroll-contain px-2 pt-2 pb-4 sm:w-[25rem]', POSITIONS[position])}
@@ -526,7 +571,8 @@ export function ToastProvider({ children, position = 'top-right', maxVisible = 3
       >
         <AnimatePresence initial={false}>
           {items.map((item, index) => (
-            <ToastEntry key={item.id} item={item} visible={index < visibleCount} onDismiss={dismissItem} />
+            <ToastEntry key={item.id} item={item} visible={index < visibleCount}
+              onDismiss={dismissItem} onExpire={expireItem} onAction={runAction} />
           ))}
         </AnimatePresence>
         {overflow > 0 && (

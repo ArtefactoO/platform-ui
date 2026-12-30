@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { useState } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 import {
@@ -226,26 +227,212 @@ it('toggles meter selection through the strip and legend, including clearing a s
   const strip = screen.getByRole('button', { name: /^Ready$/ })
   const zero = screen.getByRole('button', { name: 'Busy 0' })
   expect(zero).toBeDisabled()
-  strip.focus()
-  await userEvent.keyboard('{Enter}')
+  const user = userEvent.setup()
+  await user.tab()
+  expect(strip).toHaveFocus()
+  await user.keyboard('{Enter}')
   expect(onSelect).toHaveBeenLastCalledWith('ready')
   rerender(<SegmentedMeter segments={segments} selectedId="ready" onSelect={onSelect} />)
   const legend = screen.getByRole('button', { name: 'Ready 8' })
   expect(strip).toHaveAttribute('aria-pressed', 'true')
   expect(legend).toHaveAttribute('aria-pressed', 'true')
-  expect(strip.firstElementChild).toHaveClass('scale-y-125')
-  expect(strip.firstElementChild).not.toHaveClass('ring-text')
+  expect(strip.firstElementChild).toHaveClass('opacity-100')
+  expect(strip.firstElementChild).not.toHaveClass('scale-y-125', 'ring-text')
   expect(screen.getByRole('button', { name: 'Paused' }).firstElementChild)
-    .toHaveClass('opacity-70', 'group-hover:opacity-100')
+    .toHaveClass('opacity-45')
   expect(legend).toHaveClass('font-medium', 'ring-line-strong', 'focus-visible:outline-focus')
   expect(screen.getByRole('button', { name: 'Paused 4' }).firstElementChild).toHaveClass('opacity-60')
-  legend.focus()
-  await userEvent.keyboard(' ')
+  await user.tab()
+  await user.tab()
+  expect(legend).toHaveFocus()
+  await user.keyboard(' ')
   expect(onSelect).toHaveBeenLastCalledWith(null)
   rerender(<SegmentedMeter segments={segments} selectedId="busy" onSelect={onSelect} />)
   expect(zero).toBeEnabled()
   await userEvent.click(zero)
   expect(onSelect).toHaveBeenLastCalledWith(null)
+})
+
+it('cross-highlights the strip and legend before selection and while another segment is selected', async () => {
+  const segments = [
+    { id: 'ready', label: 'Ready', tone: 'success', value: 58 },
+    { id: 'pending', label: 'Pending', tone: 'warning', value: 1 },
+    { id: 'spare', label: 'Spare', tone: 'neutral', value: 1 },
+    { id: 'empty', label: 'Empty', tone: 'info', value: 0 },
+  ] as const
+  const onSelect = vi.fn()
+  const user = userEvent.setup()
+  const { container, rerender } = render(<main><SegmentedMeter segments={segments} onSelect={onSelect} /></main>)
+  const strip = screen.getByRole('button', { name: 'Pending' })
+  const legend = screen.getByRole('button', { name: 'Pending 1' })
+  const readyFill = screen.getByRole('button', { name: 'Ready' }).firstElementChild
+  const spareFill = screen.getByRole('button', { name: 'Spare' }).firstElementChild
+  for (const name of ['Ready', 'Pending', 'Spare']) {
+    const button = screen.getByRole('button', { name })
+    expect(button).toHaveClass('rounded-none', 'first:rounded-l-full', 'last:rounded-r-full',
+      'min-h-6', 'cursor-pointer', 'focus-visible:z-10', 'focus-visible:outline-2', 'focus-visible:outline-focus')
+    expect(button).not.toHaveClass('rounded-sm')
+    expect(button.firstElementChild).not.toHaveClass('scale-y-125')
+  }
+  expect(legend).toHaveClass('cursor-pointer', 'enabled:hover:bg-panel2', 'enabled:hover:ring-1',
+    'enabled:hover:ring-line', 'enabled:hover:text-text')
+  const zero = screen.getByRole('button', { name: 'Empty 0' })
+  expect(zero).toBeDisabled()
+  expect(zero).toHaveClass('disabled:cursor-not-allowed', 'disabled:opacity-50')
+  await user.hover(zero)
+  expect(readyFill).not.toHaveClass('opacity-55')
+  expect(zero).not.toHaveClass('ring-1')
+  for (const target of [strip, legend]) {
+    await user.hover(target)
+    expect(strip.firstElementChild).toHaveClass('opacity-100')
+    expect(readyFill).toHaveClass('opacity-55')
+    expect(spareFill).toHaveClass('opacity-55')
+    expect(legend).toHaveClass('bg-panel2', 'ring-1', 'ring-line', 'text-text')
+    await user.unhover(target)
+    expect(readyFill).not.toHaveClass('opacity-55')
+    expect(legend).not.toHaveClass('ring-1')
+  }
+
+  rerender(<main><SegmentedMeter segments={segments} selectedId="ready" onSelect={onSelect} /></main>)
+  await user.hover(legend)
+  expect(readyFill).toHaveClass('opacity-100')
+  expect(strip.firstElementChild).toHaveClass('opacity-100')
+  expect(spareFill).toHaveClass('opacity-45')
+  expect(legend).toHaveClass('ring-line')
+  act(() => { legend.focus(); legend.blur() })
+  expect(strip.firstElementChild).toHaveClass('opacity-45')
+  expect(legend).not.toHaveClass('ring-1')
+  expect(onSelect).not.toHaveBeenCalled()
+  expect((await axe(container)).violations).toEqual([])
+})
+
+const hoverSegments = [
+  { id: 'a', label: 'A', tone: 'success', value: 58 },
+  { id: 'b', label: 'B', tone: 'warning', value: 1 },
+  { id: 'c', label: 'C', tone: 'neutral', value: 1 },
+] as const
+
+it.each([
+  { change: 'the segment is removed', props: { segments: hoverSegments.slice(0, 2) } },
+  { change: 'the segment becomes zero', props: { segments: hoverSegments.map(segment =>
+    segment.id === 'c' ? { ...segment, value: 0 } : segment) } },
+  { change: 'the legend is hidden', props: { showLegend: false } },
+  { change: 'interaction is disabled', props: { onSelect: undefined } },
+])('clears hover when $change and keeps it cleared after restoration', async ({ props }) => {
+  const onSelect = vi.fn()
+  const user = userEvent.setup()
+  const { rerender } = render(<SegmentedMeter segments={hoverSegments} onSelect={onSelect} />)
+  const legend = screen.getByRole('button', { name: 'C 1' })
+  await user.hover(legend)
+  expect(screen.getByRole('button', { name: 'A' }).firstElementChild).toHaveClass('opacity-55')
+  expect(legend).toHaveClass('ring-line')
+
+  rerender(<SegmentedMeter segments={hoverSegments} onSelect={onSelect} {...props} />)
+  const currentFill = screen.queryByRole('button', { name: 'A' })?.firstElementChild
+  if (currentFill) expect(currentFill).not.toHaveClass('opacity-55')
+  if (!legend.isConnected) await user.hover(document.body)
+  rerender(<SegmentedMeter segments={hoverSegments} onSelect={onSelect} />)
+
+  for (const name of ['A', 'B', 'C']) {
+    const fill = screen.getByRole('button', { name }).firstElementChild
+    expect(fill).not.toHaveClass('opacity-55')
+    expect(fill).not.toHaveClass('opacity-100')
+  }
+  expect(screen.getByRole('button', { name: 'C 1' })).not.toHaveClass('ring-line')
+})
+
+it('preserves hover as the value changes and when Tab blurs a neighboring button', async () => {
+  const onSelect = vi.fn()
+  const user = userEvent.setup()
+  const { rerender } = render(<SegmentedMeter segments={hoverSegments} onSelect={onSelect} />)
+  const stripA = screen.getByRole('button', { name: 'A' })
+  const stripB = screen.getByRole('button', { name: 'B' })
+  await user.tab()
+  expect(stripA).toHaveFocus()
+  await user.hover(screen.getByRole('button', { name: 'B 1' }))
+
+  const updated = hoverSegments.map(segment => segment.id === 'b' ? { ...segment, value: 2 } : segment)
+  rerender(<SegmentedMeter segments={updated} onSelect={onSelect} />)
+  const legendB = screen.getByRole('button', { name: 'B 2' })
+  expect(legendB).toHaveClass('ring-line')
+  expect(stripA.firstElementChild).toHaveClass('opacity-55')
+
+  await user.tab()
+  expect(stripB).toHaveFocus()
+  expect(legendB).toHaveClass('ring-line')
+  expect(stripA.firstElementChild).toHaveClass('opacity-55')
+  expect(stripB.firstElementChild).toHaveClass('opacity-100')
+})
+
+it('keeps the hover on the second segment as two clicks select it and then clear selection', async () => {
+  function ControlledMeter() {
+    const [selectedId, setSelectedId] = useState<string | null>(null)
+    return <SegmentedMeter segments={hoverSegments} selectedId={selectedId} onSelect={setSelectedId} />
+  }
+
+  const user = userEvent.setup()
+  render(<ControlledMeter />)
+  const legendA = screen.getByRole('button', { name: 'A 58' })
+  const legendB = screen.getByRole('button', { name: 'B 1' })
+  const stripA = screen.getByRole('button', { name: 'A' })
+  const stripB = screen.getByRole('button', { name: 'B' })
+
+  await user.click(legendA)
+  expect(legendA).toHaveAttribute('aria-pressed', 'true')
+  await user.hover(legendB)
+  expect(stripA.firstElementChild).toHaveClass('opacity-100')
+  expect(stripB.firstElementChild).toHaveClass('opacity-100')
+
+  await user.click(legendB)
+  expect(legendB).toHaveAttribute('aria-pressed', 'true')
+  await user.click(legendB)
+  expect(legendB).toHaveAttribute('aria-pressed', 'false')
+  expect(legendB).toHaveClass('ring-line')
+  expect(stripA.firstElementChild).toHaveClass('opacity-55')
+  expect(stripB.firstElementChild).toHaveClass('opacity-100')
+})
+
+it('retains the active source as hover moves between the strip and legend of the same segment', async () => {
+  const user = userEvent.setup()
+  render(<SegmentedMeter segments={hoverSegments} onSelect={vi.fn()} />)
+  const stripA = screen.getByRole('button', { name: 'A' })
+  const stripB = screen.getByRole('button', { name: 'B' })
+  const legendB = screen.getByRole('button', { name: 'B 1' })
+
+  for (const [from, to] of [[stripB, legendB], [legendB, stripB]]) {
+    act(() => from.focus())
+    await user.hover(from)
+    await user.hover(to)
+    expect(legendB).toHaveClass('ring-line')
+
+    // A late event from the previous source must preserve hover on the new source.
+    fireEvent.mouseOut(from, { relatedTarget: document.body })
+    act(() => from.blur())
+    expect(stripA.firstElementChild).toHaveClass('opacity-55')
+    expect(stripB.firstElementChild).toHaveClass('opacity-100')
+    expect(legendB).toHaveClass('ring-line')
+
+    await user.hover(document.body)
+    expect(legendB).not.toHaveClass('ring-line')
+    expect(stripA.firstElementChild).not.toHaveClass('opacity-55')
+  }
+})
+
+it.each([false, true])('opts segments into shimmer only with a positive value (interactive: %s)', interactive => {
+  const segments = [
+    { id: 'active', label: 'Active', tone: 'info', value: 58, animated: true },
+    { id: 'static', label: 'Static', tone: 'neutral', value: 1, animated: false },
+    { id: 'unspecified', tone: 'neutral', value: 1 },
+    { id: 'untyped', tone: 'neutral', value: 1, animated: 'false' as unknown as boolean },
+    { id: 'empty', tone: 'neutral', value: 0, animated: true },
+    { id: 'negative', tone: 'neutral', value: -1, animated: true },
+  ] as const
+  const { container, rerender } = render(<SegmentedMeter segments={segments} onSelect={interactive ? vi.fn() : undefined} />)
+  const shimmer = container.querySelectorAll('.ui-meter-shimmer')
+  expect(shimmer).toHaveLength(1)
+  if (interactive) expect(screen.getByRole('button', { name: 'Active' }).firstElementChild).toBe(shimmer[0])
+  rerender(<SegmentedMeter segments={segments.slice(1)} onSelect={interactive ? vi.fn() : undefined} />)
+  expect(container.querySelector('.ui-meter-shimmer')).toBeNull()
 })
 
 it('keeps a reset available for a selected zero meter segment with the legend hidden', async () => {

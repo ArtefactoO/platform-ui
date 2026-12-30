@@ -371,6 +371,13 @@ describe('shared motion token contract', () => {
     expect(reducedRule).not.toMatch(/\*::before|transition-duration/)
   })
 
+  it('loops the segmented meter shimmer and hides it with reduced motion', () => {
+    const shimmer = baseCss.slice(baseCss.indexOf('.ui-meter-shimmer {'), baseCss.indexOf('.ui-status-pulse {'))
+    expect(shimmer).toContain('overflow: hidden;')
+    expect(shimmer).toMatch(/&::after\s*\{[^{}]*animation: ui-shimmer 2\.4s ease-in-out infinite;/)
+    expect(shimmer).toMatch(/@variant ui-motion-reduce\s*\{\s*&::after \{ display: none; \}/)
+  })
+
   it('only fades the selected tab panel and disables the fade with reduced motion', () => {
     expect(baseCss).toMatch(/\.ui-tabs-content\[data-state='active'\]\s*\{\s*animation: ui-tabs-in 110ms var\(--ease-feedback\);\s*\}/)
     expect(baseCss).toMatch(/@keyframes ui-tabs-in\s*\{\s*from \{ opacity: 0\.92; \}\s*to \{ opacity: 1; \}\s*\}/)

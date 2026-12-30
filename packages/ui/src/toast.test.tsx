@@ -399,6 +399,20 @@ describe('уведомления о ходе операции', () => {
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
   })
 
+  it.each(['outline', 'ghost'] as const)('сохраняет компактное действие %s и ограничивает его ширину', (variant) => {
+    const toast = setupToast()
+    act(() => toast.show({ title: 'Операция завершена', action: { label: 'Открыть', onAct: vi.fn(), variant } }))
+    const action = screen.getByRole('button', { name: 'Открыть' })
+    expect(action).toHaveClass('min-h-7', 'max-w-[45%]', 'shrink-0')
+    expect(action.firstElementChild).toHaveClass('rounded-md', 'group-hover:bg-panel2', 'group-active:bg-selected',
+      'group-focus-visible:outline-focus')
+    if (variant === 'outline') {
+      expect(action.firstElementChild).toHaveClass('border-control', 'bg-transparent', 'group-hover:border-control-hover')
+    } else {
+      expect(action.firstElementChild).toHaveClass('text-muted', 'group-hover:text-text')
+    }
+  })
+
   it('приостанавливает отсчет, пока детали открыты, и сохраняет остаток', () => {
     vi.useFakeTimers()
     const toast = setupToast(undefined, undefined, 'en')
