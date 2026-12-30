@@ -6,6 +6,8 @@ import { axe } from 'vitest-axe'
 import { AppShell, SidebarBrand, SidebarNav } from './app-shell'
 import { AppSwitcher, type AppSwitcherItem } from './app-switcher'
 import { AccountMenu } from './account-menu'
+import { Drawer } from './drawer'
+import { SaveBar } from './save-bar'
 import { SidebarSearchTrigger } from './sidebar-search-trigger'
 import { useToastTopOffset } from './use-toast-top-offset'
 
@@ -21,6 +23,71 @@ afterEach(() => {
 })
 
 describe('AppShell', () => {
+  it('updates page clearance on save bar resize and removes it on close or unmount', () => {
+    let height = 59.6
+    let resize = () => {}
+    const disconnect = vi.fn()
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(() => new DOMRect(0, 0, 300, height))
+    vi.stubGlobal('ResizeObserver', class {
+      constructor(onResize: () => void) { resize = onResize }
+      observe() {}
+      disconnect = disconnect
+    })
+    const fixture = (open: boolean, mounted = true) => (
+      <AppShell>{mounted && <SaveBar open={open} onSave={() => {}} />}</AppShell>
+    )
+    const { container, rerender } = render(fixture(false))
+    const shell = container.querySelector<HTMLElement>('[data-slot="app-shell"]')!
+    const clearance = () => shell.style.getPropertyValue('--ui-save-bar-clearance')
+    expect(clearance()).toBe('')
+    rerender(fixture(true))
+    expect(clearance()).toBe('calc(60px + var(--ui-save-bar-bottom) + 1rem)')
+
+    height = 114
+    resize()
+    expect(clearance()).toBe('calc(114px + var(--ui-save-bar-bottom) + 1rem)')
+    rerender(fixture(false))
+    expect(clearance()).toBe('')
+    expect(disconnect).toHaveBeenCalledOnce()
+
+    rerender(fixture(true))
+    expect(clearance()).toContain('114px')
+    rerender(fixture(true, false))
+    expect(clearance()).toBe('')
+    expect(disconnect).toHaveBeenCalledTimes(2)
+  })
+
+  it('clears page and document clearance when both save bars start exiting together', () => {
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      return new DOMRect(0, 0, 300, this.classList.contains('modal-save') ? 140 : 60)
+    })
+    const fixture = (pageOpen: boolean, modalOpen: boolean) => (
+      <AppShell>
+        <SaveBar open={pageOpen} onSave={() => {}} />
+        <Drawer open onClose={() => {}} title="Settings">
+          <SaveBar open={modalOpen} onSave={() => {}} className="modal-save" />
+        </Drawer>
+      </AppShell>
+    )
+    const { container, rerender } = render(fixture(true, true))
+    const shell = container.querySelector<HTMLElement>('[data-slot="app-shell"]')!
+    const root = document.documentElement
+    const height = () => root.style.getPropertyValue('--ui-save-bar-height')
+    const clearance = () => shell.style.getPropertyValue('--ui-save-bar-clearance')
+    expect(height()).toBe('140px')
+    expect(clearance()).toContain('60px')
+    rerender(fixture(true, false))
+    expect(height()).toBe('60px')
+    rerender(fixture(true, true))
+    expect(height()).toBe('140px')
+
+    rerender(fixture(false, false))
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    expect(height()).toBe('')
+    expect(clearance()).toBe('')
+    expect(root.style.getPropertyValue('--ui-save-bar-clearance')).toBe('')
+  })
+
   it('combines the sidebar brand and switcher with a separate action, then closes the drawer on selection', async () => {
     const user = userEvent.setup()
     const onSelect = vi.fn()
@@ -612,7 +679,7 @@ it('pins the optional search between the header and scrollable navigation on des
   const mobileSearch = drawer.querySelector('[data-slot="drawer-header"]')?.nextElementSibling
   expect(mobileSearch).toHaveAttribute('data-slot', 'app-shell-sidebar-search')
   expect(mobileSearch).toHaveClass('scrollbar-gutter-stable', 'px-4')
-  expect(mobileSearch?.nextElementSibling).toHaveClass('scrollbar-gutter-stable', 'p-4')
+  expect(mobileSearch?.nextElementSibling).toHaveClass('scrollbar-gutter-stable', 'px-4', 'pt-4', 'pb-[var(--ui-modal-body-pb,1rem)]')
   expect(mobileSearch?.nextElementSibling).toHaveAttribute('data-slot', 'drawer-body')
   await user.click(within(drawer).getByRole('button', { name: 'Search mobile' }))
   expect(screen.queryByRole('dialog', { name: 'Навигация' })).not.toBeInTheDocument()

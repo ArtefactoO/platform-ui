@@ -11,6 +11,7 @@ import { checkReview } from './browser/review-checks.mjs'
 import { checkRegressions } from './browser/regression-checks.mjs'
 import { checkSetup } from './browser/setup-checks.mjs'
 import { checkTargets } from './browser/target-checks.mjs'
+import { checkSaveBarClearance } from './browser/clearance-checks.mjs'
 import { checkChartResize, checkCharts } from './browser/charts-checks.mjs'
 import { checkPatch } from './browser/patch-checks.mjs'
 import { checkTourDesign, checkTourHandoff } from './browser/tour-design-checks.mjs'
@@ -25,7 +26,9 @@ const output = await mkdtemp(resolve(support, 'chromium-'))
 const require = createRequire(import.meta.resolve('vitest-axe'))
 const axe = await readFile(require.resolve('axe-core/axe.min.js'))
 const themeInit = await readFile(new URL('../packages/core/dist/theme-init.js', import.meta.url))
-const root = fileURLToPath(new URL('./browser/', import.meta.url))
+const clearanceOnly = process.env.PLATFORM_BROWSER_CLEARANCE_ONLY === '1'
+const root = fileURLToPath(new URL(clearanceOnly ? './browser/clearance/' : './browser/', import.meta.url))
+const plugins = clearanceOnly ? [(await import('@tailwindcss/vite')).default()] : []
 const mark = '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect x="4" y="4" width="56" height="56" rx="8" fill="gray"/></svg>'
 const csp = "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'"
 const types = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.woff2': 'font/woff2', '.svg': 'image/svg+xml' }
@@ -450,7 +453,7 @@ try {
   for (const version of ['18', '19']) {
     directory = join(output, version)
     await build({
-      root, configFile: false, logLevel: 'error',
+      root, configFile: false, logLevel: 'error', plugins,
       resolve: version === '18' ? {
         alias: {
           react: resolve(runtime18, 'react'),
@@ -463,6 +466,12 @@ try {
     await writeFile(join(directory, 'axe.js'), axe)
     await writeFile(join(directory, 'mark.svg'), mark)
     for (const mode of ['light', 'dark']) {
+      if (clearanceOnly) {
+        for (const width of [360, 1440]) {
+          await checkSaveBarClearance({ browser, newPage, assertClean, version, mode, width })
+        }
+        continue
+      }
       if (process.env.PLATFORM_BROWSER_TOUR_ONLY) {
         for (const width of [390, 1440]) {
           for (const palette of ['copper', 'graphite']) {

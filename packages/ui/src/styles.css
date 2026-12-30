@@ -569,6 +569,25 @@ html {
   scroll-padding-bottom: max(6rem, calc(var(--ui-save-bar-height, 0px) + var(--ui-save-bar-bottom) + 0.5rem));
 }
 
+[data-slot='save-bar'] {
+  --ui-save-bar-inset: var(--ui-save-bar-bottom);
+  --ui-save-bar-diff-reserve: 8rem;
+}
+
+[data-slot='save-bar'][data-placement='drawer'] {
+  --ui-save-bar-inset: max(0.75rem, env(safe-area-inset-bottom));
+}
+
+[data-slot='dialog-content'] > [data-slot='modal-save-bar'] > [data-slot='save-bar'] {
+  /* Dialog top (1rem), both overlay gaps (1.25rem), and a visible form row (6.5rem). */
+  --ui-save-bar-diff-reserve: 8.75rem;
+}
+
+[data-slot='save-bar-diff'] {
+  max-height: max(0px, min(50dvh, 24rem,
+    calc(100dvh - var(--ui-save-bar-inset) - var(--ui-save-bar-fixed-height, 0px) - var(--ui-save-bar-diff-reserve))));
+}
+
 [data-slot='save-bar'][data-tone='danger'] {
   border-color: var(--danger);
 }
@@ -610,34 +629,40 @@ html {
   contain: inline-size;
 }
 
-[data-slot='dialog-content']:has(> [data-slot='modal-save-bar'] > *)
-  > [data-slot='dialog-panel'] > [data-slot='dialog-body'],
-[data-slot='app-shell']:has([data-slot='save-bar']) [data-slot='app-shell-main'],
-[data-slot='drawer-body']:has([data-slot='save-bar']),
-[data-slot='drawer-content']:has(> [data-slot='modal-save-bar'] > *)
-  > [data-slot='drawer-panel'] > [data-slot='drawer-body'] {
-  padding-bottom: max(4.75rem, env(safe-area-inset-bottom), calc(var(--ui-save-bar-height, 0px) + var(--ui-save-bar-bottom) + 0.5rem));
+[data-slot='app-shell-main'] {
+  --ui-app-shell-main-pb: 0.75rem;
+  padding-block-end: max(var(--ui-app-shell-main-pb), var(--ui-app-shell-clearance, 0px));
+  scroll-padding-block-end: var(--ui-app-shell-clearance, auto);
 }
 
-[data-slot='dialog-content']:has(> [data-slot='modal-save-bar'] > *)
-  > [data-slot='dialog-panel'] > [data-slot='dialog-body'],
-[data-slot='drawer-body']:has([data-slot='save-bar']),
-[data-slot='drawer-content']:has(> [data-slot='modal-save-bar'] > *)
-  > [data-slot='drawer-panel'] > [data-slot='drawer-body'] {
-  scroll-padding-bottom: max(6rem, calc(var(--ui-save-bar-height, 0px) + var(--ui-save-bar-bottom) + 0.5rem));
+@media (width >= 640px) {
+  [data-slot='app-shell-main'] {
+    --ui-app-shell-main-pb: 1.25rem;
+  }
 }
 
-[data-slot='dialog-content']:has(> [data-slot='modal-save-bar'] > [data-slot='save-bar']) {
+[data-slot='app-shell']:has([data-slot='save-bar'][data-placement='floating']:not([inert], :is([role='dialog'], [role='alertdialog'], dialog) *))
+  [data-slot='app-shell-main'] {
+  --ui-app-shell-clearance: var(--ui-save-bar-clearance, calc(var(--ui-save-bar-bottom) + 6.5rem));
+}
+
+[data-slot='drawer-body']:has([data-slot='save-bar']:not([inert])),
+[data-slot='drawer-content']:has(> [data-slot='modal-save-bar'] > [data-slot='save-bar']:not([inert]))
+  > [data-slot='drawer-panel'] > [data-slot='drawer-body'] {
+  --ui-modal-body-pb: max(4.75rem, calc(var(--ui-save-bar-height, 0px) + var(--ui-save-bar-bottom) + 1rem));
+  scroll-padding-block-end: var(--ui-modal-body-pb);
+}
+
+[data-slot='dialog-content']:has(> [data-slot='modal-save-bar'] > [data-slot='save-bar']:not([inert])) {
   --ui-dialog-bottom: calc(var(--ui-save-bar-height, 0px) + var(--ui-save-bar-bottom) + 0.75rem);
   top: 1rem;
   bottom: var(--ui-dialog-bottom);
   max-height: max(0px, calc(100dvh - var(--ui-dialog-bottom) - 1rem));
 }
 
-[data-slot='drawer-content']:has(> [data-slot='modal-save-bar'] > [data-placement='drawer'])
+[data-slot='drawer-content']:has(> [data-slot='modal-save-bar'] > [data-placement='drawer']:not([inert]))
   > [data-slot='drawer-panel'] > [data-slot='drawer-body'] {
-  padding-bottom: calc(var(--ui-save-bar-height, 0px) + max(0.75rem, env(safe-area-inset-bottom)) + 1rem);
-  scroll-padding-bottom: calc(var(--ui-save-bar-height, 0px) + max(0.75rem, env(safe-area-inset-bottom)) + 1rem);
+  --ui-modal-body-pb: calc(var(--ui-save-bar-height, 0px) + max(0.75rem, env(safe-area-inset-bottom)) + 1rem);
 }
 
 @media (width < 1024px) {
@@ -650,12 +675,7 @@ html {
   }
 
   [data-slot='app-shell']:has(> [data-slot='mobile-bottom-nav']) [data-slot='app-shell-main'] {
-    padding-bottom: calc(var(--ui-bottom-nav-height) + 1.25rem);
-  }
-
-  [data-slot='app-shell']:has(> [data-slot='mobile-bottom-nav']):has([data-slot='save-bar']) [data-slot='app-shell-main'] {
-    padding-bottom: max(calc(var(--ui-bottom-nav-height) + 1.25rem),
-      calc(var(--ui-save-bar-height, 0px) + var(--ui-save-bar-bottom) + 0.5rem));
+    --ui-app-shell-main-pb: calc(var(--ui-bottom-nav-height) + 1.25rem);
   }
 
   :root:has([data-slot='mobile-bottom-nav']) [data-slot='toast-viewport'] {

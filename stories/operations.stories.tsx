@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import { useMemo, useState } from 'react'
 import {
   AnimatedNumber, Button, CommandPalette, DataTable, Drawer, FilterBar, SearchInput,
-  StatusBadge, Timeline, type StatusTone, type TimelineEntry,
+  StatusBadge, Timeline, type DrawerProps, type StatusTone, type TimelineEntry,
 } from '@sintezza/platform-ui-react'
 import { createI18n } from '@sintezza/platform-ui-react/i18n'
 import './showcase.css'
@@ -29,10 +29,10 @@ const { Provider, LanguageSelect } = createI18n({}, {
   storageKey: 'platform-ui-showcase-language', defaultLanguage: 'en',
 })
 
-function Operations() {
+function Operations({ drawerSize }: { drawerSize?: DrawerProps['size'] }) {
   const [query, setQuery] = useState('')
   const [view, setView] = useState<'all' | 'open'>('all')
-  const [selected, setSelected] = useState<EventRow | null>(null)
+  const [selected, setSelected] = useState<EventRow | null>(drawerSize === 'medium' ? fixture[0]! : null)
   const rows = fixture.filter(({ name, source, tone }) =>
     (view === 'all' || tone !== 'success') && `${name} ${source}`.toLowerCase().includes(query.trim().toLowerCase()),
   )
@@ -77,7 +77,7 @@ function Operations() {
           empty="No events match these filters."
           columns={columns}
         />
-        <Drawer open={selected !== null} onClose={() => setSelected(null)} title={selected?.name ?? 'Event'}>
+        <Drawer size={drawerSize} open={selected !== null} onClose={() => setSelected(null)} title={selected?.name ?? 'Event'}>
           <Timeline entries={entries} label="Event history" />
         </Drawer>
       </main>
@@ -87,3 +87,4 @@ function Operations() {
 
 export default { title: 'Operations/Event queue', component: Operations } satisfies Meta<typeof Operations>
 export const Default: StoryObj<typeof Operations> = {}
+export const MediumDrawer: StoryObj<typeof Operations> = { args: { drawerSize: 'medium' } }

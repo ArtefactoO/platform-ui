@@ -137,7 +137,7 @@ export function Dialog({
               variants={MOTION_VARIANTS.dialog}
               transition={motionTransition('dialog', reducedMotion)}
             >
-              <div className={cn('flex min-h-12 shrink-0 items-center justify-between border-b border-line px-4', headerActions != null && 'gap-2')}>
+              <div data-slot="dialog-header" className={cn('flex min-h-12 shrink-0 items-center justify-between border-b border-line px-4', headerActions != null && 'gap-2')}>
                 <DialogPrimitive.Title data-slot="modal-title" className={headerActions == null
                   ? 'min-w-0 break-words py-0.5 text-sm font-semibold text-text'
                   : 'min-w-0 truncate text-sm font-semibold text-text'}>

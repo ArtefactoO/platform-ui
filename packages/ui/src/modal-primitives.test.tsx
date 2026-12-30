@@ -478,6 +478,15 @@ describe('dialog responsive layout', () => {
   })
 })
 
+it.each([
+  [undefined, 'w-[480px]'],
+  ['medium', 'w-[600px]'],
+  ['wide', 'w-[720px]'],
+] as const)('uses the requested responsive drawer width for size=%s', (size, width) => {
+  render(<Drawer open onClose={() => {}} title="Details" size={size}>Content</Drawer>)
+  expect(screen.getByRole('dialog')).toHaveClass(width, 'max-w-full')
+})
+
 describe('drawer optional footer', () => {
   it('skips the disabled copy tooltip trigger on keyboard open and keeps it tabbable', async () => {
     const user = userEvent.setup()

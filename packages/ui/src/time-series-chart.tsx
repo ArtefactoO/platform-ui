@@ -249,7 +249,7 @@ function ChartDataTable({
                         : tableSelectionMode === 'cell' && onPointSelect && value !== 0 ? (
                           <button type="button" onClick={() => onPointSelect(point, item.key)}
                             aria-label={`${item.label}, ${date}, ${formatted}`}
-                            className="min-h-11 rounded px-2 text-accent-text sm:min-h-8 underline underline-offset-4 hover:bg-hover focus-visible:outline-2 focus-visible:outline-focus">
+                            className="min-h-11 rounded px-2 text-accent-text sm:min-h-8 underline underline-offset-4 hover:bg-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus">
                             {formatted}
                           </button>
                         ) : formatted}

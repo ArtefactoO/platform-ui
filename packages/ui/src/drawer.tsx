@@ -21,7 +21,7 @@ export interface DrawerProps {
   onClose: () => void
   title: string
   children: ReactNode
-  size?: 'default' | 'wide'
+  size?: 'default' | 'medium' | 'wide'
   side?: 'left' | 'right'
   breadcrumb?: ReactNode
   headerActions?: ReactNode
@@ -129,7 +129,7 @@ export function Drawer({
           className={cn(
             'fixed top-0 z-(--ui-z-modal) flex h-full max-w-full flex-col focus:outline-none',
             side === 'left' ? 'left-0' : 'right-0',
-            size === 'wide' ? 'w-[720px]' : 'w-[480px]',
+            { default: 'w-[480px]', medium: 'w-[600px]', wide: 'w-[720px]' }[size],
           )}
         >
           <ModalSaveBarContext.Provider value={saveBar}>
@@ -171,7 +171,7 @@ export function Drawer({
               <DrawerFooterContext.Provider value={footerTarget}>
                 {beforeBody}
                 {/* Keep the scroll offset while an open Select makes this panel inert. */}
-                <div data-slot="drawer-body" className="min-h-0 flex-1 overflow-y-auto scrollbar-gutter-stable p-4 inert:overflow-y-hidden">{children}</div>
+                <div data-slot="drawer-body" className="min-h-0 flex-1 overflow-y-auto scrollbar-gutter-stable px-4 pt-4 pb-[var(--ui-modal-body-pb,1rem)] inert:overflow-y-hidden">{children}</div>
               </DrawerFooterContext.Provider>
               <div ref={setFooterTarget} data-slot="drawer-footer" className="shrink-0 border-t border-line bg-panel p-4 empty:hidden">
                 {footer}
