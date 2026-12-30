@@ -269,7 +269,7 @@ it.each(['error', 'string'])('copies only a fixed diagnostic category for a %s e
   }
   try {
     render(<Harness />)
-    await user.click(screen.getByRole('button', { name: 'Копировать диагностику' }))
+    await user.click(screen.getByRole('button', { name: 'Скопировать диагностику' }))
     const safeText = kind === 'error' ? 'Error type: TypeError' : 'Error type: NonErrorThrown'
     expect(writeText).toHaveBeenCalledExactlyOnceWith(safeText)
     await user.click(screen.getByRole('button', { name: 'Перезагрузить раздел' }))

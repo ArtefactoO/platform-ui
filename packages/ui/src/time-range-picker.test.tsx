@@ -171,13 +171,43 @@ describe('TimeRangePicker', () => {
     expect(onChange).toHaveBeenCalledWith(absolute(new Date(2026, 11, 10), now))
   })
 
+  it.each([
+    ['uz', 'Oxirgi 24 soat', 'Taqvim', 'dushanba', '7', '13'],
+    ['uz-Latn-UZ', 'Last 24 hours', 'Calendar', 'dushanba', '7', '13'],
+    ['uz-UZ', 'Last 24 hours', 'Calendar', 'dushanba', '7', '13'],
+    ['UZ-lAtN-uz', 'Last 24 hours', 'Calendar', 'dushanba', '7', '13'],
+    ['ru', 'Последние 24 часа', 'Календарь', 'понедельник', '7', '13'],
+    ['ru-RU', 'Last 24 hours', 'Calendar', 'понедельник', '7', '13'],
+    ['en', 'Last 24 hours', 'Calendar', 'Sunday', '6', '12'],
+  ])('starts the calendar week and navigates to its ends for %s', (language, trigger, calendar, weekday, first, last) => {
+    const { Provider: CalendarProvider } = createI18n({}, {
+      storageKey: 'test.time-range-calendar-language',
+      languages: [language],
+    })
+    render(<CalendarProvider><Fixture allowFuture /></CalendarProvider>)
+    fireEvent.click(screen.getByRole('button', { name: trigger }))
+    fireEvent.click(screen.getByRole('button', { name: calendar }))
+
+    const grid = within(screen.getByRole('grid'))
+    expect(grid.getAllByRole('columnheader')[0]).toHaveAccessibleName(weekday)
+
+    const december10 = grid.getByText('10', { selector: 'button' })
+    december10.focus()
+    fireEvent.keyDown(december10, { key: 'Home' })
+    expect(grid.getByText(first, { selector: 'button' })).toHaveFocus()
+
+    december10.focus()
+    fireEvent.keyDown(december10, { key: 'End' })
+    expect(grid.getByText(last, { selector: 'button' })).toHaveFocus()
+  })
+
   it('updates retention as the start changes without blocking apply', () => {
     const onChange = vi.fn()
     render(<Fixture retentionDays={7} onChange={onChange} />)
     const panel = openPicker()
-    expect(within(panel).getByRole('status')).toHaveTextContent('Хранение: 7 дн.')
+    expect(within(panel).getByRole('status')).toHaveTextContent('Хранение: 7 дн')
     enterRange('01.12.2026 09:00', '11.12.2026 09:00')
-    expect(within(panel).getByRole('status')).toHaveTextContent('Старше глубины хранения (7 дн.)')
+    expect(within(panel).getByRole('status')).toHaveTextContent('Старше глубины хранения (7 дн)')
     expect(panel).toHaveTextContent(/UTC[+-]\d\d:\d\d/)
     fireEvent.click(within(panel).getByRole('button', { name: 'Применить' }))
     expect(onChange).toHaveBeenCalledOnce()

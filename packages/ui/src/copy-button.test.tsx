@@ -41,7 +41,7 @@ describe('CopyButton', () => {
     })
     render(<CopyButton value="visible value" />)
 
-    fireEvent.click(screen.getByRole('button', { name: 'Копировать' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Скопировать' }))
     await act(async () => Promise.resolve())
 
     expect(screen.getByRole('button', { name: 'Не удалось скопировать' })).toBeInTheDocument()
@@ -57,7 +57,7 @@ describe('CopyButton', () => {
       value: { writeText },
     })
     render(<div onClick={selectRow}><CopyButton compact value="visible value" /></div>)
-    fireEvent.click(screen.getByRole('button', { name: 'Копировать' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Скопировать' }))
     await act(async () => Promise.resolve())
     expect(writeText).toHaveBeenCalledWith('visible value')
     expect(selectRow).not.toHaveBeenCalled()

@@ -520,7 +520,7 @@ describe('AccountMenu', () => {
     const popover = await screen.findByRole('dialog', { name: 'Профиль и настройки' })
     await user.click(within(popover).getByRole('button', { name: 'Выйти' }))
     expect(onBeforeLogout).toHaveBeenCalledOnce()
-    expect(screen.queryByRole('button', { name: 'Подтвердить выход' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Да, выйти' })).not.toBeInTheDocument()
 
     await user.keyboard('{Escape}')
     await waitFor(() => expect(trigger).toHaveFocus())

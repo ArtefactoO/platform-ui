@@ -1,5 +1,10 @@
 # @sintezza/platform-ui-core
 
+## 0.22.1
+
+- Support `uz` and regional `uz-*` locales in `timeLocale`, `formatRelative`, `formatDuration`, and `formatSmartDateTime`.
+- Align built-in RU / EN / UZ strings in `ui-strings.ts` with the platform localization glossary.
+
 ## 0.22.0
 
 - Add `plural` to select forms with `Intl.PluralRules` and substitute `{count}`.

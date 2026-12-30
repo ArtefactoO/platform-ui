@@ -176,7 +176,7 @@ describe('ConfirmDialog and DangerConfirm', () => {
     const trigger = screen.getByRole('button', { name: 'Настроить' })
     await user.click(trigger)
     const dialog = screen.getByRole('alertdialog', { name: 'Удалить правило?' })
-    const cancel = within(dialog).getByRole('button', { name: 'Отмена' })
+    const cancel = within(dialog).getByRole('button', { name: 'Отменить' })
     expect(cancel).toHaveFocus()
     expect(dialog).toHaveAccessibleDescription('Правило перестанет действовать.')
     expect(within(dialog).getByRole('region', { name: 'Что произойдет' })).toHaveTextContent('Последствия')
@@ -192,7 +192,7 @@ describe('ConfirmDialog and DangerConfirm', () => {
     await user.click(confirm)
     expect(confirmed).toHaveBeenCalledOnce()
     expect(confirm).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'Отмена' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Отменить' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Закрыть' })).toBeDisabled()
     await user.keyboard('{Escape}')
     expect(screen.getByRole('status')).toHaveTextContent('Выполняется')
@@ -296,7 +296,7 @@ describe('SecretRevealDialog', () => {
 
     rerender(<SecretRevealDialog {...props} verificationError="Unverified" onRetryVerify={onRetryVerify} />)
     expect(screen.getByRole('alert')).toHaveTextContent('Unverified')
-    expect(screen.getByRole('button', { name: 'Копировать значение' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Скопировать значение' })).toBeDisabled()
     expect(screen.queryByText(props.value)).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Повторить' }))
     expect(onRetryVerify).toHaveBeenCalledOnce()
@@ -312,7 +312,7 @@ describe('SecretRevealDialog', () => {
       warning: 'Save the value.', maskedByDefault, onRetryVerify: vi.fn(),
     }
     const { rerender } = render(<SecretRevealDialog {...props} verifying />)
-    const copy = () => screen.getByRole('button', { name: 'Копировать значение' })
+    const copy = () => screen.getByRole('button', { name: 'Скопировать значение' })
     const reveal = () => screen.getByRole('button', { name: 'Показать значение' })
     expect(copy()).toBeDisabled()
     expect(screen.queryByText(props.value)).not.toBeInTheDocument()
@@ -360,7 +360,7 @@ describe('SecretRevealDialog', () => {
       const content = within(dialog)
       expect(document.body.innerHTML).not.toContain(sample)
       await audit(dialog)
-      await user.click(content.getByRole('button', { name: 'Копировать значение' }))
+      await user.click(content.getByRole('button', { name: 'Скопировать значение' }))
       expect(await navigator.clipboard.readText()).toBe(sample)
       const reveal = content.getByRole('button', { name: 'Показать значение' })
       reveal.focus()
@@ -380,7 +380,7 @@ describe('SecretRevealDialog', () => {
       const reopened = within(screen.getByRole('dialog', { name: 'Значение' }))
       await user.click(reopened.getByRole('button', { name: 'Сбросить' }))
       expect(reopened.queryByText('Сохраните значение.')).not.toBeInTheDocument()
-      expect(reopened.queryByRole('button', { name: 'Копировать значение' })).not.toBeInTheDocument()
+      expect(reopened.queryByRole('button', { name: 'Скопировать значение' })).not.toBeInTheDocument()
       expect(storage).not.toHaveBeenCalled()
     } finally {
       storage.mockRestore()

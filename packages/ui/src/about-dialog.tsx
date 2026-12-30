@@ -13,7 +13,12 @@ export interface AboutDialogEntry {
   version?: string
 }
 
-export type AboutReleaseNoteSource = { id: string; date: string; version?: string } & (
+export type AboutReleaseNoteSource = {
+  id: string
+  date: string
+  version?: string
+  uz?: string | readonly string[]
+} & (
   | { ru: string; en: string }
   | { ru: readonly string[]; en: readonly string[] }
 )
