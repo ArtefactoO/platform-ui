@@ -8,6 +8,7 @@ export function InlineRadioGroup<T extends string>({
   onValueChange,
   items,
   compact = false,
+  wrapLabels = false,
   className,
 }: {
   label: string
@@ -15,6 +16,7 @@ export function InlineRadioGroup<T extends string>({
   onValueChange: (next: T, origin: MouseEvent | HTMLElement | null) => void
   items: readonly { value: T; label: ReactNode; ariaLabel?: string; icon?: ReactNode }[]
   compact?: boolean
+  wrapLabels?: boolean
   className?: string
 }) {
   const activation = useRef<MouseEvent | HTMLElement | null>(null)
@@ -43,7 +45,7 @@ export function InlineRadioGroup<T extends string>({
           )}
         >
           {item.icon}
-          <span className="truncate">{item.label}</span>
+          <span className={wrapLabels ? 'min-w-0 [overflow-wrap:anywhere]' : 'truncate'}>{item.label}</span>
         </RadioGroup.Item>
       ))}
     </RadioGroup.Root>

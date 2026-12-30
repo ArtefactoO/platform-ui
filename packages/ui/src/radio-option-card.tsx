@@ -68,8 +68,8 @@ export function RadioOptionCard({
         </span>
       )}
       <span className="min-w-0 flex-1">
-        <span className="block text-sm font-medium leading-5 text-text">{label}</span>
-        <span className="mt-0.5 block text-xs leading-4 text-faint">{hint}</span>
+        <span className="block text-sm font-medium leading-5 text-text [overflow-wrap:anywhere]">{label}</span>
+        <span className="mt-0.5 block text-xs leading-4 text-faint [overflow-wrap:anywhere]">{hint}</span>
       </span>
       {tooltip !== undefined && (
         <Tooltip content={tooltip} side="bottom">

@@ -5,6 +5,8 @@ import { SegmentedControl } from './tabs'
 
 export type ChartSeriesTone = '1' | '2' | '3' | '4' | '5' | 'positive' | 'negative' | 'warning'
 
+export const chartIncompleteClassName = 'rounded border border-line bg-panel2 px-1.5 py-0.5 text-[11px] font-medium leading-tight text-muted'
+
 export type ChartView = 'chart' | 'table'
 
 export interface TimeSeriesDef {
@@ -32,6 +34,10 @@ export interface TimeSeriesChartProps {
   height?: number
   formatValue?: (value: number) => string
   onPointSelect?: (point: TimeSeriesPoint, seriesKey?: string) => void
+  tableSort?: 'asc' | 'desc'
+  tableShowTotal?: boolean
+  tableTotalLabel?: string
+  tableSelectionMode?: 'cell' | 'row'
   showDataTable?: boolean
   dataTableDefaultOpen?: boolean
   view?: ChartView

@@ -126,7 +126,7 @@ function SetupFixture() {
 }
 
 createRoot(document.getElementById('root')!).render(<StrictMode>
-  {tourDesign ? <TourDesignFixture palette={tourDesign} handoff={params.get('tourHandoff')} /> : params.has('release') ? <ReleaseFixture /> : params.has('charts') ? <LanguageProvider><ChartsFixture /></LanguageProvider> :
+  {tourDesign ? <TourDesignFixture palette={tourDesign} handoff={params.get('tourHandoff')} /> : params.has('release') ? <ReleaseFixture /> : params.has('charts') ? <LanguageProvider><ChartsFixture resizeMode={params.get('chartResize')} /></LanguageProvider> :
     params.has('targets') ? <LanguageProvider><TargetFixture nonce={(window as Window & { __webpack_nonce__?: string }).__webpack_nonce__} /></LanguageProvider> :
     params.get('regression') === 'patch' ? <LanguageProvider><PatchFixture language={language!} /></LanguageProvider> :
     params.has('regression') ? <LanguageProvider><RegressionFixture scenario={params.get('regression')!} language={language!} /></LanguageProvider> :

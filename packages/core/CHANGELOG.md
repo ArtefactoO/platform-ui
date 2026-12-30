@@ -1,5 +1,9 @@
 # @sintezza/platform-ui-core
 
+## 0.24.0
+
+- Добавляет подпись итогового столбца графика на русском, английском и узбекском.
+
 ## 0.23.0
 
 - Raise `--ui-z-toast` above `--ui-z-modal` and `--ui-z-popover` so notifications remain visible and interactive above open dialogs and drawers.

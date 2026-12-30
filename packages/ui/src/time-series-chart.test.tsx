@@ -141,6 +141,122 @@ it('uses a fixed table area for the switch, including controlled and empty views
   expect(screen.getByText('Нет данных').closest('[style]')).toHaveStyle({ minHeight: '143px' })
 })
 
+it('sorts table rows, totals finite values and selects original points by row', () => {
+  const onPointSelect = vi.fn()
+  const first = chart.points[0]
+  const zero = { timestamp: '2026-03-01T11:00:00Z', values: { completed: 0, queued: 0 } }
+  const missing = { timestamp: '2026-03-01T12:00:00Z', values: { completed: null } }
+  const { rerender } = render(
+    <ChartCard {...chart} points={[zero, missing, first]} view="table" tableSort="desc"
+      tableShowTotal tableSelectionMode="row" onPointSelect={onPointSelect} />,
+  )
+  const table = () => within(screen.getByRole('table', { name: 'Activity' }))
+  const rows = table().getAllByRole('row').slice(1)
+  expect(table().getByRole('columnheader', { name: 'Всего' })).toBeVisible()
+  expect(rows.map(row => row.querySelector('time')?.dateTime)).toEqual([missing.timestamp, zero.timestamp, first.timestamp])
+  expect(within(rows[0]).getAllByRole('cell').at(-1)).toHaveTextContent('Нет значения')
+  expect(within(rows[1]).getAllByRole('cell').at(-1)).toHaveTextContent('0')
+  expect(within(rows[2]).getAllByRole('cell').at(-1)).toHaveTextContent('3')
+  expect(table().queryByRole('button')).toBeNull()
+  expect(rows[1]).toHaveAttribute('tabindex', '0')
+  fireEvent.click(within(rows[1]).getAllByRole('cell')[0])
+  fireEvent.keyDown(rows[1], { key: 'Enter' })
+  fireEvent.keyDown(rows[2], { key: ' ' })
+  expect(onPointSelect.mock.calls).toEqual([[zero], [zero], [first]])
+  expect(onPointSelect.mock.calls[0][0]).toBe(zero)
+
+  rerender(<TimeSeriesChart {...chart} points={[zero, first]} view="table" tableSort="asc" tableShowTotal tableTotalLabel="Combined" />)
+  expect(table().getByRole('columnheader', { name: 'Combined' })).toBeVisible()
+  expect(table().getAllByRole('row')[1].querySelector('time')?.dateTime).toBe(first.timestamp)
+})
+
+it('preserves input order unless the table sort direction is explicit', () => {
+  const points = [3, 1, 2].map(day => ({
+    timestamp: `2026-03-0${day}T10:00:00Z`,
+    values: { completed: day },
+  }))
+  const props = { ...chart, points, view: 'table' as const }
+  const { rerender } = render(<TimeSeriesChart {...props} />)
+  const displayed = () => [...screen.getByRole('table').querySelectorAll('time')].map(time => time.dateTime)
+  expect(displayed()).toEqual([points[0].timestamp, points[1].timestamp, points[2].timestamp])
+  rerender(<TimeSeriesChart {...props} tableSort="asc" />)
+  expect(displayed()).toEqual([points[1].timestamp, points[2].timestamp, points[0].timestamp])
+  rerender(<TimeSeriesChart {...props} tableSort="desc" />)
+  expect(displayed()).toEqual([points[0].timestamp, points[2].timestamp, points[1].timestamp])
+})
+
+it.each(['row', 'cell'] as const)('scrolls a focused %s below the sticky table header', mode => {
+  render(<TimeSeriesChart {...chart} view="table" tableSelectionMode={mode} onPointSelect={vi.fn()} />)
+  const table = screen.getByRole<HTMLTableElement>('table')
+  const viewport = table.parentElement!
+  const header = table.tHead!
+  const target = mode === 'row' ? table.tBodies[0].rows[0] : within(table).getByRole('button')
+  vi.spyOn(header, 'getBoundingClientRect').mockReturnValue({ bottom: 58 } as DOMRect)
+  vi.spyOn(target, 'getBoundingClientRect').mockReturnValue({ top: 35 } as DOMRect)
+  viewport.scrollTop = 90
+  fireEvent.focusIn(target)
+  expect(viewport.scrollTop).toBe(67)
+})
+
+it.each(['row', 'cell'] as const)('keeps the focused %s visible as the chart header and viewport resize', mode => {
+  let resize = () => {}
+  vi.stubGlobal('ResizeObserver', class {
+    constructor(callback: () => void) { resize = callback }
+    observe() {}
+    disconnect() {}
+  })
+  try {
+    render(<TimeSeriesChart {...chart} view="table" height={143} tableSelectionMode={mode} onPointSelect={vi.fn()} />)
+    const table = screen.getByRole<HTMLTableElement>('table')
+    const viewport = table.parentElement!
+    const header = table.tHead!
+    const height = vi.spyOn(viewport, 'clientHeight', 'get').mockReturnValue(143)
+    const headerHeight = vi.spyOn(header, 'offsetHeight', 'get').mockReturnValue(173)
+    resize()
+    expect(header.style.position).toBe('static')
+    expect(viewport.style.scrollPaddingTop).toBe('0px')
+
+    const target = mode === 'row' ? table.tBodies[0].rows[0] : within(table).getByRole('button')
+    vi.spyOn(header, 'getBoundingClientRect').mockReturnValue({ bottom: 96 } as DOMRect)
+    const targetRect = vi.spyOn(target, 'getBoundingClientRect').mockReturnValue({ top: 72, bottom: 104 } as DOMRect)
+    viewport.scrollTop = 90
+    target.focus()
+
+    headerHeight.mockReturnValue(96)
+    resize()
+    expect(header.style.position).toBe('static')
+    expect(viewport.style.scrollPaddingTop).toBe('0px')
+
+    height.mockReturnValue(144)
+    resize()
+    expect(header.style.position).toBe('')
+    expect(viewport.style.scrollPaddingTop).toBe('96px')
+    expect(viewport.scrollTop).toBe(66)
+    expect(target).toHaveFocus()
+
+    height.mockReturnValue(150)
+    targetRect.mockReturnValue({ top: 123, bottom: 155 } as DOMRect)
+    resize()
+    expect(viewport.scrollTop).toBe(71)
+    expect(target).toHaveFocus()
+
+    vi.spyOn(viewport, 'getBoundingClientRect').mockReturnValue({ top: 0, left: 20 } as DOMRect)
+    vi.spyOn(viewport, 'clientWidth', 'get').mockReturnValue(300)
+    const width = mode === 'row' ? 400 : 32
+    targetRect.mockReturnValue({ top: 100, bottom: 132, left: 310, right: 310 + width, width } as DOMRect)
+    viewport.scrollLeft = 100
+    resize()
+    expect(viewport.scrollLeft).toBe(mode === 'row' ? 100 : 122)
+
+    targetRect.mockReturnValue({ top: 100, bottom: 132, left: 10, right: 10 + width, width } as DOMRect)
+    resize()
+    expect(viewport.scrollLeft).toBe(mode === 'row' ? 100 : 112)
+    expect(target).toHaveFocus()
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})
+
 it('preserves a populated plot and table with a configured empty fallback', () => {
   const empty = 'No jobs for this period'
   const { rerender } = render(<TimeSeriesChart {...chart} height={180} empty={empty} />)

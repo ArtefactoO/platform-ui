@@ -8,6 +8,7 @@ export const uiMessages = {
   chartValue: { ru: 'Значение', en: 'Value', uz: 'Qiymat' },
   chartDataTable: { ru: 'Показать значения таблицей', en: 'Show data table', uz: 'Qiymatlarni jadvalda ko‘rsatish' },
   chartEmpty: { ru: 'Нет данных', en: 'No data', uz: 'Ma’lumot yo‘q' },
+  chartTotal: { ru: 'Всего', en: 'Total', uz: 'Jami' },
   chartIncomplete: { ru: 'Идет сбор', en: 'In progress', uz: 'Yig‘ilmoqda' },
   chartFailed: { ru: 'Не удалось отобразить график', en: 'Failed to display the chart', uz: 'Diagrammani ko‘rsatib bo‘lmadi' },
   chartTime: { ru: 'Период', en: 'Period', uz: 'Davr' },

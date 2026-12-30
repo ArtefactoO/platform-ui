@@ -1,4 +1,4 @@
-import { useEffect, useState, type AriaAttributes } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type AriaAttributes } from 'react'
 import { Select as Primitive } from 'radix-ui'
 import { useUIStrings } from '@sintezza/platform-ui-core/i18n'
 import { Check, ChevronDown, ChevronUp } from './icons'
@@ -6,6 +6,12 @@ import { cn } from './cn'
 import { useModalPopoverPortal } from './modal-popover-portal'
 import { usePopoverSurfaceExit } from './popover-motion'
 import { usePointerFocusVisibility } from './pointer-focus-visibility'
+
+const EMPTY_SELECT_SENTINEL = '__platform_ui_empty__'
+function toItemValue(value: string) {
+  if (value === '') return EMPTY_SELECT_SENTINEL
+  return value.startsWith(EMPTY_SELECT_SENTINEL) ? EMPTY_SELECT_SENTINEL + value : value
+}
 
 const radixHidden = '[data-aria-hidden][aria-hidden="true"]'
 
@@ -74,6 +80,83 @@ export function Select({
   const surfaceExit = usePopoverSurfaceExit(trigger)
   const focus = usePointerFocusVisibility()
   const [open, setOpen] = useState(false)
+  const [selectedValue, setSelectedValue] = useState(defaultValue)
+  const logicalValue = value ?? selectedValue
+  const flatOptions = options.flatMap(item => 'value' in item ? [item] : Array.isArray(item.options) ? item.options : [])
+  const optionIndex = flatOptions.findIndex(item => item.value === logicalValue)
+  const nativeRef = useRef<HTMLSelectElement>(null)
+  const nativeIndex = optionIndex + 1
+  const committedIndex = useRef(nativeIndex)
+  const initialValue = useRef(logicalValue)
+  const resetting = useRef(false)
+  const applyReset = useRef<(control: HTMLSelectElement) => void>(() => {})
+  const resetValue = value === undefined ? defaultValue : initialValue.current
+  const resetIndex = flatOptions.findIndex(item => item.value === resetValue) + 1
+
+  useLayoutEffect(() => {
+    committedIndex.current = nativeIndex
+    applyReset.current = control => {
+      if (value === undefined) {
+        control.selectedIndex = resetIndex
+        setSelectedValue(resetValue)
+      } else {
+        control.selectedIndex = committedIndex.current
+      }
+      if (resetValue !== logicalValue) onValueChange?.(resetValue ?? '')
+    }
+
+    const control = nativeRef.current
+    if (!control) return
+    Array.from(control.options).forEach((option, index) => {
+      option.defaultSelected = index === resetIndex
+    })
+    control.selectedIndex = nativeIndex
+  })
+
+  useEffect(() => {
+    const control = nativeRef.current
+    const form = control?.form
+    const view = control?.ownerDocument.defaultView
+    if (!control || !form || !view) return
+    let resetTimer: number | undefined
+    const handleReset = (event: Event) => {
+      resetting.current = true
+      view.clearTimeout(resetTimer)
+      // Let the form finish dispatching reset and applying its native defaults.
+      resetTimer = view.setTimeout(() => {
+        // Radix can defer its reset when propagation was stopped.
+        resetTimer = view.setTimeout(() => { resetting.current = false }, 0)
+        if (!event.defaultPrevented) applyReset.current(control)
+      }, 0)
+    }
+    form.addEventListener('reset', handleReset, true)
+    return () => {
+      form.removeEventListener('reset', handleReset, true)
+      view.clearTimeout(resetTimer)
+      resetting.current = false
+    }
+  }, [trigger])
+
+  const commitValue = (next: string) => {
+    if (value === undefined) setSelectedValue(next)
+    onValueChange?.(next)
+  }
+
+  const changeFromListbox = (encoded: string) => {
+    if (resetting.current) return
+    const next = encoded?.startsWith(EMPTY_SELECT_SENTINEL) ? encoded.slice(EMPTY_SELECT_SENTINEL.length) : encoded
+    const control = nativeRef.current
+    if (!control?.form) {
+      commitValue(next)
+      return
+    }
+
+    // Set the native value before the form handles change and can synchronously submit.
+    control.selectedIndex = flatOptions.findIndex(item => item.value === next) + 1
+    control.dispatchEvent(new Event('change', { bubbles: true }))
+    if (value !== undefined) control.selectedIndex = committedIndex.current
+  }
+
   useInertSelectBackground(trigger, open && !disabled)
 
   useEffect(() => {
@@ -83,7 +166,7 @@ export function Select({
   const renderOption = (option: SelectOption) => (
     <Primitive.Item
       key={`option-${option.value}`}
-      value={option.value}
+      value={toItemValue(option.value)}
       disabled={disabled || option.disabled}
       className="ui-pointer-focus-target ui-touch-target flex min-h-7 items-center justify-between gap-2 rounded px-2.5 py-1 text-sm text-text outline-none data-[highlighted]:bg-selected focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus data-[disabled]:opacity-50"
     >
@@ -121,13 +204,17 @@ export function Select({
   )
 
   return (
-    <Primitive.Root
-      {...{ value, defaultValue, onValueChange, disabled, required, name }}
+    // Use Radix for the listbox and let the native select own form values and events.
+    <Primitive.unstable_Provider
+      value={logicalValue === undefined ? '' : toItemValue(logicalValue)}
+      onValueChange={changeFromListbox}
+      {...{ disabled, required }}
       open={!disabled && open}
       onOpenChange={next => setOpen(!disabled && next)}
     >
       <Primitive.Trigger
         {...aria}
+        data-placeholder={optionIndex < 0 ? '' : undefined}
         id={id}
         ref={triggerRef}
         {...focus}
@@ -136,9 +223,24 @@ export function Select({
           className,
         )}
       >
-        <span className="min-w-0 truncate"><Primitive.Value placeholder={placeholder ?? t('selectPlaceholder')} /></span>
+        <span className="min-w-0 truncate"><Primitive.Value placeholder={placeholder ?? t('selectPlaceholder')}>
+          {flatOptions[optionIndex]?.label ?? placeholder ?? t('selectPlaceholder')}
+        </Primitive.Value></span>
         <Primitive.Icon asChild><ChevronDown aria-hidden="true" className="size-4 shrink-0" /></Primitive.Icon>
       </Primitive.Trigger>
+      <select
+        ref={nativeRef}
+        name={name}
+        required={required}
+        disabled={disabled}
+        aria-hidden="true"
+        tabIndex={-1}
+        className="sr-only"
+        onChange={event => commitValue(event.currentTarget.value)}
+      >
+        <option value="" hidden />
+        {flatOptions.map(item => <option key={item.value} value={item.value} disabled={item.disabled}>{item.label}</option>)}
+      </select>
       <Primitive.Portal container={container}>
         {container ? (portalLabel ? (
           <section className="relative z-[70]" aria-label={open && !disabled ? portalLabel : undefined}>{content}</section>
@@ -154,6 +256,6 @@ export function Select({
           </div>
         )}
       </Primitive.Portal>
-    </Primitive.Root>
+    </Primitive.unstable_Provider>
   )
 }

@@ -1,8 +1,9 @@
 // Shared panels and stat tiles keep geometry stable while values update.
 import { useUIStrings } from '@sintezza/platform-ui-core/i18n'
-import { lazy, Suspense, type ReactNode } from 'react'
+import { lazy, Suspense, type ReactNode, type Ref } from 'react'
 import { Breadcrumbs, type BreadcrumbItem } from './breadcrumbs'
-import { ArrowDown, ArrowRight, ArrowUp, Minus } from './icons'
+import { IconButton } from './icon-button'
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Minus } from './icons'
 import { spotlightHandlers } from './spotlight'
 import { cn } from './cn'
 
@@ -53,6 +54,9 @@ export interface PageSurfaceHeaderProps {
   description?: ReactNode
   actions?: ReactNode
   ambient?: boolean
+  variant?: 'surface' | 'plain'
+  back?: { label: string; onClick: () => void } | ReactNode
+  headingRef?: Ref<HTMLHeadingElement>
   className?: string
 }
 
@@ -67,14 +71,18 @@ export function PageSurfaceHeader({
   description,
   actions,
   ambient = true,
+  variant = 'surface',
+  back,
+  headingRef,
   className,
 }: PageSurfaceHeaderProps) {
   return (
     <header
       className={cn(
-        'flex min-h-14 flex-wrap items-center justify-between gap-3 border-b border-line bg-panel2/45 px-4 py-3',
+        'flex flex-wrap items-center justify-between gap-3',
+        variant === 'surface' ? 'min-h-14 border-b border-line bg-panel2/45 px-4 py-3' : 'px-0 py-0',
         breadcrumbs != null && 'gap-y-2',
-        ambient && 'ui-header-ambient',
+        variant === 'surface' && ambient && 'ui-header-ambient',
         className,
       )}
     >
@@ -84,13 +92,16 @@ export function PageSurfaceHeader({
         </div>
       )}
       <div className="flex min-w-0 items-center gap-2.5">
+        {back != null && typeof back === 'object' && 'label' in back && 'onClick' in back
+          ? <IconButton compact label={back.label} onClick={back.onClick} icon={<ArrowLeft aria-hidden="true" className="size-4" />} />
+          : back}
         {icon != null && (
           <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-accent text-accent-ink shadow-[var(--highlight-inset)]">
             {icon}
           </span>
         )}
         <span className="min-w-0">
-          <h1 className="text-sm font-semibold text-text">{title}</h1>
+          <h1 ref={headingRef} tabIndex={headingRef ? -1 : undefined} className="text-sm font-semibold text-text focus:outline-none [overflow-wrap:anywhere]">{title}</h1>
           {description !== undefined && (
             <p className="mt-0.5 text-xs text-muted">{description}</p>
           )}
@@ -137,6 +148,7 @@ export interface StatTileProps {
   note?: ReactNode
   icon?: ReactNode
   iconPosition?: 'start' | 'end'
+  iconVariant?: 'badge' | 'plain'
   layout?: 'stacked' | 'inline'
   detail?: ReactNode
   interactive?: boolean
@@ -170,6 +182,7 @@ export function StatTile({
   detail,
   interactive = false,
   iconPosition = interactive ? 'start' : 'end',
+  iconVariant = 'badge',
   layout = 'stacked',
   animated = false,
   delta,
@@ -183,7 +196,7 @@ export function StatTile({
   const iconAtStart = iconPosition === 'start'
   const DeltaIcon = delta?.direction ? DELTA_ICONS[delta.direction] : null
   const metric = (
-    <div className={cn('font-semibold tabular-nums', inline ? 'whitespace-nowrap text-lg' : 'mt-1 text-2xl', STAT_TONE_CLASSES[applied])}>
+    <div className={cn('min-w-0 max-w-full font-semibold tabular-nums [overflow-wrap:anywhere]', inline ? 'text-lg' : 'mt-1 text-2xl', STAT_TONE_CLASSES[applied])}>
       {!hasValue
         ? <span className="text-sm font-normal text-muted" aria-label={t('noCurrentData')}>{t('noData')}</span>
         : typeof value === 'number'
@@ -195,8 +208,7 @@ export function StatTile({
   const heading = (
     <div className={cn(
       'min-w-0 text-xs text-muted',
-      !inline && (!icon || interactive) && 'pr-6',
-      inline && 'flex-1',
+      inline && 'flex-[1_1_6rem]',
       (inline || icon != null) && 'flex items-center gap-2',
       icon != null && !iconAtStart && 'justify-between',
     )}>
@@ -204,20 +216,20 @@ export function StatTile({
         <span
           aria-hidden="true"
           className={cn(
-            'grid size-8 shrink-0 place-items-center rounded-md [&>svg]:size-4',
+            'grid shrink-0 place-items-center [&>svg]:size-4',
             !iconAtStart && 'order-1',
-            STAT_ICON_BACKGROUNDS[applied],
-            STAT_TONE_CLASSES[applied],
+            iconVariant === 'badge' ? cn('size-8 rounded-md', STAT_ICON_BACKGROUNDS[applied]) : 'size-4',
+            iconVariant === 'plain' && applied === 'default' ? 'text-muted' : STAT_TONE_CLASSES[applied],
           )}
         >
           {icon}
         </span>
       )}
-      <span className={cn(inline && 'min-w-0 flex-1 truncate')}>{label}</span>
+      <span className={cn('min-w-0 [overflow-wrap:anywhere]', inline && 'flex-1')}>{label}</span>
     </div>
   )
   const valueGroup = delta == null && sparkline == null ? metric : (
-    <div className={cn('flex min-w-0 gap-x-2', inline ? 'shrink-0 items-center justify-end' : 'flex-wrap items-baseline', !inline && interactive && sparkline != null && 'pr-6')}>
+    <div className={cn('flex min-w-0 max-w-full flex-wrap gap-x-2', inline ? 'items-center justify-end' : 'items-baseline')}>
       {metric}
       {delta && (
         <span className={cn('inline-flex max-w-full items-center gap-1 rounded px-1.5 py-0.5 text-xs font-medium tabular-nums [overflow-wrap:anywhere]', DELTA_TONES[delta.tone ?? 'neutral'])}>
@@ -238,12 +250,14 @@ export function StatTile({
       title={hint}
       {...(spotlight ? spotlightHandlers : undefined)}
     >
-      <div className={cn(inline && 'flex items-center justify-between gap-3', inline && interactive && 'pr-6')}>
-        {heading}
-        {valueGroup}
+      <div className={cn(interactive && 'pr-6')}>
+        <div className={cn(inline && 'flex flex-wrap items-center justify-between gap-x-3 gap-y-1')}>
+          {heading}
+          {inline ? <div className="ml-auto min-w-0 max-w-full">{valueGroup}</div> : valueGroup}
+        </div>
+        {detail != null && <div className={cn('mt-1 text-xs text-muted [overflow-wrap:anywhere]', !interactive && 'pr-6')}>{detail}</div>}
+        {note !== undefined && <div className={cn('mt-1 text-[11px] text-muted', !interactive && 'pr-6')}>{note}</div>}
       </div>
-      {detail != null && <div className="mt-1 pr-6 text-xs text-muted [overflow-wrap:anywhere]">{detail}</div>}
-      {note !== undefined && <div className="mt-1 pr-6 text-[11px] text-muted">{note}</div>}
       {interactive && (
         <ArrowRight
           className="absolute right-3 top-1/2 size-4 -translate-y-1/2 text-faint"
