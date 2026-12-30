@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { X } from './icons'
@@ -9,7 +9,7 @@ describe('IconButton', () => {
     render(<IconButton label="Закрыть панель" icon={<X />} />)
 
     const button = screen.getByRole('button', { name: 'Закрыть панель' })
-    fireEvent.focus(button)
+    act(() => button.focus())
 
     expect(screen.getByRole('tooltip')).toHaveTextContent('Закрыть панель')
   })
@@ -24,7 +24,7 @@ describe('IconButton', () => {
     )
 
     const button = screen.getByRole('button', { name: 'Повторить синхронизацию' })
-    fireEvent.focus(button)
+    act(() => button.focus())
 
     expect(screen.getByRole('tooltip')).toHaveTextContent(
       'Повторить синхронизацию: подключение недоступно',

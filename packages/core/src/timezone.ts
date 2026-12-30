@@ -1,6 +1,6 @@
 import { createContext, createElement, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useUIStrings } from './language-context'
-import { uiMessages } from './ui-messages'
+import { uiMessages } from './ui-strings'
 import { localeName, translateMessage } from './messages.mjs'
 import { readPreferenceCookie, writePreferenceCookie } from './preference-cookie'
 

@@ -1,4 +1,4 @@
-import { DEFAULT_CONTRAST, themeTokensByContrast, type ThemeContrast, type ThemeMode } from './tokens'
+import { DEFAULT_CONTRAST, chartTokensFor, themeTokensByContrast, type ThemeContrast, type ThemeMode } from './tokens'
 
 export interface CustomTheme {
   accent: number | string
@@ -100,7 +100,7 @@ function hexFromOklch(lightness: number, chroma: number, hue: number) {
 
 export function generateTheme({
   accent, tintSurfaces = false, mode, contrast: level = DEFAULT_CONTRAST,
-}: CustomTheme & { mode: ThemeMode; contrast?: ThemeContrast }): GeneratedTokens {
+}: CustomTheme & { mode: ThemeMode; contrast?: ThemeContrast }) {
   const base = themeTokensByContrast[level].signal[mode]
   const [chroma, hue] = accentChromaHue(normalizeAccent(accent))
   const dark = mode === 'dark'
@@ -135,13 +135,13 @@ export function generateTheme({
     if (passes(ink)) {
       tokens['accent-text'] = ink
       tokens.focus = ink
-      return tokens
+      return { ...tokens, ...chartTokensFor(tokens, mode, level) }
     }
     textLightness += dark ? .016 : -.016
   }
   tokens['accent-text'] = dark ? '#f5f8fa' : '#161c20'
   tokens.focus = tokens['accent-text']
-  return tokens
+  return { ...tokens, ...chartTokensFor(tokens, mode, level) }
 }
 
 export function serializeTheme(theme: CustomTheme): string {

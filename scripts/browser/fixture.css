@@ -1,0 +1,40 @@
+main { max-width: 70rem; margin-inline: auto; padding: 1rem; grid-template-columns: minmax(0, 1fr); }
+h1 { margin-bottom: 0.75rem; font-size: 1.25rem; font-weight: 600; }
+.controls, main { display: grid; gap: 1rem; }
+.controls { grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); align-items: start; }
+.controls > * { justify-self: stretch; }
+.long-cell { display: block; min-width: 43rem; }
+.count-actions, .header { display: flex; flex-wrap: wrap; gap: 0.75rem; justify-content: space-between; }
+.last-target { margin-top: 85vh; }
+.review-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; }
+.fixture-final-controls { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
+.fixture-final-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: .75rem; }
+
+.fixture-target-shell main { max-width: none; align-content: start; }
+.fixture-target-controls { display: flex; align-items: center; gap: .25rem; margin-inline-start: auto; }
+.fixture-target-controls .fixture-target-select { width: auto; }
+.fixture-target-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.fixture-target-spacer { height: 110vh; }
+
+.fixture-chart-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+/* Exercise CSS transform events independently of the panels' default Motion animation. */
+.patch-slide {
+  transform: none;
+  transition: transform 420ms ease;
+  @starting-style { transform: translateX(36px); }
+}
+
+.release-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.release-table { width: 392px; max-width: 100%; }
+.release-table .release-actions { margin-bottom: .5rem; }
+
+.tour-preview main { max-width: 76rem; align-content: start; gap: .75rem; }
+.tour-preview h1 { margin-bottom: 0; }
+.tour-preview-controls { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.tour-preview-controls > div { flex: 1 1 12rem; max-width: 20rem; min-width: 0; }

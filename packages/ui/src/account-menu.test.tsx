@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { axe } from 'vitest-axe'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -12,6 +12,7 @@ const KEYS = {
   palette: 'acc-test-palette',
   theme: 'acc-test-theme',
   contrast: 'acc-test-theme-contrast',
+  motion: 'acc-test-theme-motion',
   custom: 'acc-test-palette:custom',
   recent: 'acc-test-recent',
   lang: 'acc-test-lang',
@@ -29,7 +30,7 @@ it.each(['topbar', 'sidebar'] as const)('uses the same idle and interactive styl
   expect(trigger).not.toHaveClass('border-line-strong')
   expect(trigger).toHaveClass(
     'border-transparent', 'bg-transparent', 'hover:border-line', 'hover:bg-hover',
-    'data-[state=open]:border-line-strong', 'data-[state=open]:bg-selected',
+    'data-[state=open]:border-line', 'data-[state=open]:bg-selected',
   )
   rerender(<AccountTrigger user={account} placement={placement} open />)
   expect(trigger).toHaveAttribute('data-state', 'open')
@@ -43,6 +44,7 @@ afterEach(() => {
   delete root.dataset.theme
   delete root.dataset.themePreference
   delete root.dataset.contrast
+  delete root.dataset.motion
   delete root.dataset.customTheme
   root.lang = ''
 })
@@ -57,6 +59,43 @@ describe('getUserInitials', () => {
 })
 
 describe('AccountMenu', () => {
+  it('follows changes to system motion until the switch makes an explicit choice', async () => {
+    const media = Object.assign(new EventTarget(), { matches: true })
+    const original = window.matchMedia
+    const normal = Object.assign(new EventTarget(), { matches: false })
+    vi.stubGlobal('matchMedia', (query: string) => query === '(prefers-reduced-motion: reduce)'
+      ? media : original?.(query) ?? normal)
+    try {
+      const user = userEvent.setup()
+      render(<AccountMenu user={{ name: 'Alex' }} open
+        themeOptions={{ paletteStorageKey: KEYS.palette, themeStorageKey: KEYS.theme }} />)
+      const motion = screen.getByRole('switch', { name: 'Анимации' })
+      expect(motion).not.toBeChecked()
+      expect(document.documentElement).not.toHaveAttribute('data-motion')
+
+      act(() => {
+        media.matches = false
+        media.dispatchEvent(new Event('change'))
+      })
+      expect(motion).toBeChecked()
+      act(() => {
+        media.matches = true
+        media.dispatchEvent(new Event('change'))
+      })
+      expect(motion).not.toBeChecked()
+
+      await user.click(motion)
+      expect(motion).toBeChecked()
+      expect(document.documentElement.dataset.motion).toBe('full')
+      expect(localStorage.getItem(KEYS.motion)).toBe('on')
+      await user.keyboard(' ')
+      expect(motion).not.toBeChecked()
+      expect(motion).toHaveFocus()
+      expect(document.documentElement.dataset.motion).toBe('reduced')
+      expect(localStorage.getItem(KEYS.motion)).toBe('off')
+    } finally { vi.unstubAllGlobals() }
+  })
+
   it('controls theme, palette, contrast, language via useUILanguageControl, timezone with local tooltip, about dialog, and 2-click logout', async () => {
     const user = userEvent.setup()
     const { Provider } = createI18n({}, { storageKey: KEYS.lang, defaultLanguage: 'ru' })
@@ -284,7 +323,7 @@ describe('AccountMenu', () => {
     expect(popover).toBeInTheDocument()
   })
 
-  it('keeps the selected time zone tooltip inside the account dialog', async () => {
+  it('renders the selected time zone tooltip in the page overlay landmark', async () => {
     const user = userEvent.setup()
     function showPopover(this: HTMLElement) {
       this.style.display = 'block'
@@ -305,7 +344,9 @@ describe('AccountMenu', () => {
 
       const target = within(popover).getByRole('button', { name: /Asia\/Tokyo/ })
       await user.hover(target)
-      const hint = await within(popover).findByRole('tooltip')
+      const hint = await screen.findByRole('tooltip')
+      expect(screen.getByRole('region', { name: 'Всплывающие элементы' })).toContainElement(hint)
+      expect(target.parentElement).toHaveAttribute('aria-describedby', hint.id)
       expect(hint).toHaveTextContent('Asia/Tokyo')
       expect((await axe(document.body, { runOnly: ['region'] })).violations).toEqual([])
     } finally {
@@ -558,7 +599,7 @@ it.each([1, 3, 4])('chooses a language control for %i configured languages', asy
   expect(document.documentElement.lang).toBe('uz')
   expect(localStorage.getItem(KEYS.lang)).toBe('uz')
   expect(screen.getByText('Til')).toBeVisible()
-  expect(screen.getByRole('button', { name: 'Sign out' })).toBeVisible()
+  expect(screen.getByRole('button', { name: 'Chiqish' })).toBeVisible()
 })
 
 it('uses the explicit language list before the provider list', () => {
@@ -566,4 +607,12 @@ it('uses the explicit language list before the provider list', () => {
   render(<Provider><AccountMenu user={{ name: 'Alex Morgan' }} defaultOpen languages={['ru', 'en']} /></Provider>)
   const group = screen.getByRole('radiogroup', { name: 'Язык интерфейса' })
   expect(within(group).getAllByRole('radio').map(item => item.textContent)).toEqual(['RU', 'EN'])
+})
+
+it('keeps the name accessible with the compact timezone layout', () => {
+  const name = 'LongOperatorNameWithoutSpaces'
+  const { container } = render(<AccountTrigger user={{ name }} timezoneBadge="UTC+5:30" />)
+  expect(screen.getByRole('button', { name: /LongOperatorNameWithoutSpaces.*UTC\+5:30/ })).toHaveClass('max-[360px]:flex-col')
+  expect(screen.getByText(name)).toHaveClass('hidden', 'sm:inline')
+  expect(container.querySelector('svg')).toHaveClass('max-[360px]:hidden')
 })

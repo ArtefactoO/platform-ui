@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react'
-import { motion, useReducedMotion } from 'motion/react'
+import { motion } from 'motion/react'
 import { useUIStrings } from '@sintezza/platform-ui-core/i18n'
 import { cn } from './cn'
-import { motionTransition } from './motion'
+import { motionTransition, useReducedMotion } from './motion'
 import { StatusBadge, type StatusTone } from './status-badge'
 
 const pointTone: Record<StatusTone, string> = {
@@ -10,7 +10,7 @@ const pointTone: Record<StatusTone, string> = {
   success: 'bg-ok',
   warning: 'bg-warn',
   danger: 'bg-danger',
-  info: 'bg-accent-text',
+  info: 'bg-info',
 }
 
 export interface TimelineEntry {

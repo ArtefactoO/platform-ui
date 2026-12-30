@@ -9,7 +9,7 @@ import { DropdownMenu, DropdownMenuItem, SplitButton } from './dropdown-menu'
 import { Kbd } from './kbd'
 import { Popover } from './popover'
 import { usePopoverSurfaceExit } from './popover-motion'
-import { Select } from './select'
+import { Select, type SelectOption } from './select'
 import { SegmentedControl, Tabs } from './tabs'
 import { ThemeControls } from './theme-controls'
 import { Checkbox, Switch } from './toggles'
@@ -102,8 +102,10 @@ describe('operator controls', () => {
       <Checkbox label="Select rows" />
       <Kbd>?</Kbd>
     </main>)
+    expect(screen.getByRole('radio', { name: 'Table' })).toHaveClass('ui-touch-target', 'min-h-7', 'py-0.5', 'px-2.5')
     const active = screen.getByRole('tab', { name: 'Active' })
     expect(active).toHaveAttribute('aria-selected', 'true')
+    expect(active.querySelector('[aria-hidden="true"]')).toHaveClass('inset-x-0', '-bottom-px')
     act(() => active.focus())
     await user.keyboard('{ArrowRight}')
     expect(screen.getByRole('tab', { name: 'Resolved' })).toHaveAttribute('aria-selected', 'true')
@@ -113,9 +115,15 @@ describe('operator controls', () => {
     expect(screen.getAllByRole('tabpanel')).toEqual([panel])
 
     const table = screen.getByRole('radio', { name: 'Table' })
+    const view = screen.getByRole('radiogroup', { name: 'View' })
+    expect(view).toHaveClass('border-line', 'bg-bg')
+    expect(table.querySelector('[aria-hidden="true"]')).toHaveClass('border-line', 'bg-panel')
     act(() => table.focus())
     await user.keyboard('{ArrowRight>}')
-    await waitFor(() => expect(screen.getByRole('radio', { name: 'Board' })).toBeChecked())
+    const board = screen.getByRole('radio', { name: 'Board' })
+    await waitFor(() => expect(board).toBeChecked())
+    expect(board.querySelector('[aria-hidden="true"]')).toHaveClass('border-line', 'bg-panel')
+    expect(table.querySelector('[aria-hidden="true"]')).toBeNull()
     await user.keyboard('{/ArrowRight}')
     expect((await axe(container, { rules: { 'color-contrast': { enabled: false } } })).violations).toEqual([])
   })
@@ -130,7 +138,7 @@ describe('operator controls', () => {
       </DropdownMenu>
     </>)
     const select = screen.getByRole('combobox', { name: 'Rows' })
-    expect(select).toHaveClass('border-line-strong', 'focus-visible:outline-focus')
+    expect(select).toHaveClass('border-control', 'focus-visible:outline-focus')
     expect(select).not.toHaveClass('border-focus')
     await user.tab()
     expect(select).toHaveFocus()
@@ -185,6 +193,27 @@ describe('operator controls', () => {
     await waitFor(() => expect(trigger).toHaveFocus())
     expect(container).not.toHaveAttribute('inert')
     expect(container).not.toHaveAttribute('aria-hidden')
+  })
+
+  it('preserves flat options with options metadata in a mixed list', async () => {
+    interface Item extends SelectOption { options?: { pinned: boolean } }
+    const items: readonly Item[] = [
+      { value: 'one', label: 'One', options: undefined },
+      { value: 'two', label: 'Two', options: { pinned: true } },
+    ]
+    const user = userEvent.setup()
+    const changed = vi.fn()
+    render(<Select aria-label="Task" defaultValue="one" onValueChange={changed}
+      options={[...items, { label: 'More', options: [{ value: 'three', label: 'Three' }] }]} />)
+    const trigger = screen.getByRole('combobox', { name: 'Task' })
+    expect(trigger).toHaveTextContent('One')
+    trigger.focus()
+    await user.keyboard('{Enter}')
+    expect(screen.getByRole('option', { name: 'Two' })).toBeVisible()
+    expect(within(screen.getByRole('group', { name: 'More' })).getByRole('option', { name: 'Three' })).toBeVisible()
+    await user.keyboard('{ArrowDown}{Enter}')
+    expect(changed).toHaveBeenCalledExactlyOnceWith('two')
+    expect(trigger).toHaveTextContent('Two')
   })
 
   it('suspends the drawer scroll area while select owns focus and restores its trigger', async () => {

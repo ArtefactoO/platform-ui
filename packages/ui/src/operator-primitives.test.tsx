@@ -175,7 +175,7 @@ describe('ConfirmDialog and DangerConfirm', () => {
     render(<Fixture />)
     const trigger = screen.getByRole('button', { name: 'Настроить' })
     await user.click(trigger)
-    const dialog = screen.getByRole('dialog', { name: 'Удалить правило?' })
+    const dialog = screen.getByRole('alertdialog', { name: 'Удалить правило?' })
     const cancel = within(dialog).getByRole('button', { name: 'Отмена' })
     expect(cancel).toHaveFocus()
     expect(dialog).toHaveAccessibleDescription('Правило перестанет действовать.')
@@ -196,7 +196,14 @@ describe('ConfirmDialog and DangerConfirm', () => {
     expect(screen.getByRole('button', { name: 'Закрыть' })).toBeDisabled()
     await user.keyboard('{Escape}')
     expect(screen.getByRole('status')).toHaveTextContent('Выполняется')
-    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    expect(screen.getByRole('alertdialog')).toBeInTheDocument()
+  })
+
+  it('allows an explicit dialog role for danger tone', () => {
+    render(<ConfirmDialog open onClose={vi.fn()} onConfirm={vi.fn()}
+      title="Confirm" confirmLabel="Apply" tone="danger" role="dialog" />)
+    expect(screen.getByRole('dialog', { name: 'Confirm' })).toBeVisible()
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
   })
 
   it('associates the disabled reason with the checkbox', async () => {
@@ -279,6 +286,55 @@ describe('SelectionChipGroup', () => {
 })
 
 describe('SecretRevealDialog', () => {
+  it('blocks exposure during verification and after errors, and retries on request', async () => {
+    const user = userEvent.setup()
+    const onRetryVerify = vi.fn()
+    const props = { open: true, onClose: vi.fn(), title: 'Result', value: 'sample-placeholder', warning: 'Save the value.' }
+    const { rerender } = render(<SecretRevealDialog {...props} verifying />)
+    expect(screen.getByText('Проверяем доступ…')).toBeVisible()
+    expect(screen.queryByText(props.value)).not.toBeInTheDocument()
+
+    rerender(<SecretRevealDialog {...props} verificationError="Unverified" onRetryVerify={onRetryVerify} />)
+    expect(screen.getByRole('alert')).toHaveTextContent('Unverified')
+    expect(screen.getByRole('button', { name: 'Копировать значение' })).toBeDisabled()
+    expect(screen.queryByText(props.value)).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Повторить' }))
+    expect(onRetryVerify).toHaveBeenCalledOnce()
+
+    rerender(<SecretRevealDialog {...props} verificationError={false} />)
+    expect(screen.getByText(props.value)).toBeVisible()
+  })
+
+  it.each([false, true])('blocks a boolean verification error and recovers with masking=%s', async maskedByDefault => {
+    const user = userEvent.setup()
+    const props = {
+      open: true, onClose: vi.fn(), title: 'Result', value: 'sample-placeholder',
+      warning: 'Save the value.', maskedByDefault, onRetryVerify: vi.fn(),
+    }
+    const { rerender } = render(<SecretRevealDialog {...props} verifying />)
+    const copy = () => screen.getByRole('button', { name: 'Копировать значение' })
+    const reveal = () => screen.getByRole('button', { name: 'Показать значение' })
+    expect(copy()).toBeDisabled()
+    expect(screen.queryByText(props.value)).not.toBeInTheDocument()
+
+    rerender(<SecretRevealDialog {...props} verificationError />)
+    expect(screen.getByRole('alert')).toHaveTextContent('Не удалось подтвердить доступ.')
+    expect(copy()).toBeDisabled()
+    if (maskedByDefault) expect(reveal()).toBeDisabled()
+    expect(screen.queryByText(props.value)).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Повторить' }))
+    expect(props.onRetryVerify).toHaveBeenCalledOnce()
+
+    rerender(<SecretRevealDialog {...props} verificationError={false} />)
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(copy()).toBeEnabled()
+    if (maskedByDefault) {
+      expect(screen.queryByText(props.value)).not.toBeInTheDocument()
+      await user.click(reveal())
+    }
+    expect(screen.getByText(props.value)).toBeVisible()
+  })
+
   it('never leaves example data in DOM or storage when closed or null, resets masking and copies on demand', async () => {
     const user = userEvent.setup()
     const sample = 'example-value-only'

@@ -40,6 +40,9 @@
       "@sintezza/platform-ui-react": [
         "./packages/ui/src/index.ts"
       ],
+      "@sintezza/platform-ui-react/charts": [
+        "./packages/ui/src/charts.ts"
+      ],
       "@sintezza/platform-ui-react/icons": [
         "./packages/ui/src/icons.ts"
       ],

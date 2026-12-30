@@ -3,6 +3,7 @@ import { defineConfig } from 'tsdown'
 export default defineConfig({
   entry: {
     "index": "src/index.ts",
+    "charts": "src/charts.ts",
     "icons": "src/icons.ts",
     "motion": "src/motion.ts",
     "i18n": "src/i18n.tsx",

@@ -21,7 +21,7 @@ export interface IconButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonEle
 
 const TONES: Record<IconButtonTone, string> = {
   ghost: 'border-transparent text-muted hover:bg-panel2 hover:text-text',
-  outline: 'border-line bg-transparent text-text hover:bg-panel2',
+  outline: 'border-control bg-transparent text-text hover:border-control-hover hover:bg-panel2 focus-visible:border-accent',
   danger: 'border-danger/40 bg-danger-soft text-danger hover:border-danger/70',
 }
 

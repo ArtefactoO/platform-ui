@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { cn } from './cn'
-import { useOverlayLandmark } from './modal-popover-portal'
+import { modalPopoverContainer, useOverlayLandmark } from './modal-popover-portal'
 
 export type TooltipSide = 'top' | 'right' | 'bottom' | 'left'
 
@@ -14,7 +14,7 @@ export interface TooltipProps {
   delay?: number
   disabled?: boolean
   className?: string
-  /** Resolves the portal container on open, for example inside a modal. */
+  /** Resolves a dedicated portal container on open, inside the modal when applicable. */
   getContainer?: () => HTMLElement | null | undefined
   /** Makes a disabled control's wrapper keyboard reachable for its explanation. */
   disabledTarget?: boolean
@@ -30,6 +30,15 @@ interface Position {
 
 const VIEWPORT_PADDING = 8
 const ANCHOR_GAP = 8
+
+// The pointer event can precede mounting the tooltip, for example when opening a dialog.
+let pointerFocus = false
+if (typeof window !== 'undefined') {
+  window.addEventListener('pointerdown', () => { pointerFocus = true }, true)
+  window.addEventListener('keydown', event => {
+    if (!event.metaKey && !event.altKey && !event.ctrlKey) pointerFocus = false
+  }, true)
+}
 
 function viewportSize() {
   return {
@@ -88,19 +97,18 @@ export function Tooltip({
   const [anchor, setAnchor] = useState<HTMLSpanElement | null>(null)
   const tooltipRef = useRef<HTMLSpanElement>(null)
   const timerRef = useRef<number | null>(null)
-  const pointerDownRef = useRef(false)
   const [requestedOpen, setIsOpen] = useState(false)
   const isOpen = requestedOpen && !disabled
   const [position, setPosition] = useState<Position | null>(null)
   const viewport = isOpen ? viewportSize() : undefined
-  const modal = anchor?.closest('[data-slot="dialog-content"], [data-slot="drawer-content"]')
-  const preferred = isOpen ? getContainer?.() ?? modal : null
+  const modal = modalPopoverContainer(anchor)
+  const requestedContainer = isOpen ? getContainer?.() : null
+  const preferred = requestedContainer?.isConnected &&
+    (!modal || modal.contains(requestedContainer)) &&
+    !requestedContainer.matches('header, nav, main, aside, footer, [role="region"]')
+    ? requestedContainer : modal
   const overlay = useOverlayLandmark(preferred ? null : anchor, isOpen)
-  const container = isOpen && overlay.ready ? preferred ?? overlay.container ?? document.body : null
-  const setSurface = useCallback((surface: HTMLSpanElement | null) => {
-    tooltipRef.current = surface
-    overlay.showSurface(surface)
-  }, [overlay.showSurface])
+  const container = isOpen && overlay.ready ? preferred ?? overlay.container : null
 
   const clearTimer = () => {
     if (timerRef.current !== null) {
@@ -171,18 +179,10 @@ export function Tooltip({
         aria-label={targetLabel}
         aria-describedby={isOpen && typeof children !== 'function' ? id : undefined}
         onPointerEnter={() => open(delay)}
-        onPointerLeave={() => {
-          pointerDownRef.current = false
-          close()
-        }}
-        onPointerDownCapture={() => {
-          pointerDownRef.current = true
-          close()
-        }}
-        onPointerUpCapture={() => { pointerDownRef.current = false }}
-        onPointerCancelCapture={() => { pointerDownRef.current = false }}
-        onFocusCapture={() => {
-          if (!pointerDownRef.current) open(0)
+        onPointerLeave={close}
+        onPointerDownCapture={close}
+        onFocusCapture={event => {
+          if (!pointerFocus && event.target.matches(':focus-visible')) open(0)
         }}
         onBlurCapture={close}
       >
@@ -191,7 +191,7 @@ export function Tooltip({
       {container &&
         createPortal(
           <span
-            ref={setSurface}
+            ref={tooltipRef}
             id={id}
             role="tooltip"
             data-side={position?.side}

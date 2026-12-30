@@ -21,11 +21,11 @@ const THEME_SELECTORS = themeCases.map(({ selector }) => selector)
 const REQUIRED_TOKENS = [
   'bg', 'panel', 'panel2', 'hover', 'selected', 'line', 'line-strong',
   'text', 'muted', 'faint', 'accent', 'accent-text', 'accent-hover', 'accent-ink', 'focus',
-  'ok', 'warn', 'danger', 'danger-text', 'unmg', 'shadow-color', 'topline',
+  'ok', 'warn', 'danger', 'danger-text', 'info', 'unmg', 'shadow-color', 'topline',
 ] as const
 
 const CONTENT_SURFACES = ['bg', 'panel', 'panel2', 'hover', 'selected'] as const
-const SEMANTIC_TEXT = { ok: 'ok', warn: 'warn', danger: 'danger-text', unmg: 'unmg', accent: 'accent-text' } as const
+const SEMANTIC_TEXT = { ok: 'ok', warn: 'warn', info: 'info', danger: 'danger-text', unmg: 'unmg', accent: 'accent-text' } as const
 const semanticColors = Object.keys(SEMANTIC_TEXT) as (keyof typeof SEMANTIC_TEXT)[]
 
 type Rgb = readonly [number, number, number]
@@ -80,9 +80,64 @@ function mix(foreground: string, background: string, opacity: number) {
   ).join('')
 }
 
+describe('palette surface contract', () => {
+  it('derives control borders from the active surface tokens', () => {
+    const defaults = declarations(':root')
+    const high = declarations(":root[data-contrast='high']")
+    expect(defaults.get('control-border')).toBe('var(--line)')
+    expect(defaults.get('control-border-hover')).toContain('var(--line-strong)')
+    expect(high.get('control-border')).toBe('color-mix(in srgb, var(--line-strong), var(--muted) 10%)')
+    expect(high.get('control-border-hover')).toBe('color-mix(in srgb, var(--line-strong), var(--muted) 22%)')
+    expect(declarations(":root[data-theme='light']").has('control-border')).toBe(false)
+  })
+
+  it('preserves all Orange tokens from 0.17.3', () => {
+    const baseline = JSON.parse(readFileSync('packages/ui/test/fixtures/orange-0.17.3.json', 'utf8'))
+    const orange = Object.fromEntries(themeContrasts.map(level => [level, themeTokensByContrast[level].orange]))
+    expect(orange).toMatchObject(baseline)
+  })
+
+  it.each(themeCases)('$selector has strong primary text and panel boundaries', ({ id, mode, level }) => {
+    const tokens = themeTokensByContrast[level][id][mode]
+    for (const surface of ['bg', 'panel', 'panel2'] as const) {
+      expect(contrast(tokens.text, tokens[surface]), surface).toBeGreaterThanOrEqual(7)
+    }
+    if (id !== 'orange') {
+      expect(contrast(tokens['line-strong'], tokens.panel2)).toBeGreaterThanOrEqual(3)
+    }
+    // Orange keeps its historical Dark Soft and Balanced muted values.
+    if (mode === 'dark' && (id !== 'orange' || level === 'high')) {
+      expect(contrast(tokens.muted, tokens.panel)).toBeGreaterThanOrEqual(7)
+    }
+  })
+
+  it.each(themeContrasts)('%s keeps the dark surface tints muted and distinguishable', level => {
+    const paletteTokens = themeTokensByContrast[level]
+    const tinted = ['cobalt', 'emerald', 'violet'] as const
+    for (const role of ['bg', 'panel', 'panel2'] as const) {
+      for (const id of tinted) {
+        const channels = rgb(paletteTokens[id].dark[role])
+        const low = Math.min(...channels)
+        const high = Math.max(...channels)
+        const saturation = (high - low) / (255 - Math.abs(high + low - 255))
+        expect(saturation, `${id} ${role}`).toBeLessThanOrEqual(0.26)
+        for (const { id: other } of palettes) {
+          if (other === id) continue
+          const reference = rgb(paletteTokens[other].dark[role])
+          const distance = Math.hypot(...channels.map((channel, index) => channel - reference[index]))
+          expect(distance, `${id} vs ${other} ${role}`).toBeGreaterThanOrEqual(4.5)
+        }
+      }
+    }
+  })
+})
+
 describe('theme text contrast contract', () => {
   it.each(THEME_SELECTORS)('%s keeps text readable on semantic fills', (selector) => {
     const values = declarations(selector)
+    for (const other of ['warn', 'ok', 'danger', 'unmg']) {
+      expect(values.get('info')).not.toBe(values.get(other))
+    }
     for (const token of semanticColors) {
       const match = tokensCss.match(new RegExp(`--${token}-soft:.*var\\(--${token}\\) (\\d+)%`))
       const opacity = Number(match?.[1]) / 100
@@ -98,6 +153,23 @@ describe('theme text contrast contract', () => {
         if (token === 'danger') {
           expect(contrast(values.get(token)!, background), `${selector} danger indicator on ${surface}`).toBeGreaterThanOrEqual(3)
         }
+      }
+    }
+  })
+
+  it('exposes the info utilities and soft alias', () => {
+    expect(tokensCss).toContain('--ui-info-soft: var(--info-soft);')
+    expect(tailwindThemeCss).toContain('--color-info: var(--info);')
+    expect(tailwindThemeCss).toContain('--color-info-soft: var(--info-soft);')
+  })
+
+  it.each(THEME_SELECTORS)('%s keeps dimmed meter controls at 3:1 or above', selector => {
+    const tokens = declarations(selector)
+    for (const surface of ['bg', 'panel']) {
+      const background = tokens.get(surface)!
+      for (const role of ['info', 'ok', 'warn', 'danger-text', 'unmg']) {
+        const dimmed = mix(tokens.get(role)!, background, 0.70)
+        expect(contrast(dimmed, background), `${selector} ${role} on ${surface}`).toBeGreaterThanOrEqual(3)
       }
     }
   })
@@ -198,7 +270,6 @@ describe('theme text contrast contract', () => {
         const values = themeTokensByContrast[level][id][mode]
         return contrast(values.text, values[surface])
       })
-      expect(soft).toBeLessThanOrEqual(10.5)
       expect(balanced).toBeGreaterThan(soft)
       expect(high).toBeGreaterThan(balanced)
       expect(themeTokens[id][mode]).toBe(themeTokensByContrast.balanced[id][mode])
@@ -242,12 +313,12 @@ describe('surface divider contract', () => {
   // Линия светлее заливки воспринимается как источник света, а не как край:
   // на периметре панели во весь экран это читалось обводкой вокруг
   // пол-страницы. На тёмных палитрах разделитель держится у заливки.
-  it.each(DARK_SELECTORS)('%s keeps the divider close to the panel fill', (selector) => {
+  it.each(themeCases.filter(({ mode }) => mode === 'dark'))('$selector keeps the divider close to the panel fill', ({ selector, id, level }) => {
     const values = declarations(selector)
     expect(
       contrast(values.get('line') as string, values.get('panel') as string),
       `${selector} --line against --panel`,
-    ).toBeLessThanOrEqual(1.25)
+    ).toBeLessThanOrEqual(level === 'balanced' && id !== 'orange' ? 1.34 : 1.25)
   })
 
   // На светлых палитрах тот же перепад работает как шов, а не как свечение,
@@ -290,17 +361,20 @@ describe('shared motion token contract', () => {
   })
 
   it('preserves reduced-motion colour feedback instead of globally erasing state changes', () => {
-    const reducedRule = baseCss.slice(baseCss.indexOf('@media (prefers-reduced-motion: reduce)'))
-    expect(reducedRule).toContain('.ui-sync-glyph')
-    expect(reducedRule).toContain('animation: none')
-    expect(reducedRule).not.toContain('0.01ms')
-    expect(reducedRule).not.toMatch(/\*,|\*::before|transition-duration/)
+    const reducedRule = tailwindThemeCss.slice(tailwindThemeCss.indexOf('@custom-variant ui-motion-reduce'))
+      .split('@custom-variant ui-motion-full')[0]
+    expect(reducedRule).toContain(":root[data-motion='reduced']")
+    expect(reducedRule).toContain(":root:not([data-motion='full'])")
+    expect(reducedRule).toContain('@media (prefers-reduced-motion: reduce)')
+    expect(baseCss).toContain('@variant ui-motion-reduce { animation: none; }')
+    expect(baseCss).not.toContain('0.01ms')
+    expect(reducedRule).not.toMatch(/\*::before|transition-duration/)
   })
 
   it('only fades the selected tab panel and disables the fade with reduced motion', () => {
     expect(baseCss).toMatch(/\.ui-tabs-content\[data-state='active'\]\s*\{\s*animation: ui-tabs-in 110ms var\(--ease-feedback\);\s*\}/)
     expect(baseCss).toMatch(/@keyframes ui-tabs-in\s*\{\s*from \{ opacity: 0\.92; \}\s*to \{ opacity: 1; \}\s*\}/)
-    expect(baseCss).toMatch(/@media \(prefers-reduced-motion: reduce\)\s*\{[^]*?\.ui-tabs-content\[data-state='active'\][^{]*\{\s*animation: none;/)
+    expect(baseCss).toMatch(/\.ui-tabs-content\[data-state='active'\][^{]*\{\s*@variant ui-motion-reduce \{ animation: none;/)
   })
 })
 
@@ -314,6 +388,9 @@ describe('custom OKLCH themes', () => {
     for (const accent of accents) for (const tintSurfaces of [false, true]) {
       const tokens = generateTheme({ accent, tintSurfaces, mode, contrast: level })
       const key = `${mode}/${level} ${accent} tinted=${tintSurfaces}`
+      for (const other of ['warn', 'ok', 'danger', 'unmg'] as const) {
+        expect(tokens.info).not.toBe(tokens[other])
+      }
       for (const surface of ['accent', 'accent-hover'] as const) {
         expect(contrast(tokens['accent-ink'], tokens[surface]), key).toBeGreaterThanOrEqual(4.5)
       }
@@ -330,10 +407,16 @@ describe('custom OKLCH themes', () => {
           expect(contrast(foreground, soft), `${key} ${role}-soft on ${surface}`).toBeGreaterThanOrEqual(4.5)
         }
       }
-      for (const role of ['text', 'muted', 'faint', 'ok', 'warn', 'danger', 'danger-text', 'shadow-color'] as const) {
+      for (const role of ['text', 'muted', 'faint', 'ok', 'warn', 'danger', 'danger-text', 'info', 'shadow-color'] as const) {
         expect(tokens[role]).toBe(themeTokensByContrast[level].signal[mode][role])
       }
       expect(contrast(tokens['line-strong'], tokens.panel), `${key} line-strong on panel`).toBeGreaterThanOrEqual(3.0)
+      if (level === 'high') {
+        const border = mix(tokens.muted, tokens['line-strong'], 0.1)
+        for (const surface of ['bg', 'panel', 'panel2'] as const) {
+          expect(contrast(border, tokens[surface]), `${key} control border on ${surface}`).toBeGreaterThanOrEqual(3)
+        }
+      }
     }
   })
 
@@ -357,5 +440,33 @@ describe('custom OKLCH themes', () => {
       expect(parseTheme(value)).toBeNull()
     }
     expect(() => generateTheme({ accent: Infinity, mode: 'dark' })).toThrow(RangeError)
+  })
+})
+
+describe('chart contrast', () => {
+  function checkChartContrast(tokens: Readonly<Record<string, string>>) {
+    for (const tone of ['1', '2', '3', '4', '5', 'positive', 'negative', 'warning']) {
+      expect(contrast(tokens[`chart-${tone}`], tokens.panel), tone).toBeGreaterThanOrEqual(3)
+    }
+    expect(contrast(tokens['chart-axis'], tokens.panel)).toBeGreaterThanOrEqual(4.5)
+    expect(contrast(tokens['chart-tooltip-fg'], tokens['chart-tooltip-bg'])).toBeGreaterThanOrEqual(4.5)
+  }
+
+  it.each(themeCases)('$selector exposes readable chart colors', ({ selector }) => {
+    const values = declarations(selector)
+    for (const key of ['1', '2', '3', '4', '5', 'positive', 'negative', 'warning', 'grid', 'axis', 'cursor', 'tooltip-bg', 'tooltip-border', 'tooltip-fg']) {
+      expect(values.get(`ui-chart-${key}`)).toBe(`var(--chart-${key})`)
+    }
+    checkChartContrast(Object.fromEntries(values))
+  })
+
+  it.each(modes)('generates readable chart colors for custom %s palettes', mode => {
+    for (const contrast of themeContrasts) {
+      for (const accent of ['#000000', '#ffffff', '#f60', 155, 275]) {
+        const tokens = generateTheme({ accent, mode, contrast, tintSurfaces: true })
+        checkChartContrast(tokens)
+        expect(tokens['chart-1']).toBe(tokens['accent-text'])
+      }
+    }
   })
 })

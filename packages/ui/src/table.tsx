@@ -5,10 +5,12 @@ import type {
   HTMLAttributes,
   KeyboardEvent,
   MouseEvent,
+  Ref,
   TdHTMLAttributes,
   ThHTMLAttributes,
 } from 'react'
 import { cn } from './cn'
+import { hasNestedInteractiveTarget } from './interactive-target'
 import { selectionSurfaceClassName } from './selection-state'
 
 export function TableContainer({ className, ...rest }: HTMLAttributes<HTMLDivElement>) {
@@ -51,23 +53,7 @@ export interface TableRowProps extends HTMLAttributes<HTMLTableRowElement> {
   interaction?: TableRowInteraction
   divider?: TableRowDivider
   selected?: boolean
-}
-
-const NESTED_INTERACTIVE_SELECTOR =
-  'a,button,input,select,textarea,[role="button"],[role="link"],[tabindex]'
-
-function hasNestedInteractiveTarget(
-  event: MouseEvent<HTMLTableRowElement>,
-): boolean {
-  const target = event.target
-  if (!(target instanceof Element) || target === event.currentTarget) {
-    return false
-  }
-  // closest() поднимается и до самой строки: она получает tabIndex для
-  // клавиатурной активации и потому тоже совпадает с selector. Блокируем
-  // только настоящий вложенный control, но не обычную ячейку/текст строки.
-  const nested = target.closest(NESTED_INTERACTIVE_SELECTOR)
-  return nested !== null && nested !== event.currentTarget
+  rowRef?: Ref<HTMLTableRowElement>
 }
 
 export function TableRow({
@@ -78,12 +64,13 @@ export function TableRow({
   onClick,
   onKeyDown,
   tabIndex,
+  rowRef,
   ...rest
 }: TableRowProps) {
   const interactive = interaction === 'selectable' && onClick !== undefined
 
   const handleClick = (event: MouseEvent<HTMLTableRowElement>) => {
-    if (interactive && hasNestedInteractiveTarget(event)) {
+    if (interactive && hasNestedInteractiveTarget(event.target, event.currentTarget)) {
       return
     }
     onClick?.(event)
@@ -105,6 +92,7 @@ export function TableRow({
 
   return (
     <tr
+      ref={rowRef}
       className={cn(
         'ui-table-row',
         divider !== 'none' && 'border-b last:border-b-0',
@@ -116,7 +104,7 @@ export function TableRow({
         className,
       )}
       aria-selected={selected === undefined ? undefined : selected}
-      tabIndex={interactive ? 0 : tabIndex}
+      tabIndex={tabIndex ?? (interactive ? 0 : undefined)}
       onClick={interactive ? handleClick : undefined}
       onKeyDown={interactive ? handleKeyDown : onKeyDown}
       {...rest}

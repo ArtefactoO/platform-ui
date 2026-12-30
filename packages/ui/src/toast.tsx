@@ -1,9 +1,9 @@
 import { useUIStrings } from '@sintezza/platform-ui-core/i18n'
-import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { ReactNode } from 'react'
-import { animate, AnimatePresence, motion, useIsPresent, useMotionValue, useReducedMotion } from 'motion/react'
+import { animate, AnimatePresence, motion, useIsPresent, useMotionValue } from 'motion/react'
 import { CheckCircle2, ChevronDown, CircleAlert, Info, TriangleAlert, X } from './icons'
-import { motionTransition, MOTION_VARIANTS } from './motion'
+import { motionTransition, MOTION_VARIANTS, useReducedMotion } from './motion'
 import { Button, type ButtonProps } from './button'
 import { cn } from './cn'
 import { ElapsedTime } from './elapsed-time'
@@ -58,6 +58,7 @@ type ToastItem = ToastOptions & {
 
 interface ToastContextValue {
   show: (options: ToastOptions) => string
+  /** Close the toast and remove its persistent keepOpen entry from notification history. */
   dismiss: (id: string) => void
   dismissAll: () => void
 }
@@ -74,8 +75,94 @@ export function useToast(): ToastContextValue {
   return useContext(ToastContext) ?? NO_TOASTS
 }
 
+export interface NotificationEntry {
+  id: string
+  title?: string
+  description?: string
+  tone: ToastTone
+  read: boolean
+  persistent: boolean
+  actions: readonly ToastAction[]
+}
+
+export interface NotificationFeed {
+  entries: readonly NotificationEntry[]
+  unreadCount: number
+  markAllRead: () => void
+  clearHistory: (options?: { keepPersistentActions?: boolean }) => void
+}
+
+const EMPTY_FEED: NotificationFeed = {
+  entries: [], unreadCount: 0, markAllRead: () => {}, clearHistory: () => {},
+}
+const getEmptyFeed = () => EMPTY_FEED
+const subscribeToEmptyFeed = () => () => {}
+
+function createNotificationHistory() {
+  const listeners = new Set<() => void>()
+
+  function update(entries: readonly NotificationEntry[]) {
+    snapshot = { entries, unreadCount: entries.filter(entry => !entry.read).length, markAllRead, clearHistory }
+    listeners.forEach(listener => listener())
+  }
+
+  function markAllRead() {
+    if (snapshot.unreadCount) update(snapshot.entries.map(entry => entry.read ? entry : { ...entry, read: true }))
+  }
+
+  const clearHistory: NotificationFeed['clearHistory'] = (options) => {
+    if (!snapshot.entries.length) return
+    update(options?.keepPersistentActions
+      ? snapshot.entries.filter(entry => entry.persistent && entry.actions.some(action => action.keepOpen === true))
+      : [])
+  }
+
+  const initialSnapshot: NotificationFeed = { entries: [], unreadCount: 0, markAllRead, clearHistory }
+  let snapshot = initialSnapshot
+
+  return {
+    subscribe(listener: () => void) {
+      listeners.add(listener)
+      return () => { listeners.delete(listener) }
+    },
+    getSnapshot: () => snapshot,
+    getInitialSnapshot: () => initialSnapshot,
+    record(entry: NotificationEntry, limit: number) {
+      update([entry, ...snapshot.entries.filter(candidate => candidate.id !== entry.id)].slice(0, limit))
+    },
+    removePersistentActionEntry(id: string) {
+      if (snapshot.entries.some(entry => entry.id === id && entry.persistent && entry.actions.some(action => action.keepOpen === true))) {
+        update(snapshot.entries.filter(entry => entry.id !== id))
+      }
+    },
+    removeActions(ids: ReadonlySet<string>) {
+      const shouldPrune = (entry: NotificationEntry) =>
+        ids.has(entry.id) && entry.actions.some(action => !entry.persistent || action.keepOpen !== true)
+      if (snapshot.entries.some(shouldPrune)) {
+        update(snapshot.entries.map(entry => shouldPrune(entry)
+          ? { ...entry, actions: entry.persistent ? entry.actions.filter(action => action.keepOpen === true) : [] }
+          : entry))
+      }
+    },
+    limit(size: number) {
+      if (snapshot.entries.length > size) update(snapshot.entries.slice(0, size))
+    },
+  }
+}
+
+const NotificationFeedContext = createContext<ReturnType<typeof createNotificationHistory> | null>(null)
+
+export function useNotificationFeed(): NotificationFeed {
+  const history = useContext(NotificationFeedContext)
+  return useSyncExternalStore(
+    history?.subscribe ?? subscribeToEmptyFeed,
+    history?.getSnapshot ?? getEmptyFeed,
+    history?.getInitialSnapshot ?? getEmptyFeed,
+  )
+}
+
 const TONES = {
-  info: { Icon: Info, text: 'text-accent-text', progress: 'bg-accent' },
+  info: { Icon: Info, text: 'text-info', progress: 'bg-info' },
   success: { Icon: CheckCircle2, text: 'text-ok', progress: 'bg-ok' },
   warning: { Icon: TriangleAlert, text: 'text-warn', progress: 'bg-warn' },
   danger: { Icon: CircleAlert, text: 'text-danger', progress: 'bg-danger' },
@@ -171,6 +258,7 @@ function ToastCard({ item, onDismiss }: Omit<ToastCardProps, 'visible'>) {
 
   const tone = item.tone ?? 'info'
   const { Icon, text, progress: progressColor } = TONES[tone]
+  const operationTone = tone === 'info' ? 'info' : 'accent'
   const description = item.description ?? (item.title === undefined ? undefined : item.message)
 
   const inlineAction = !item.actions?.length && !hasDetails
@@ -230,7 +318,7 @@ function ToastCard({ item, onDismiss }: Omit<ToastCardProps, 'visible'>) {
             variants={MOTION_VARIANTS.statusIcon}
             transition={motionTransition('feedback', reducedMotion)}
           >
-            {loading ? <Spinner className="text-accent-text" /> : <Icon className={cn('size-4', text)} />}
+            {loading ? <Spinner className={tone === 'info' ? text : 'text-accent-text'} /> : <Icon className={cn('size-4', text)} />}
           </motion.span>
         </AnimatePresence>
       </span>
@@ -247,7 +335,12 @@ function ToastCard({ item, onDismiss }: Omit<ToastCardProps, 'visible'>) {
         {progress !== undefined && (
           typeof progress === 'object' && 'segments' in progress
             ? <SegmentedMeter {...progress} size="sm" showLegend className="mt-2" />
-            : <ProgressBar {...(typeof progress === 'number' ? { value: progress } : progress)} size="sm" className="mt-2" />
+            : <ProgressBar
+                {...(typeof progress === 'number' ? { value: progress } : progress)}
+                tone={(typeof progress === 'number' ? undefined : progress.tone) ?? operationTone}
+                size="sm"
+                className="mt-2"
+              />
         )}
         {!inlineAction && (
           <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
@@ -266,7 +359,7 @@ function ToastCard({ item, onDismiss }: Omit<ToastCardProps, 'visible'>) {
                 <ChevronDown
                   aria-hidden="true"
                   className={cn(
-                    'size-3 shrink-0 transition-transform duration-(--motion-fast) motion-reduce:transition-none',
+                    'size-3 shrink-0 transition-transform duration-(--motion-fast) ui-motion-reduce:transition-none',
                     expanded && 'rotate-180',
                   )}
                 />
@@ -279,7 +372,7 @@ function ToastCard({ item, onDismiss }: Omit<ToastCardProps, 'visible'>) {
             id={detailsId}
             aria-hidden={!expanded || undefined}
             className={cn(
-              'grid transition-[grid-template-rows] motion-reduce:transition-none',
+              'grid transition-[grid-template-rows] ui-motion-reduce:transition-none',
               expanded ? 'grid-rows-[1fr]' : 'invisible grid-rows-[0fr]',
             )}
           >
@@ -312,7 +405,7 @@ function ToastCard({ item, onDismiss }: Omit<ToastCardProps, 'visible'>) {
           aria-label={t('progress')}
           className="pointer-events-none absolute bottom-0 left-[3px] right-0 h-0.5 overflow-hidden"
         >
-          <div className="ui-progress-wave h-full bg-accent" />
+          <div className={cn('ui-progress-wave h-full', tone === 'info' ? progressColor : 'bg-accent')} />
         </div>
       )}
       {!indeterminate && lifetime !== null && !reducedMotion && <motion.div
@@ -331,31 +424,44 @@ export interface ToastProviderProps {
   position?: ToastPosition
   /** Maximum number of visible toasts. Defaults to 3. Queued toasts pause their timers. */
   maxVisible?: number
+  /** Keep recent events in memory. True keeps up to 60 entries. */
+  keepHistory?: boolean | number
 }
 
-export function ToastProvider({ children, position = 'top-right', maxVisible = 3 }: ToastProviderProps) {
+export function ToastProvider({ children, position = 'top-right', maxVisible = 3, keepHistory = false }: ToastProviderProps) {
   const { t } = useUIStrings()
   const [items, setItems] = useState<ToastItem[]>([])
+  const historyLimit = keepHistory === true ? 60 : typeof keepHistory === 'number' && Number.isFinite(keepHistory)
+    ? Math.max(0, Math.floor(keepHistory)) : 0
+  const historyEnabled = historyLimit > 0
+  const history = useMemo(() => historyEnabled ? createNotificationHistory() : null, [historyEnabled])
+  useEffect(() => {
+    history?.limit(historyLimit)
+  }, [history, historyLimit])
   const prefix = useId()
   const nextId = useRef(1)
 
   const currentItems = useRef<ToastItem[]>([])
 
-  const dismissMatching = useCallback((matches: (item: ToastItem) => boolean) => {
+  const dismissMatching = useCallback((matches: (item: ToastItem) => boolean, completedId?: string) => {
     const removed = currentItems.current.filter(matches)
+    if (removed.length) {
+      currentItems.current = currentItems.current.filter((item) => !matches(item))
+      setItems(currentItems.current)
+    }
+    if (completedId !== undefined) history?.removePersistentActionEntry(completedId)
     if (!removed.length) return
-    currentItems.current = currentItems.current.filter((item) => !matches(item))
-    setItems(currentItems.current)
+    history?.removeActions(new Set(removed.map(item => item.id)))
     const errors: unknown[] = []
     for (const item of removed) {
       try { item.onDismiss?.() } catch (error) { errors.push(error) }
     }
     if (errors.length === 1) throw errors[0]
     if (errors.length > 1) throw new AggregateError(errors, 'Toast dismissal callbacks failed')
-  }, [])
+  }, [history])
 
   const dismiss = useCallback((id: string) => {
-    dismissMatching((item) => item.id === id)
+    dismissMatching((item) => item.id === id, id)
   }, [dismissMatching])
 
   const dismissItem = useCallback((item: ToastItem) => {
@@ -375,8 +481,34 @@ export function ToastProvider({ children, position = 'top-right', maxVisible = 3
       ? current.map((candidate) => candidate.id === id ? item : candidate)
       : [item, ...current]
     setItems(currentItems.current)
+    if (history) {
+      const actions = [...(item.action ? [item.action] : []), ...(item.actions ?? [])].map(action => {
+        const feedAction: ToastAction = {
+          ...action,
+          onAct: () => {
+            const available = persistent && action.keepOpen === true
+              ? history.getSnapshot().entries.find(entry => entry.id === id)?.actions.includes(feedAction)
+              : currentItems.current.includes(item)
+            if (!available) return
+            action.onAct()
+            if (!action.keepOpen) dismissItem(item)
+          },
+        }
+        return feedAction
+      })
+      const entry: NotificationEntry = {
+        id,
+        title: item.title ?? (item.description === undefined ? item.message : undefined),
+        description: item.description ?? (item.title === undefined ? undefined : item.message),
+        tone: item.tone ?? 'info',
+        read: false,
+        persistent,
+        actions,
+      }
+      history.record(entry, historyLimit)
+    }
     return id
-  }, [prefix])
+  }, [dismissItem, history, historyLimit, prefix])
 
   const value = useMemo(() => ({ show, dismiss, dismissAll }), [show, dismiss, dismissAll])
   const visibleCount = Math.min(items.length, Math.max(0, Math.floor(maxVisible)) || 0)
@@ -384,9 +516,9 @@ export function ToastProvider({ children, position = 'top-right', maxVisible = 3
 
   return (
     <ToastContext.Provider value={value}>
-      {children}
+      <NotificationFeedContext.Provider value={history}>{children}</NotificationFeedContext.Provider>
       <div
-        className={cn('pointer-events-none fixed z-[90] -mx-2 -mt-2 -mb-4 flex items-center gap-2 overflow-y-auto overscroll-contain px-2 pt-2 pb-4 sm:w-[25rem]', POSITIONS[position])}
+        className={cn('pointer-events-none fixed z-(--ui-z-toast) -mx-2 -mt-2 -mb-4 flex items-center gap-2 overflow-y-auto overscroll-contain px-2 pt-2 pb-4 sm:w-[25rem]', POSITIONS[position])}
         data-slot="toast-viewport"
         data-position={position}
         role="region"

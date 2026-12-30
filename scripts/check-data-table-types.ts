@@ -1,4 +1,7 @@
-import type { ColumnDef, DataTableProps, SortingState } from '@sintezza/platform-ui-react'
+import type { ReactElement } from 'react'
+import { TableRow, type ColumnDef, type DataTableProps, type SortingState, type TableRowProps } from '@sintezza/platform-ui-react'
+
+export const Row: (props: TableRowProps) => ReactElement = TableRow
 
 export type R = { id: string }
 const a: ColumnDef<R> = { accessorKey: 'id', header: ({ column }) => String(column.getCanFilter()) }

@@ -17,7 +17,7 @@ export type ActionItem = ActionContent & (
 
 const iconTone: Record<ActionTone, string> = {
   ok: 'bg-ok-soft text-ok',
-  info: 'bg-accent-soft text-accent-text',
+  info: 'bg-info-soft text-info',
   warn: 'bg-warn-soft text-warn',
   danger: 'bg-danger-soft text-danger',
 }

@@ -28,7 +28,7 @@ describe('application-owned theme persistence', () => {
   it('uses the app default for an empty or invalid preference and respects a saved palette', () => {
     expect(createThemeController(storage).readPreferences().palette).toBe('signal')
     const theme = createThemeController({ ...storage, defaultPalette: 'emerald' })
-    expect(theme.readPreferences()).toEqual({ palette: 'emerald', theme: 'system', contrast: 'balanced' })
+    expect(theme.readPreferences()).toEqual({ palette: 'emerald', theme: 'system', contrast: 'balanced', motion: 'system' })
     localStorage.setItem(storage.paletteStorageKey, 'unknown')
     expect(theme.readPreferences().palette).toBe('emerald')
     theme.applyPalette('unknown')
@@ -46,13 +46,13 @@ describe('application-owned theme persistence', () => {
     localStorage.setItem(storage.paletteStorageKey, 'orange')
     localStorage.setItem('fixture-theme-contrast', 'invalid')
     const controller = createThemeController(storage)
-    expect(controller.readPreferences()).toEqual({ palette: 'orange', theme: 'dark', contrast: 'balanced' })
+    expect(controller.readPreferences()).toEqual({ palette: 'orange', theme: 'dark', contrast: 'balanced', motion: 'system' })
     for (const contrast of ['soft', 'balanced', 'high'] as const) {
       controller.applyContrast(contrast)
       const dispose = initTheme(storage)
       expect(document.documentElement.dataset.contrast).toBe(contrast)
       expect(localStorage.getItem('fixture-theme-contrast')).toBe(contrast)
-      expect(controller.readPreferences()).toEqual({ palette: 'orange', theme: 'dark', contrast })
+      expect(controller.readPreferences()).toEqual({ palette: 'orange', theme: 'dark', contrast, motion: 'system' })
       dispose()
     }
   })
@@ -73,7 +73,7 @@ describe('application-owned theme persistence', () => {
     const getItem = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('Storage denied') })
     const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('Storage denied') })
     try {
-      expect(theme.readPreferences()).toEqual({ palette: 'cobalt', theme: 'system', contrast: 'balanced' })
+      expect(theme.readPreferences()).toEqual({ palette: 'cobalt', theme: 'system', contrast: 'balanced', motion: 'system' })
       theme.applyPalette(theme.readPreferences().palette)
       expect(currentPalette()).toBe('cobalt')
       theme.applyContrast('high')
@@ -106,11 +106,15 @@ it('applies saved custom tokens synchronously and follows system mode until disp
     media.dispatchEvent(new Event('change'))
     expect(root.dataset.theme).toBe('light')
     expect(root.style.getPropertyValue('--accent')).not.toBe(darkAccent)
-    expect(root.style.getPropertyValue('--panel')).toBe(generateTheme({ ...customTheme, mode: 'light', contrast: 'soft' }).panel)
+    const soft = generateTheme({ ...customTheme, mode: 'light', contrast: 'soft' })
+    expect(root.style.getPropertyValue('--panel')).toBe(soft.panel)
+    expect(root.style.getPropertyValue('--line')).toBe(soft.line)
     controller.applyContrast('high')
     const high = generateTheme({ ...customTheme, mode: 'light', contrast: 'high' })
     expect(root.style.getPropertyValue('--panel')).toBe(high.panel)
     expect(root.style.getPropertyValue('--text')).toBe(high.text)
+    expect(root.style.getPropertyValue('--line-strong')).toBe(high['line-strong'])
+    expect(root.style.getPropertyValue('--control-border')).toBe('')
     expect(controller.readCustomTheme()).toEqual(customTheme)
     dispose()
     matches = false
@@ -143,7 +147,7 @@ it('uses a shared domain cookie first and falls back to local storage', () => {
     expect(createThemeController(storage).readPreferences().theme).toBe('light')
     const options = { ...storage, cookieDomain: '.example.internal' }
     const controller = createThemeController(options)
-    expect(controller.readPreferences()).toEqual({ palette: 'emerald', theme: 'dark', contrast: 'high' })
+    expect(controller.readPreferences()).toEqual({ palette: 'emerald', theme: 'dark', contrast: 'high', motion: 'system' })
     const dispose = initTheme(options)
     expect(document.documentElement.dataset.contrast).toBe('high')
     expect(write).toHaveBeenCalledWith(expect.stringContaining('Domain=example.internal; Path=/; Max-Age=31536000; SameSite=Lax'))
@@ -168,7 +172,7 @@ it('preserves local settings when cookies parse but contain invalid preferences'
     localStorage.setItem(storage.paletteStorageKey, 'orange')
     localStorage.setItem('fixture-theme-contrast', 'soft')
     const options = { ...storage, cookieDomain: 'example.internal' }
-    expect(createThemeController(options).readPreferences()).toEqual({ palette: 'orange', theme: 'light', contrast: 'soft' })
+    expect(createThemeController(options).readPreferences()).toEqual({ palette: 'orange', theme: 'light', contrast: 'soft', motion: 'system' })
     const dispose = initTheme(options)
     expect(document.documentElement.dataset).toMatchObject({ palette: 'orange', theme: 'light', contrast: 'soft' })
     expect(localStorage.getItem(storage.themeStorageKey)).toBe('light')

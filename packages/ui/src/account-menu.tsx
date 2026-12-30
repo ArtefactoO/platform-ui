@@ -1,5 +1,6 @@
 import {
   forwardRef,
+  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -9,46 +10,35 @@ import {
 } from 'react'
 import { Popover as PopoverPrimitive } from 'radix-ui'
 import {
-  generateTheme,
   getTimeZoneBadgeLabel,
-  palettes,
-  serializeTheme,
-  themeTokensByContrast,
   useOptionalTimezone,
+  type CustomPalette,
   type CustomTheme,
   type Language,
   type LanguageCode,
-  type PaletteId,
-  type ThemeContrast,
-  type ThemePreference,
   type TimezonePreference,
 } from '@sintezza/platform-ui-core'
 import { languageNames as defaultLanguageNames, languages as defaultLanguages, useUILanguage, useUILanguageControl, useUIStrings } from '@sintezza/platform-ui-core/i18n'
 import { AboutDialog, type AboutDialogProps } from './about-dialog'
-import { TimezonePicker, TimezoneTrigger } from './account-timezone-selector'
+import { TimezonePicker } from './account-timezone-selector'
 import { Button } from './button'
 import { cn } from './cn'
-import { InlineRadioGroup } from './inline-radio-group'
 import { CustomThemeEditor } from './custom-theme-editor'
 import { Dialog } from './dialog'
 import { IconButton } from './icon-button'
 import {
-  Check,
   ChevronDown,
   ChevronsUpDown,
+  Compass,
   Info,
   LogOut,
-  Monitor,
-  Moon,
-  SlidersHorizontal,
-  Sun,
 } from './icons'
 import { useModalPopoverPortal } from './modal-popover-portal'
-import { usePopoverSurfaceExit } from './popover-motion'
-import { Select } from './select'
+import { BEFORE_REPLAYED_SELECT_PRESS, usePopoverSurfaceExit } from './popover-motion'
+import { useRestartWelcomeTour } from './onboarding-provider'
+import { PreferencesControls, useAppearancePreferences } from './preferences-controls'
 import { Tabs } from './tabs'
-import { createThemeController, currentTheme, initTheme, runThemeTransition, type ThemeControllerOptions } from './theme'
-import { Tooltip } from './tooltip'
+import { createThemeController, initTheme, type ThemeControllerOptions } from './theme'
 
 export interface AccountMenuUser {
   name: string
@@ -78,7 +68,7 @@ export interface AccountTriggerProps extends Omit<ButtonHTMLAttributes<HTMLButto
 export interface AccountMenuProps<L extends string = Language> {
   user: AccountMenuUser
   placement?: AccountMenuPlacement
-  themeOptions?: ThemeControllerOptions
+  themeOptions?: ThemeControllerOptions<readonly CustomPalette[] | undefined>
   language?: NoInfer<L>
   languages?: readonly L[]
   onLanguageChange?: (language: NoInfer<L>) => void
@@ -87,6 +77,7 @@ export interface AccountMenuProps<L extends string = Language> {
   showTimezone?: boolean
   preferencesSlot?: ReactNode
   actions?: readonly AccountMenuAction[]
+  onRestartTour?: () => void
   about?: Omit<AboutDialogProps, 'open' | 'onClose'> | (() => void)
   onLogout?: () => void | Promise<void>
   onBeforeLogout?: () => boolean
@@ -143,14 +134,16 @@ export const AccountTrigger = forwardRef<HTMLButtonElement, AccountTriggerProps>
         data-placement={placement}
         data-state={open ? 'open' : 'closed'}
         className={cn(
-          'ui-touch-target ui-control-feedback inline-flex min-w-0 items-center gap-2 rounded-md border border-transparent bg-transparent px-2 text-left hover:border-line hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:pointer-events-none disabled:opacity-50 data-[state=open]:border-line-strong data-[state=open]:bg-selected',
+          'ui-touch-target ui-control-feedback inline-flex min-w-0 items-center gap-2 rounded-md border border-transparent bg-transparent px-2 text-left hover:border-line hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:pointer-events-none disabled:opacity-50 data-[state=open]:border-line data-[state=open]:bg-selected',
           isSidebar ? 'w-full py-1.5' : 'h-9 max-w-[16rem] py-1',
+          timezoneBadge && 'max-sm:gap-1 max-sm:px-1 max-[360px]:h-auto max-[360px]:shrink-0 max-[360px]:flex-col max-[360px]:gap-0.5',
           className,
         )}
+        aria-label={timezoneBadge ? `${user.name}, ${timezoneBadge}` : user.name}
         {...rest}
       >
         <AvatarBadge initials={initials} size="sm" />
-        <span className="min-w-0 flex-1 truncate text-sm font-medium leading-4 text-text">{user.name}{timezoneBadge ? ' ' : null}</span>
+        <span className="hidden min-w-0 flex-1 truncate text-sm font-medium leading-4 text-text sm:inline">{user.name}{timezoneBadge ? ' ' : null}</span>
         {timezoneBadge && (
           <span
             data-slot="account-timezone-badge"
@@ -160,32 +153,14 @@ export const AccountTrigger = forwardRef<HTMLButtonElement, AccountTriggerProps>
           </span>
         )}
         {isSidebar ? (
-          <ChevronsUpDown aria-hidden="true" className="size-4 shrink-0 text-muted" />
+          <ChevronsUpDown aria-hidden="true" className={cn('size-4 shrink-0 text-muted', timezoneBadge && 'max-[360px]:hidden')} />
         ) : (
-          <ChevronDown aria-hidden="true" className="size-3.5 shrink-0 text-muted" />
+          <ChevronDown aria-hidden="true" className={cn('size-3.5 shrink-0 text-muted', timezoneBadge && 'max-[360px]:hidden')} />
         )}
       </button>
     )
   },
 )
-
-const SCHEME_OPTIONS = [
-  { value: 'system', labelKey: 'accountThemeAuto', Icon: Monitor },
-  { value: 'light', labelKey: 'accountThemeLight', Icon: Sun },
-  { value: 'dark', labelKey: 'accountThemeDark', Icon: Moon },
-] as const satisfies readonly { value: ThemePreference; labelKey: 'accountThemeAuto' | 'accountThemeLight' | 'accountThemeDark'; Icon: typeof Monitor }[]
-
-const CONTRAST_OPTIONS = [
-  { value: 'soft', labelKey: 'themeContrastSoft' },
-  { value: 'balanced', labelKey: 'accountContrastBalanced' },
-  { value: 'high', labelKey: 'themeContrastHigh' },
-] as const satisfies readonly { value: ThemeContrast; labelKey: 'themeContrastSoft' | 'accountContrastBalanced' | 'themeContrastHigh' }[]
-
-const preferenceRowClassName = 'flex min-h-7 items-center justify-between gap-2'
-const preferenceLabelClassName = 'shrink-0 text-xs font-medium text-muted'
-const swatchButtonClassName = 'ui-touch-target ui-control-feedback inline-flex size-[24px] items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus'
-
-const preferenceSelectClassName = 'ui-touch-target ui-control-feedback h-8 gap-2 border-line bg-bg px-2.5 text-xs text-text hover:bg-hover'
 
 export function AccountMenu<L extends string = Language>({
   user,
@@ -199,6 +174,7 @@ export function AccountMenu<L extends string = Language>({
   showTimezone = true,
   preferencesSlot,
   actions,
+  onRestartTour,
   about,
   onLogout,
   onBeforeLogout,
@@ -213,32 +189,46 @@ export function AccountMenu<L extends string = Language>({
   const languageControl = useUILanguageControl<LanguageCode>()
   const timezoneContext = useOptionalTimezone()
   const { trigger, triggerRef, container } = useModalPopoverPortal()
-  const surfaceExit = usePopoverSurfaceExit(trigger)
+  const { ref: exitRef, onCloseAutoFocus } = usePopoverSurfaceExit(trigger)
+  const contentRef = useRef<HTMLDivElement | null>(null)
+  const setContent = useCallback((element: HTMLDivElement | null) => {
+    contentRef.current = element
+    exitRef(element)
+  }, [exitRef])
   const [uncontrolledOpen, setUncontrolledOpen] = useState(defaultOpen ?? false)
   const open = controlledOpen ?? uncontrolledOpen
-  const setOpen = (next: boolean) => {
+  const setOpen = useCallback((next: boolean) => {
     if (controlledOpen === undefined) setUncontrolledOpen(next)
     onOpenChange?.(next)
-  }
+  }, [controlledOpen, onOpenChange])
 
-  const { paletteStorageKey, themeStorageKey, contrastStorageKey, defaultPalette, customThemeStorageKey, recentCustomThemesStorageKey, cookieDomain } = themeOptions ?? {}
-  const normalizedThemeOptions = useMemo<ThemeControllerOptions | null>(
+  useEffect(() => {
+    if (!open || !trigger) return
+    const doc = trigger.ownerDocument
+    const dismissFromOutside = (event: Event) => {
+      const content = contentRef.current
+      if (content && !event.composedPath().includes(content)) setOpen(false)
+    }
+    doc.addEventListener(BEFORE_REPLAYED_SELECT_PRESS, dismissFromOutside)
+    return () => doc.removeEventListener(BEFORE_REPLAYED_SELECT_PRESS, dismissFromOutside)
+  }, [open, setOpen, trigger])
+
+  const { paletteStorageKey, themeStorageKey, contrastStorageKey, motionStorageKey, defaultPalette, customPalettes, customThemeStorageKey, recentCustomThemesStorageKey, cookieDomain } = themeOptions ?? {}
+  const normalizedThemeOptions = useMemo<AccountMenuProps['themeOptions'] | null>(
     () => paletteStorageKey !== undefined && themeStorageKey !== undefined
-      ? { paletteStorageKey, themeStorageKey, contrastStorageKey, defaultPalette, customThemeStorageKey, recentCustomThemesStorageKey, cookieDomain }
+      ? { paletteStorageKey, themeStorageKey, contrastStorageKey, motionStorageKey, defaultPalette, customPalettes, customThemeStorageKey, recentCustomThemesStorageKey, cookieDomain }
       : null,
-    [paletteStorageKey, themeStorageKey, contrastStorageKey, defaultPalette, customThemeStorageKey, recentCustomThemesStorageKey, cookieDomain],
+    [paletteStorageKey, themeStorageKey, contrastStorageKey, motionStorageKey, defaultPalette, customPalettes, customThemeStorageKey, recentCustomThemesStorageKey, cookieDomain],
   )
   const controller = useMemo(
     () => normalizedThemeOptions ? createThemeController(normalizedThemeOptions) : null,
     [normalizedThemeOptions],
   )
-  const [preferences, setPreferences] = useState(() =>
-    controller ? controller.readPreferences() : null,
-  )
-  const [customTheme, setCustomTheme] = useState<CustomTheme | null>(() =>
-    controller ? controller.readCustomTheme() : null,
-  )
-  const [recentCustomThemes, setRecentCustomThemes] = useState(() => controller?.readRecentCustomThemes() ?? [])
+  useEffect(() => {
+    if (normalizedThemeOptions) return initTheme(normalizedThemeOptions)
+  }, [normalizedThemeOptions])
+
+  const appearance = useAppearancePreferences(controller, open)
   const [editor, setEditor] = useState<CustomTheme | null>(null)
   const [aboutOpen, setAboutOpen] = useState(false)
   const [timezoneListOpen, setTimezoneListOpen] = useState(false)
@@ -259,37 +249,17 @@ export function AccountMenu<L extends string = Language>({
   }, [])
 
   useEffect(() => {
-    if (!normalizedThemeOptions || !controller) return
-    const dispose = initTheme(normalizedThemeOptions)
-    setPreferences(controller.readPreferences())
-    setCustomTheme(controller.readCustomTheme())
-    setRecentCustomThemes(controller.readRecentCustomThemes())
-    return dispose
-  }, [controller, normalizedThemeOptions])
-
-  useEffect(() => {
     if (!open) {
       setConfirmingLogout(false)
       setTimezoneListOpen(false)
-      return
     }
-    if (controller) {
-      setPreferences(controller.readPreferences())
-      setCustomTheme(controller.readCustomTheme())
-      setRecentCustomThemes(controller.readRecentCustomThemes())
-    }
-  }, [open, controller])
+  }, [open])
 
   const activeLanguage = explicitLanguage ?? languageControl?.language ?? uiLanguage
   const changeLanguage = onLanguageChange ? (next: string) => onLanguageChange(next as L) : languageControl?.setLanguage ?? null
   const languages = explicitLanguages ?? languageControl?.languages ?? defaultLanguages
   const languageNames: Readonly<Record<string, string>> = languageControl?.languageNames ?? defaultLanguageNames
-  const languageItems = languages.map(value => {
-    const code = value.toUpperCase()
-    const name = Object.hasOwn(languageNames, value) ? languageNames[value] : undefined
-    return { value, label: code, name: name ?? code, ariaLabel: name && name !== code ? `${code}, ${name}` : code }
-  })
-  const hasLanguageControl = changeLanguage !== null && languageItems.length > 1
+  const hasLanguageControl = changeLanguage !== null && languages.length > 1
 
   const activeTimezone = explicitTimezone ?? timezoneContext?.preference ?? null
   const changeTimezone = onTimezoneChange ?? timezoneContext?.setPreference ?? null
@@ -302,33 +272,21 @@ export function AccountMenu<L extends string = Language>({
 
   const timezoneBadge = hasTimezoneControl ? getTimeZoneBadgeLabel(activeTimezone) : null
 
-  const resolvedThemeMode = currentTheme()
-  const choosePreset = (palette: PaletteId, origin: HTMLElement | MouseEvent | null = document.activeElement instanceof HTMLElement ? document.activeElement : null) => {
-    if (!controller) return
-    runThemeTransition(() => {
-      controller.applyPalette(palette)
-      setCustomTheme(null)
-      setPreferences((current) => (current ? { ...current, palette } : controller.readPreferences()))
-    }, origin)
-  }
-
-  const applyCustom = (theme: CustomTheme) => {
-    if (!controller) return
-    runThemeTransition(() => {
-      controller.applyCustomTheme(theme)
-      setCustomTheme(theme)
-      setRecentCustomThemes(controller.readRecentCustomThemes())
-      setEditor(null)
-    }, document.activeElement instanceof HTMLElement ? document.activeElement : null)
-  }
-
   const isSidebar = placement === 'sidebar'
   const initials = getUserInitials(user.name, user.initials)
   const triggerAriaLabel = [user.name, timezoneBadge, t('accountMenu')]
     .filter((part): part is string => Boolean(part && part.trim()))
     .join(', ')
   const hasPreferences = Boolean(controller || hasLanguageControl || hasTimezoneControl)
-  const hasFooter = Boolean(actions?.length || onLogout)
+  const restartWelcomeTour = useRestartWelcomeTour()
+  const restartTour = onRestartTour ?? restartWelcomeTour
+  const footerActions: readonly AccountMenuAction[] | undefined = restartTour
+    ? [...actions ?? [], { id: 'onboarding-tour', label: t('tourRestart'), icon: <Compass />, onSelect: () => {
+      trigger?.focus({ preventScroll: true })
+      restartTour()
+    } }]
+    : actions
+  const hasFooter = Boolean(footerActions?.length || onLogout)
   const aboutObject = about && typeof about === 'object' ? about : null
 
   const runActionAfterClose = (callback: () => void) => {
@@ -374,7 +332,7 @@ export function AccountMenu<L extends string = Language>({
         </PopoverPrimitive.Trigger>
         <PopoverPrimitive.Portal container={container}>
           <PopoverPrimitive.Content
-            ref={surfaceExit.ref}
+            ref={setContent}
             side={isSidebar ? 'top' : 'bottom'}
             align={isSidebar ? 'start' : 'end'}
             sideOffset={6}
@@ -399,22 +357,15 @@ export function AccountMenu<L extends string = Language>({
               const target = pendingDialogRef.current
               const pendingAction = pendingActionRef.current
               if (!target && !pendingAction) {
-                surfaceExit.onCloseAutoFocus(event)
+                onCloseAutoFocus(event)
                 return
               }
               pendingDialogRef.current = null
               pendingActionRef.current = null
               event.preventDefault()
               trigger?.focus({ preventScroll: true })
-              if (target === 'custom-theme' && controller) {
-                queueMicrotask(() => {
-                  const active = controller.readCustomTheme()
-                  const stored = controller.readPreferences()
-                  setCustomTheme(active)
-                  setPreferences(stored)
-                  setRecentCustomThemes(controller.readRecentCustomThemes())
-                  setEditor(active ?? { accent: themeTokensByContrast[stored.contrast][stored.palette].dark.accent })
-                })
+              if (target === 'custom-theme' && appearance) {
+                queueMicrotask(() => setEditor(appearance.readEditorTheme()))
               } else if (target === 'about') {
                 queueMicrotask(() => setAboutOpen(true))
               } else if (pendingAction) {
@@ -422,7 +373,7 @@ export function AccountMenu<L extends string = Language>({
               }
             }}
             className={cn(
-              'ui-popover-surface z-[60] max-h-[var(--radix-popover-content-available-height)] w-[312px] max-w-[min(312px,calc(100vw-16px))] overflow-y-auto rounded-lg border border-line-strong bg-panel text-text shadow-[var(--elevation-2)] focus:outline-none',
+              'ui-popover-surface z-(--ui-z-popover) max-h-[var(--radix-popover-content-available-height)] w-[312px] max-w-[min(312px,calc(100vw-16px))] overflow-y-auto rounded-lg border border-line bg-panel text-text shadow-[var(--elevation-2)] focus:outline-none',
               contentClassName,
             )}
           >
@@ -434,7 +385,7 @@ export function AccountMenu<L extends string = Language>({
                   <AvatarBadge initials={initials} size="md" />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5">
-                      <span className="truncate text-sm font-semibold text-text">{user.name}</span>
+                      <span className="min-w-0 whitespace-normal text-sm font-semibold text-text [overflow-wrap:anywhere]">{user.name}</span>
                       {user.role && (
                         <span className="max-w-1/2 shrink-0 truncate rounded bg-panel2 px-1.5 py-0.5 text-[11px] font-medium leading-none text-muted">
                           {user.role}
@@ -464,161 +415,15 @@ export function AccountMenu<L extends string = Language>({
 
                 {hasPreferences && (
                   <div className="space-y-2 border-t border-line px-3 py-2.5">
-                    {controller && preferences && (
-                      <>
-                        <InlineRadioGroup
-                          label={t('themeMode')}
-                          value={preferences.theme}
-                          onValueChange={(theme) => {
-                            runThemeTransition(() => {
-                              controller.applyTheme(theme)
-                              setPreferences((current) => (current ? { ...current, theme } : controller.readPreferences()))
-                            }, document.activeElement instanceof HTMLElement ? document.activeElement : null)
-                          }}
-                          items={SCHEME_OPTIONS.map(({ value, labelKey, Icon }) => ({
-                            value,
-                            label: t(labelKey),
-                            icon: <Icon aria-hidden="true" className="size-3.5 shrink-0" />,
-                          }))}
-                        />
-
-                        <div className={cn(preferenceRowClassName, 'max-sm:flex-wrap [@media(pointer:coarse)]:flex-wrap')}>
-                          <span className={preferenceLabelClassName}>{t('accountPalette')}</span>
-                          <div className="flex min-w-0 flex-wrap items-center justify-end" role="group" aria-label={t('palette')}>
-                            {palettes.map(({ id, label }) => {
-                              const active = !customTheme && preferences.palette === id
-                              const swatch = themeTokensByContrast[preferences.contrast][id][resolvedThemeMode]
-                              return (
-                                <Tooltip key={id} content={label} side="top" delay={200}>
-                                  <button
-                                    type="button"
-                                    aria-label={label}
-                                    aria-pressed={active}
-                                    onClick={(event) => choosePreset(id, event.detail ? event.nativeEvent : event.currentTarget)}
-                                    className={cn(swatchButtonClassName, 'group rounded-full')}
-                                  >
-                                    <span
-                                      aria-hidden="true"
-                                      className={cn(
-                                        'inline-flex size-4 items-center justify-center rounded-full outline-offset-2',
-                                        active ? 'outline-2 outline-solid' : 'group-hover:outline group-hover:outline-1',
-                                      )}
-                                      style={{ backgroundColor: swatch.accent, outlineColor: swatch.accent }}
-                                    >
-                                      {active && (
-                                        <Check className="size-2.5" style={{ color: swatch['accent-ink'] }} />
-                                      )}
-                                    </span>
-                                  </button>
-                                </Tooltip>
-                              )
-                            })}
-                            {recentCustomThemes.length > 0 && (
-                              <span aria-hidden="true" className="mx-0.5 hidden h-4 w-px shrink-0 bg-line-strong sm:inline-block [@media(pointer:coarse)]:hidden" />
-                            )}
-                            {recentCustomThemes.map((item) => {
-                              const key = serializeTheme(item)
-                              const active = customTheme !== null && serializeTheme(customTheme) === key
-                              const swatch = generateTheme({ ...item, mode: resolvedThemeMode, contrast: preferences.contrast })
-                              const hex = (typeof item.accent === 'number' ? swatch.accent : item.accent).toUpperCase()
-                              const label = item.tintSurfaces ? t('themeRecentTinted', { hex }) : hex
-                              return (
-                                <Tooltip key={key} content={label} delay={200}>
-                                  <button
-                                    type="button"
-                                    aria-label={label}
-                                    aria-pressed={active}
-                                    onClick={() => applyCustom(item)}
-                                    className={cn(swatchButtonClassName, 'group rounded-md')}
-                                  >
-                                    <span
-                                      aria-hidden="true"
-                                      className={cn(
-                                        'inline-flex size-4 items-center justify-center rounded-[5px] border border-line-strong outline-offset-1',
-                                        active ? 'outline-2 outline-solid outline-focus' : 'group-hover:outline group-hover:outline-line-strong',
-                                      )}
-                                      style={{ backgroundColor: swatch.accent }}
-                                    >
-                                      {active && <Check className="size-2.5" style={{ color: swatch['accent-ink'] }} />}
-                                    </span>
-                                  </button>
-                                </Tooltip>
-                              )
-                            })}
-                            <Tooltip content={t('customTheme')}>
-                              <button
-                                type="button"
-                                aria-label={t('customTheme')}
-                                aria-pressed={customTheme !== null}
-                                onClick={() => {
-                                  pendingDialogRef.current = 'custom-theme'
-                                  setOpen(false)
-                                }}
-                                className={cn(
-                                  swatchButtonClassName,
-                                  'ml-0.5 rounded-md border border-line bg-panel2 text-muted hover:border-line-strong hover:bg-hover hover:text-text aria-pressed:border-line-strong aria-pressed:text-text',
-                                )}
-                              >
-                                <SlidersHorizontal aria-hidden="true" className="size-3.5" />
-                              </button>
-                            </Tooltip>
-                          </div>
-                        </div>
-
-                        <div className={preferenceRowClassName}>
-                          <span className={preferenceLabelClassName}>{t('themeContrast')}</span>
-                          <InlineRadioGroup
-                            compact
-                            className="min-w-0 w-[196px]"
-                            label={t('themeContrast')}
-                            value={preferences.contrast}
-                            onValueChange={(contrast) => {
-                              runThemeTransition(() => {
-                                controller.applyContrast(contrast)
-                                setPreferences((current) => (current ? { ...current, contrast } : controller.readPreferences()))
-                              }, document.activeElement instanceof HTMLElement ? document.activeElement : null)
-                            }}
-                            items={CONTRAST_OPTIONS.map(({ value, labelKey }) => ({
-                              value,
-                              label: t(labelKey),
-                            }))}
-                          />
-                        </div>
-                      </>
-                    )}
-
-                    {hasLanguageControl && (
-                      <div className={preferenceRowClassName}>
-                        <span className={preferenceLabelClassName}>{t('accountLanguage')}</span>
-                        <div className={languageItems.length === 2 ? 'w-24' : 'min-w-0 w-36'}>
-                          {languageItems.length <= 3 ? (
-                            <InlineRadioGroup
-                              compact
-                              label={t('language')}
-                              value={activeLanguage}
-                              onValueChange={changeLanguage}
-                              items={languageItems}
-                            />
-                          ) : (
-                            <Select
-                              aria-label={t('language')}
-                              portalLabel={t('language')}
-                              value={activeLanguage}
-                              onValueChange={changeLanguage}
-                              options={languageItems.map(({ value, name }) => ({ value, label: name }))}
-                              className={preferenceSelectClassName}
-                            />
-                          )}
-                        </div>
-                      </div>
-                    )}
-                    {hasTimezoneControl && (
-                      <TimezoneTrigger
-                        preference={activeTimezone}
-                        triggerRef={timezoneTriggerRef}
-                        onOpen={() => setTimezoneListOpen(true)}
-                      />
-                    )}
+                    <PreferencesControls
+                      appearance={appearance}
+                      language={hasLanguageControl ? { value: activeLanguage, values: languages, names: languageNames, onChange: changeLanguage } : undefined}
+                      timezone={hasTimezoneControl ? { preference: activeTimezone, triggerRef: timezoneTriggerRef, onOpen: () => setTimezoneListOpen(true) } : undefined}
+                      onOpenCustomTheme={() => {
+                        pendingDialogRef.current = 'custom-theme'
+                        setOpen(false)
+                      }}
+                    />
                   </div>
                 )}
 
@@ -628,7 +433,7 @@ export function AccountMenu<L extends string = Language>({
 
                 {hasFooter && (
                   <div data-slot="account-menu-footer" className="space-y-0.5 border-t border-line p-1.5">
-                    {actions?.map((action, index) => (
+                    {footerActions?.map((action, index) => (
                       <button
                         key={action.id ?? index}
                         type="button"
@@ -689,7 +494,7 @@ export function AccountMenu<L extends string = Language>({
         </PopoverPrimitive.Portal>
       </PopoverPrimitive.Root>
 
-      {controller && preferences && (
+      {appearance && (
         <Dialog
           open={editor !== null}
           title={t('customTheme')}
@@ -705,13 +510,13 @@ export function AccountMenu<L extends string = Language>({
                   label: t('themePresets'),
                   content: (
                     <div className="flex flex-wrap gap-2 pt-4">
-                      {palettes.map(({ id, label }) => (
+                      {appearance.palettePresets.map(({ id, label }) => (
                         <Button
                           key={id}
                           variant="outline"
-                          aria-pressed={!customTheme && preferences.palette === id}
+                          aria-pressed={!appearance.customTheme && appearance.preferences.palette === id}
                           onClick={(event) => {
-                            choosePreset(id, event.detail ? event.nativeEvent : event.currentTarget)
+                            appearance.choosePreset(id, event.detail ? event.nativeEvent : event.currentTarget)
                             setEditor(null)
                           }}
                         >
@@ -728,14 +533,14 @@ export function AccountMenu<L extends string = Language>({
                     <div className="pt-4">
                       <CustomThemeEditor
                         initialTheme={editor}
-                        contrast={preferences.contrast}
-                        recentThemes={recentCustomThemes}
-                        activeTheme={customTheme}
-                        onApply={applyCustom}
-                        onSelectRecent={applyCustom}
-                        onRemoveRecent={theme => setRecentCustomThemes(controller.removeRecentCustomTheme(theme))}
+                        contrast={appearance.preferences.contrast}
+                        recentThemes={appearance.recentCustomThemes}
+                        activeTheme={appearance.customTheme}
+                        onApply={theme => appearance.applyCustom(theme, () => setEditor(null))}
+                        onSelectRecent={theme => appearance.applyCustom(theme, () => setEditor(null))}
+                        onRemoveRecent={appearance.removeRecent}
                         onReset={() => {
-                          choosePreset(preferences.palette)
+                          appearance.choosePreset(appearance.preferences.palette)
                           setEditor(null)
                         }}
                       />

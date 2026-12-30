@@ -7,7 +7,7 @@ export * from './search-input'
 export * from './table'
 export * from './tooltip'
 export * from './toast'
-export { SaveBar, SaveBarGroup, type SaveBarProps, type SaveBarReason } from './save-bar'
+export { SaveBar, SaveBarGroup, type SaveBarProps, type SaveBarReason, type SaveBarConfirm } from './save-bar'
 export * from './drawer'
 export * from './dialog'
 export * from './empty-state'
@@ -15,6 +15,7 @@ export * from './combobox'
 export * from './multi-combobox'
 export * from './radio-option-card'
 export * from './copy-button'
+export * from './api-reference'
 export * from './copyable-value'
 export * from './directory-section'
 export * from './metadata-chip'
@@ -64,16 +65,21 @@ export * from './secret-reveal-dialog'
 export * from './operation-progress-banner'
 export * from './about-dialog'
 export { ThemedBrandMark, type BrandGlowConfig, type ThemedBrandMarkProps } from './themed-brand-mark'
-export { syncThemedFavicon, useThemedFavicon, type UseThemedFaviconOptions } from './themed-favicon'
+export { syncThemedFavicon, useThemedFavicon, useTabBadge, type FaviconBadge, type UseThemedFaviconOptions, type UseTabBadgeOptions } from './themed-favicon'
 
 export { runThemeTransition } from './theme'
 export * from './code-block'
 export {
-  adaptivePollInterval, FAST_OPERATION_POLL, BULK_OPERATION_POLL, DEPLOYMENT_POLL,
-  type AdaptivePollOptions, type AdaptivePollStage,
+  adaptivePollInterval, FAST_OPERATION_POLL, BULK_OPERATION_POLL, DEPLOYMENT_POLL, plural,
+  type AdaptivePollOptions, type AdaptivePollStage, type PluralForms,
 } from '@sintezza/platform-ui-core'
 export { useToastTopOffset } from './use-toast-top-offset'
 export * from './app-switcher'
+export {
+  createAppSwitcherItems, RemoteAppIcon, type CreateAppSwitcherItemsOptions, type RemoteAppIconProps,
+  type RuntimeAppConfig,
+} from './runtime-apps'
+export * from './target-selector'
 export * from './session-state-page'
 export * from './error-boundary'
 export * from './chunk-reload'
@@ -82,7 +88,21 @@ export * from './personal-api-keys-dialog'
 export * from './use-adaptive-poll'
 export * from './use-operation-toast'
 export * from './relative-time'
+export { Countdown, type CountdownProps } from './elapsed-time'
 export * from './tag-input'
 export * from './bulk-action-bar'
 export { HotkeyRegistryProvider } from './hotkey-registry'
 export * from './shortcut-help-dialog'
+
+export * from './use-list-hotkeys'
+export * from './onboarding-setup-dialog'
+export * from './onboarding-tour'
+export { OnboardingProvider, useOnboarding, type OnboardingControls, type OnboardingProviderProps } from './onboarding-provider'
+export {
+  DEFAULT_SETUP_KEY, isFirstRunSetupDone, markFirstRunSetupDone, onboardingStorageKey,
+  readOnboardingState, writeOnboardingState,
+  type OnboardingState, type OnboardingStorageScope, type SetupPreferenceOptions,
+} from '@sintezza/platform-ui-core'
+export * from './breadcrumbs'
+export * from './help-tip'
+export * from './notification-bell'

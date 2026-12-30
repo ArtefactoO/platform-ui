@@ -17,6 +17,8 @@ interface BrandAppearance {
   theme: string
   intensity: number
   radius: number
+  badgeColor?: string
+  badgeOutline?: string
 }
 
 const themeAttributes = ['data-theme', 'data-palette', 'data-contrast', 'style']
@@ -124,9 +126,9 @@ function renderBrand(
   crop: number,
   canvasGlow: boolean,
 ) {
-  const { rgb, color, theme, intensity, radius } = appearance
+  const { rgb, color, theme, intensity, radius, badgeColor, badgeOutline } = appearance
   const muted = clamp(desaturate, 0, 1, 0.2)
-  const key = JSON.stringify([baseSrc, accentSrc, color, theme, size, canvasGlow ? intensity : 0, canvasGlow ? radius : 0, muted, crop])
+  const key = JSON.stringify([baseSrc, accentSrc, color, theme, size, canvasGlow ? intensity : 0, canvasGlow ? radius : 0, muted, crop, badgeColor, badgeOutline])
   return cached(pngCache, doc, key, 64, async () => {
     const [base, accent] = await Promise.all([
       loadLayer(doc, baseSrc),
@@ -164,6 +166,15 @@ function renderBrand(
       output.drawImage(layer.canvas, 0, 0)
     }
 
+    if (badgeColor && badgeOutline) {
+      for (const [radius, color] of [[0.169, badgeOutline], [0.135, badgeColor]] as const) {
+        output.beginPath()
+        output.arc(size * 0.79, size * 0.21, size * radius, 0, Math.PI * 2)
+        output.fillStyle = color
+        output.fill()
+      }
+    }
+
     const png = output.canvas.toDataURL('image/png')
     if (png === 'data:,') throw new Error('Canvas image is empty')
     return png
@@ -173,12 +184,13 @@ function renderBrand(
 export function watchBrandImage(
   doc: Document,
   artwork: BrandArtworkOptions,
-  { size, tightCrop = 0, throttleMs = 0, element, canvasGlow = true }: {
+  { size, tightCrop = 0, throttleMs = 0, element, canvasGlow = true, badgeToken }: {
     size: number
     tightCrop?: number
     throttleMs?: number
     element?: HTMLElement
     canvasGlow?: boolean
+    badgeToken?: string
   },
   onImage: (result: BrandRenderResult | undefined) => void,
 ): () => void {
@@ -239,10 +251,12 @@ export function watchBrandImage(
     )
     const radius = clamp(styleNumber(styles, '--pui-brand-glow-radius', true) ?? glow.radius, 0, Infinity, 6)
     const color = rgb?.join(',') ?? ''
-    const key = JSON.stringify([color, theme, intensity, radius])
+    const badgeColor = badgeToken ? rootStyles.getPropertyValue(badgeToken).trim() : undefined
+    const badgeOutline = badgeToken ? rootStyles.getPropertyValue('--bg').trim() : undefined
+    const key = JSON.stringify([color, theme, intensity, radius, badgeColor, badgeOutline])
     if (previousKey === key) return
     previousKey = key
-    appearance = rgb?.[3] ? { color, theme, rgb, intensity, radius } : undefined
+    appearance = rgb?.[3] ? { color, theme, rgb, intensity, radius, badgeColor, badgeOutline } : undefined
     version++
 
     if (timer !== undefined) return

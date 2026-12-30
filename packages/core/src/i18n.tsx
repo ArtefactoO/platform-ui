@@ -2,11 +2,12 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { UILanguageContext, UILanguageControlContext, type UIMessageOverrides } from './language-context'
 import { localeName, translateMessage, type Language, type Messages, type MessageValues } from './messages.mjs'
 import { readPreferenceCookie, writePreferenceCookie } from './preference-cookie'
-import { languages, languageNames } from './ui-messages'
+import { languages, languageNames } from './ui-strings'
 
 export * from './messages.mjs'
+export { plural, type PluralForms } from './plural'
 export { useUILanguage, useUILanguageControl, useUIStrings, type UILanguageControl } from './language-context'
-export { languages, languageNames, uiMessages } from './ui-messages'
+export { languages, languageNames, uiMessages } from './ui-strings'
 
 export interface I18nOptions<Lang extends string = Language> {
   storageKey: string

@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="552" viewBox="0 0 1200 552" role="img" aria-labelledby="title desc">
+  <title id="title">Platform UI component specimen</title>
+  <desc id="desc">Cobalt-themed illustration of an app shell, status table, save bar, tour step, and dialog with a masked value.</desc>
+  <style>
+    svg { --bg:#edf1f7; --paper:#fafcff; --raised:#e4ebf5; --line:#c7d3e5; --ink:#1f2937; --muted:#46546a; --accent:#30589c; --accent-ink:#fafcff; --selected:#d8e4f5; --ok:#195b3e; --ok-bg:#e4efe9; --warn:#6c480a; --warn-bg:#f5e9d8; }
+    @media (prefers-color-scheme: dark) {
+      svg { --bg:#141921; --paper:#1b222d; --raised:#222b38; --line:#374459; --ink:#dfe4ec; --muted:#a4afc0; --accent:#7aa2e3; --accent-ink:#141921; --selected:#26354b; --ok:#97d4b7; --ok-bg:#233b32; --warn:#e3b76d; --warn-bg:#413429; }
+    }
+    text { font-family:system-ui,-apple-system,"Segoe UI",sans-serif; fill:var(--ink); }
+    .code { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:20px; fill:var(--muted); }
+    .frame { fill:var(--paper); stroke:var(--line); stroke-width:2; }
+    .label { font-size:22px; font-weight:650; }
+    .body { font-size:20px; }
+    .muted { fill:var(--muted); }
+    .action { font-size:19px; font-weight:650; fill:var(--accent-ink); }
+  </style>
+
+  <rect x="1" y="1" width="1198" height="550" rx="22" fill="var(--bg)" stroke="var(--line)" stroke-width="2"/>
+  <text x="56" y="57" font-size="31" font-weight="680">Components in use</text>
+  <text class="code" x="1144" y="56" text-anchor="end">Cobalt / balanced</text>
+
+  <g id="shell" transform="translate(56 84)">
+    <rect class="frame" width="714" height="414" rx="14"/>
+    <path d="M0 58H714 M178 58V414" stroke="var(--line)" stroke-width="2"/>
+    <g transform="translate(20 18)" fill="var(--accent)">
+      <rect width="22" height="22" rx="6"/>
+      <path d="M6 8h10m-10 6h7" fill="none" stroke="var(--accent-ink)" stroke-width="1.5" stroke-linecap="round"/>
+    </g>
+    <text class="label" x="54" y="37">Workspace</text>
+    <text class="code" x="690" y="36" text-anchor="end">AppShell</text>
+
+    <g id="navigation">
+      <text class="body muted" x="20" y="104">Overview</text>
+      <rect x="10" y="125" width="158" height="42" rx="8" fill="var(--selected)"/>
+      <rect x="10" y="134" width="3" height="24" rx="1.5" fill="var(--accent)"/>
+      <text class="body" x="20" y="152" font-weight="650">Tasks</text>
+      <text class="body muted" x="20" y="200">Settings</text>
+    </g>
+
+    <g id="data-table" transform="translate(198 76)">
+      <text x="0" y="27" font-size="28" font-weight="680">Tasks</text>
+      <text class="code" x="496" y="26" text-anchor="end">DataTable</text>
+      <rect x="0" y="46" width="496" height="184" rx="10" fill="var(--raised)"/>
+      <rect class="frame" x="0" y="87" width="496" height="143" rx="8"/>
+      <path d="M0 135h496 M0 183h496" stroke="var(--line)"/>
+      <text class="body muted" x="16" y="74">Name</text>
+      <text class="body muted" x="318" y="74">Status</text>
+      <g class="body">
+        <text x="16" y="118">Import data</text>
+        <rect x="304" y="96" width="126" height="30" rx="15" fill="var(--ok-bg)"/>
+        <circle cx="318" cy="111" r="4" fill="var(--ok)"/>
+        <text x="331" y="118" style="fill:var(--ok)">Done</text>
+        <text x="16" y="166">Validate fields</text>
+        <rect x="304" y="144" width="148" height="30" rx="15" fill="var(--warn-bg)"/>
+        <circle cx="318" cy="159" r="4" fill="var(--warn)"/>
+        <text x="331" y="166" style="fill:var(--warn)">In progress</text>
+        <text x="16" y="214">Publish</text>
+        <rect x="304" y="192" width="148" height="30" rx="15" fill="var(--raised)"/>
+        <circle cx="318" cy="207" r="4" fill="var(--muted)"/>
+        <text class="muted" x="331" y="214">Queued</text>
+      </g>
+    </g>
+
+    <g id="save-bar" transform="translate(198 320)">
+      <text class="code" x="0" y="14">SaveBar</text>
+      <rect x="0" y="24" width="496" height="54" rx="10" fill="var(--selected)" stroke="var(--line)"/>
+      <circle cx="17" cy="51" r="4" fill="var(--warn)"/>
+      <text class="body" x="29" y="58">2 changes</text>
+      <text class="body muted" x="235" y="58">Discard</text>
+      <rect x="351" y="32" width="136" height="38" rx="7" fill="var(--accent)"/>
+      <text class="action" x="419" y="58" text-anchor="middle">Save</text>
+    </g>
+  </g>
+
+  <g id="onboarding" transform="translate(790 84)">
+    <rect class="frame" width="354" height="190" rx="14"/>
+    <text class="code" x="20" y="33">OnboardingTour</text>
+    <text class="code" x="334" y="33" text-anchor="end">1 / 3</text>
+    <text class="label" x="20" y="76">Customize the table</text>
+    <text class="body muted" x="20" y="105">Choose which columns to show.</text>
+    <path d="M20 129H334" stroke="var(--line)" stroke-width="2"/>
+    <circle cx="25" cy="158" r="5" fill="var(--accent)"/>
+    <circle cx="44" cy="158" r="5" fill="var(--line)"/>
+    <circle cx="63" cy="158" r="5" fill="var(--line)"/>
+    <rect x="222" y="140" width="112" height="36" rx="7" fill="var(--accent)"/>
+    <text class="action" x="278" y="165" text-anchor="middle">Next</text>
+  </g>
+
+  <g id="secret-reveal" transform="translate(790 294)">
+    <rect class="frame" width="354" height="204" rx="14"/>
+    <text class="code" x="20" y="33">SecretRevealDialog</text>
+    <text class="label" x="20" y="76">Value hidden</text>
+    <rect x="20" y="93" width="314" height="40" rx="8" fill="var(--raised)" stroke="var(--line)"/>
+    <text class="code" x="33" y="119" letter-spacing="3">••••••••</text>
+    <path d="M20 146H334" stroke="var(--line)" stroke-width="2"/>
+    <rect x="189" y="153" width="145" height="36" rx="7" fill="var(--accent)"/>
+    <text class="action" x="261.5" y="178" text-anchor="middle">Reveal</text>
+  </g>
+</svg>

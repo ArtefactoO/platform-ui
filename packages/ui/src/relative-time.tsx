@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type ComponentPropsWithoutRef, type ReactNode } from 'react'
 import { dateFormatter, useUIStrings } from '@sintezza/platform-ui-core/i18n'
 import { relativeTimeParts, useTimezone } from '@sintezza/platform-ui-core/timezone'
+import { cn } from './cn'
 import { Tooltip } from './tooltip'
 
 export type TimeValue = Date | string | number | null | undefined
@@ -45,7 +46,7 @@ export interface RelativeTimeProps extends Omit<ComponentPropsWithoutRef<'time'>
 }
 
 export function RelativeTime({
-  value, fallback = '—', refreshIntervalMs = 15_000, tooltip = true, ...props
+  value, fallback = '—', refreshIntervalMs = 15_000, tooltip = true, className, ...props
 }: RelativeTimeProps) {
   const { formatRelative, formatDateTime } = useTimeFormat()
   const timestamp = asDate(value)?.getTime()
@@ -76,11 +77,12 @@ export function RelativeTime({
   if (timestamp === undefined) return <>{fallback}</>
   const label = formatRelative(timestamp)
   const dateTime = new Date(timestamp).toISOString()
-  if (!tooltip) return <time {...props} dateTime={dateTime} suppressHydrationWarning>{label}</time>
+  const timeClassName = cn('whitespace-nowrap tabular-nums', className)
+  if (!tooltip) return <time {...props} className={timeClassName} dateTime={dateTime} suppressHydrationWarning>{label}</time>
   return (
     <Tooltip content={formatDateTime(timestamp, { dateStyle: 'medium', timeStyle: 'long' })}>
       {description => (
-        <time {...props} dateTime={dateTime} tabIndex={props.tabIndex ?? 0}
+        <time {...props} className={timeClassName} dateTime={dateTime} tabIndex={props.tabIndex ?? 0}
           aria-describedby={[props['aria-describedby'], description['aria-describedby']].filter(Boolean).join(' ') || undefined}
           suppressHydrationWarning>
           {label}

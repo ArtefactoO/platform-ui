@@ -10,7 +10,7 @@ export interface SpinnerProps {
 export function Spinner({ className }: SpinnerProps) {
   return (
     <LoaderCircle
-      className={cn('size-4 animate-spin motion-reduce:animate-none text-muted', className)}
+      className={cn('size-4 animate-spin ui-motion-reduce:animate-none text-muted', className)}
       aria-hidden="true"
     />
   )

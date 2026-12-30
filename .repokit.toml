@@ -1,5 +1,5 @@
 [project]
-name = "Platform UI"
+name = "Platform UI 0.22.0"
 summary = "Токены, локализация, иконки и React-компоненты для операторских интерфейсов."
 
 [codemap]
@@ -12,7 +12,7 @@ strip_dead_doc_refs = true
 
 [codemap.module_notes]
 "packages/core/src" = "Общий пакет токенов, иконок, локализации и часовых поясов."
-"packages/ui/src" = "React-компоненты на токенах @sintezza/platform-ui-core. Для своих карточек используйте класс `ui-spotlight` и публичные обработчики `spotlightHandlers` из `@sintezza/platform-ui-react`."
+"packages/ui/src" = "React-компоненты на токенах @sintezza/platform-ui-core. Для своих карточек используйте класс `ui-spotlight` и публичные обработчики `spotlightHandlers` из `@sintezza/platform-ui-react`. За контекстные туры отвечает `OnboardingItem.enabled`. Управление доступно через `useOnboarding()` с методами `restartTour(id?)`, `startTour(id)`, `dismissAll()` и `resetOnboarding()`."
 
 [[codemap.domain_docs]]
 path = "packages/core/AGENTS.md"
@@ -38,12 +38,18 @@ primitives_files = [
   "packages/ui/src/tooltip.tsx",
   "packages/ui/src/table.tsx",
   "packages/ui/src/data-table.tsx",
+  "packages/ui/src/api-reference.tsx",
   "packages/ui/src/save-bar.tsx",
+  "packages/ui/src/target-selector.tsx",
+  "packages/ui/src/runtime-apps.tsx",
   "packages/ui/src/empty-state.tsx",
   "packages/ui/src/status-badge.tsx",
   "packages/ui/src/status-strip.tsx",
   "packages/ui/src/progress.tsx",
   "packages/ui/src/sparkline.tsx",
+  "packages/ui/src/chart-card.tsx",
+  "packages/ui/src/time-series-chart.tsx",
+  "packages/ui/src/chart-sparkline.tsx",
   "packages/ui/src/code-block.tsx",
 ]
 
@@ -59,7 +65,6 @@ forbid_line_refs = true
 [arch_lint]
 forbid_cycles = true
 
-# v0.5.4 matches resolved internal modules, normalized relative paths, and raw specifiers.
 [[arch_lint.rules]]
 name = "core-is-leaf"
 from = ["packages/core/src/**"]
@@ -83,9 +88,6 @@ reason = "Use semantic colors from the active theme."
 [arch_lint.file_size]
 max_lines = 600
 strict_ratchet = true
-
-[arch_lint.file_size.allow_max]
-"packages/ui/src/account-menu.tsx" = 1113
 
 [arch_lint.duplicates]
 min_lines = 18

@@ -46,11 +46,49 @@ for (const name of packages) {
     if (typeof entry === 'string' && entry.endsWith('.css')) {
       const css = await readFile(resolve(cwd, entry), 'utf8')
       assert(!/@(?:source|import)\b/.test(css), `Unresolved CSS dependency: ${entry}`)
+      if (entry === './dist/fonts.css' || (name === 'ui' && entry === './dist/styles.css')) {
+        const faces = css.match(/@font-face\s*\{[^}]+\}/g) ?? []
+        assert.equal(faces.length, 18, `Expected 18 IBM Plex font faces in ${entry}`)
+        for (const face of faces) {
+          assert.match(face, /unicode-range:\s*U\+/i)
+          assert.match(face, /ibm-plex-(?:sans|mono)-(?:cyrillic|latin-ext|latin)-(?:400|500|600)-normal-[\w-]+\.woff2/)
+        }
+      }
+      if (name === 'ui' && entry === './dist/styles.css') {
+        assert.match(css, /\bb\s*,\s*strong\s*\{\s*font-weight:\s*600\s*;?\s*\}/)
+      }
       for (const [, value] of css.matchAll(/url\(["']?([^)"']+)["']?\)/g)) {
         const target = posix.join(dirname(entry), value)
         assert(!value.startsWith('/') && files.has(target), `Missing CSS asset: ${value}`)
       }
     }
+  }
+
+  if (name === 'ui') {
+    assert.equal(manifest.peerDependencies.recharts, '>=3.0.0 <4')
+    assert.equal(manifest.peerDependenciesMeta.recharts.optional, true)
+    assert(!Object.hasOwn(manifest.dependencies, 'recharts'))
+    assert(manifest.exports['./charts'], 'Missing charts subpath')
+
+    const sources = new Map(await Promise.all(
+      [...files].filter(file => file.endsWith('.js')).map(async file =>
+        [file, await readFile(resolve(cwd, file), 'utf8')]),
+    ))
+    function reachesRecharts(target, visited = new Set()) {
+      if (visited.has(target)) return false
+      visited.add(target)
+      const source = sources.get(target)
+      assert(source, `Missing JS entry or chunk: ${target}`)
+      const imports = source.matchAll(/(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s*)(["'])([^"']+)\1/g)
+      for (const [, , specifier] of imports) {
+        if (specifier === 'recharts' || specifier.startsWith('recharts/')) return true
+        if (specifier.startsWith('.') && reachesRecharts(posix.join(dirname(target), specifier), visited)) return true
+      }
+      return false
+    }
+
+    assert(reachesRecharts(manifest.exports['./charts'].import.slice(2)), 'Charts must use the external peer')
+    assert(!reachesRecharts(manifest.exports['.'].import.slice(2)), 'Root import reaches Recharts')
   }
 
   console.log(`${manifest.name}@${manifest.version}: ${files.size} files, ${dryRun.size} bytes`)

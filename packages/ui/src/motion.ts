@@ -1,7 +1,18 @@
 import { MOTION_DURATION, MOTION_EASE } from '@sintezza/platform-ui-core'
+import { MotionConfig as RuntimeMotionConfig } from 'motion/react'
+import { createElement, type ComponentProps } from 'react'
+import { useMotionOverride } from './motion-preference'
 
 export { MOTION_DURATION, MOTION_EASE } from '@sintezza/platform-ui-core'
-export { AnimatePresence, MotionConfig, motion, useIsPresent, useReducedMotion } from 'motion/react'
+export { AnimatePresence, motion, useIsPresent } from 'motion/react'
+export { useReducedMotion } from './motion-preference'
+
+export function MotionConfig(props: ComponentProps<typeof RuntimeMotionConfig>) {
+  const override = useMotionOverride()
+  return createElement(RuntimeMotionConfig, override
+    ? { ...props, reducedMotion: override === 'full' ? 'never' : 'always' }
+    : props)
+}
 export type { HTMLMotionProps, MotionProps } from 'motion/react'
 
 export const MOTION_TRANSITION = {

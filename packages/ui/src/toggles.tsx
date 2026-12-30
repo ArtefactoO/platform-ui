@@ -25,7 +25,7 @@ export function Switch({ label, className, disabled, ...props }: SwitchProps) {
     <ToggleWithLabel label={label} disabled={disabled}>
       <SwitchPrimitive.Root {...props} disabled={disabled} className={cn(toggleClassName, 'h-7 min-w-10', className)}>
         <span aria-hidden="true" className="relative flex h-5 w-9 items-center rounded-full border border-focus bg-panel2 group-data-[state=checked]:bg-accent">
-          <SwitchPrimitive.Thumb className="mx-0.5 size-3.5 rounded-full bg-text data-[state=checked]:translate-x-4 data-[state=checked]:bg-accent-ink motion-safe:transition-transform rtl:data-[state=checked]:-translate-x-4" />
+          <SwitchPrimitive.Thumb className="mx-0.5 size-3.5 rounded-full bg-text data-[state=checked]:translate-x-4 data-[state=checked]:bg-accent-ink ui-motion-full:transition-transform rtl:data-[state=checked]:-translate-x-4" />
         </span>
       </SwitchPrimitive.Root>
     </ToggleWithLabel>
@@ -36,7 +36,7 @@ export function Checkbox({ label, className, disabled, ...props }: CheckboxProps
   return (
     <ToggleWithLabel label={label} disabled={disabled}>
       <CheckboxPrimitive.Root {...props} disabled={disabled} className={cn(toggleClassName, 'size-7', className)}>
-        <span aria-hidden="true" className="grid size-4 place-items-center rounded border border-focus bg-panel2 group-data-[state=checked]:bg-accent group-data-[state=indeterminate]:bg-accent">
+        <span aria-hidden="true" className="grid size-4 place-items-center rounded border border-control bg-panel2 group-hover:border-control-hover group-data-[state=checked]:border-accent group-data-[state=checked]:bg-accent group-data-[state=indeterminate]:border-accent group-data-[state=indeterminate]:bg-accent">
           <CheckboxPrimitive.Indicator className="group/mark text-accent-ink">
             <Check className="size-3 group-data-[state=indeterminate]/mark:hidden" />
             <Minus className="hidden size-3 group-data-[state=indeterminate]/mark:block" />

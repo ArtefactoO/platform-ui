@@ -3,16 +3,19 @@ import type { ComponentType } from 'react'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { ConfirmDialog } from './confirm-dialog'
+import { CopyButton } from './copy-button'
 import { Dialog } from './dialog'
 import type { DialogProps } from './dialog'
 import { Drawer } from './drawer'
+import { HelpTip } from './help-tip'
 import { SaveBar } from './save-bar'
 import { Select } from './select'
 
 const motionPreference = vi.hoisted(() => ({ reduced: false as boolean | null }))
 
-vi.mock('motion/react', async (importOriginal) => ({
-  ...await importOriginal<typeof import('motion/react')>(),
+vi.mock('./motion-preference', async (importOriginal) => ({
+  ...await importOriginal<typeof import('./motion-preference')>(),
   useReducedMotion: () => motionPreference.reduced,
 }))
 
@@ -22,14 +25,31 @@ beforeEach(() => {
 
 type ModalKind = 'dialog' | 'drawer'
 
+it('keeps HelpTip in the Drawer and returns focus on Escape', async () => {
+  const user = userEvent.setup()
+  const onClose = vi.fn()
+  render(<Drawer open title="Details" onClose={onClose}>
+    <HelpTip label="About this field"><a href="#details">Read more</a></HelpTip>
+  </Drawer>)
+  const drawer = screen.getByRole('dialog', { name: 'Details' })
+  const trigger = screen.getByRole('button', { name: 'About this field' })
+  await user.click(trigger)
+  expect(drawer).toContainElement(await screen.findByRole('link', { name: 'Read more' }))
+  await user.keyboard('{Escape}')
+  expect(trigger).toHaveFocus()
+  expect(onClose).not.toHaveBeenCalled()
+})
+
 function ModalHarness({
   kind,
   closeOnOverlayClick = true,
+  preventCloseWhenDirty,
   explicitInitialFocus = true,
   children,
 }: {
   kind: ModalKind
   closeOnOverlayClick?: boolean
+  preventCloseWhenDirty?: boolean
   explicitInitialFocus?: boolean
   children?: DialogProps['children']
 }) {
@@ -50,6 +70,7 @@ function ModalHarness({
         description="Выберите параметры нового доступа"
         initialFocusRef={explicitInitialFocus ? initialFocusRef : undefined}
         closeOnOverlayClick={closeOnOverlayClick}
+        preventCloseWhenDirty={preventCloseWhenDirty}
       >
         <button ref={initialFocusRef} type="button">
           Первый контрол
@@ -234,7 +255,60 @@ describe.each<ModalKind>(['dialog', 'drawer'])('%s with SaveBar', kind => {
     expect(trigger).toHaveFocus()
     expect(trigger).toHaveAttribute('aria-expanded', 'false')
     await user.keyboard('{Escape}')
-    await waitFor(() => expect(modal).not.toBeInTheDocument())
+    expect(modal).toBeInTheDocument()
+    expect(bar).toHaveAttribute('data-nudging')
+  })
+
+  it.each(['overlay', 'Escape', 'close button'])('blocks %s while dirty and closes after discard', async action => {
+    const user = userEvent.setup()
+    const Modal = kind === 'dialog' ? Dialog : Drawer
+    const onClose = vi.fn()
+    function Editor() {
+      const [dirty, setDirty] = useState(true)
+      return <Modal open onClose={onClose} title="Editor">
+        <input aria-label="Draft" />
+        <SaveBar open={dirty} onSave={vi.fn()} onDiscard={() => setDirty(false)} />
+      </Modal>
+    }
+    const dismiss = async () => {
+      if (action === 'Escape') await user.keyboard('{Escape}')
+      else if (action === 'overlay') await user.click(document.querySelector(`[data-slot="${kind}-overlay"]`)!)
+      else await user.click(screen.getByRole('button', { name: 'Закрыть' }))
+    }
+
+    render(<Editor />)
+    const modal = screen.getByRole('dialog')
+    await dismiss()
+    expect(onClose).not.toHaveBeenCalled()
+    expect(screen.getByRole('complementary')).toHaveAttribute('data-nudging')
+    expect(modal).toContainElement(document.activeElement as HTMLElement)
+    await user.click(screen.getByRole('button', { name: 'Сбросить' }))
+    await dismiss()
+    expect(onClose).toHaveBeenCalledOnce()
+  })
+
+  it('lets a nested confirmation close without nudging the parent', async () => {
+    const user = userEvent.setup()
+    function Editor() {
+      const [confirm, setConfirm] = useState(false)
+      return <>
+        <button onClick={() => setConfirm(true)}>Confirm changes</button>
+        <SaveBar open onSave={vi.fn()} />
+        <ConfirmDialog open={confirm} onClose={() => setConfirm(false)} onConfirm={vi.fn()}
+          title="Confirmation" confirmLabel="Apply" />
+      </>
+    }
+    render(<ModalHarness kind={kind}><Editor /></ModalHarness>)
+    await user.click(screen.getByRole('button', { name: `Открыть ${kind}` }))
+    for (const dismiss of ['Escape', 'overlay']) {
+      await user.click(screen.getByRole('button', { name: 'Confirm changes' }))
+      expect(screen.getByRole('dialog', { name: 'Confirmation' })).toBeInTheDocument()
+      if (dismiss === 'Escape') await user.keyboard('{Escape}')
+      else await user.click(Array.from(document.querySelectorAll('[data-slot="dialog-overlay"]')).at(-1)!)
+      expect(screen.queryByRole('dialog', { name: 'Confirmation' })).not.toBeInTheDocument()
+      expect(screen.getByRole('dialog', { name: 'Выдать доступ' })).toBeInTheDocument()
+      expect(screen.getByRole('complementary')).not.toHaveAttribute('data-nudging')
+    }
   })
 
   it.each([true, false])('keeps a native dialog draft in its own window with hotkey=%s', async hotkey => {
@@ -282,7 +356,7 @@ describe.each<ModalKind>(['dialog', 'drawer'])('%s with SaveBar', kind => {
 
   it.each([true, false])('honors closeOnOverlayClick=%s with the diff expanded', async closeOnOverlayClick => {
     const user = userEvent.setup()
-    render(<ModalHarness kind={kind} closeOnOverlayClick={closeOnOverlayClick}>
+    render(<ModalHarness kind={kind} closeOnOverlayClick={closeOnOverlayClick} preventCloseWhenDirty={false}>
       <SaveBar open onSave={() => {}} diff={<p>Детали изменения</p>} />
     </ModalHarness>)
 
@@ -404,6 +478,54 @@ describe('dialog responsive layout', () => {
 })
 
 describe('drawer optional footer', () => {
+  it('skips the disabled copy tooltip trigger on keyboard open and keeps it tabbable', async () => {
+    const user = userEvent.setup()
+    function Fixture() {
+      const [open, setOpen] = useState(false)
+      return <>
+        <button type="button" onClick={() => setOpen(true)}>Open details</button>
+        <Drawer open={open} onClose={() => setOpen(false)} title="Details">
+          <CopyButton disabled value="sample-1" label="Copy identifier" />
+          <button type="button">Continue</button>
+        </Drawer>
+      </>
+    }
+    render(<Fixture />)
+    await user.tab()
+    expect(screen.getByRole('button', { name: 'Open details' })).toHaveFocus()
+    await user.keyboard('{Enter}')
+    const copyTrigger = screen.getByRole('button', { name: 'Copy identifier' }).parentElement
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Continue' })).toHaveFocus())
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+    await user.tab({ shift: true })
+    expect(copyTrigger).toHaveFocus()
+  })
+
+  it.each([false, true])('skips copy on open and keeps it tabbable with footer=%s', async withFooter => {
+    const user = userEvent.setup()
+    render(
+      <Drawer open onClose={() => {}} title="Details"
+        footer={withFooter ? <button type="button">Continue</button> : undefined}>
+        <CopyButton value="sample-1" label="Copy identifier" />
+      </Drawer>,
+    )
+    const copy = screen.getByRole('button', { name: 'Copy identifier' })
+    expect(copy).toHaveAttribute('data-slot', 'copy-button')
+    await waitFor(() => expect(
+      withFooter ? screen.getByRole('button', { name: 'Continue' }) : screen.getByRole('dialog'),
+    ).toHaveFocus())
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+
+    if (withFooter) {
+      await user.tab({ shift: true })
+    } else {
+      await user.tab()
+      expect(screen.getByRole('button', { name: 'Закрыть' })).toHaveFocus()
+      await user.tab()
+    }
+    expect(copy).toHaveFocus()
+  })
+
   it.each([false, true])('preserves the scroll body and focus contract with footer=%s', async withFooter => {
     const user = userEvent.setup()
     render(<Drawer open onClose={() => {}} title="Права" footer={withFooter ? <button type="button">Подтвердить</button> : undefined}>

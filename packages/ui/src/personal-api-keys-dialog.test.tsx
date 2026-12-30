@@ -291,7 +291,8 @@ it('passes purge preconditions for active and inactive keys and refreshes on con
     ['Удалить Old reports'],
     ['Перевыпустить Expired reports', 'Удалить Expired reports'],
   ])
-  fireEvent.focus(activePurge)
+  fireEvent.keyDown(activePurge, { key: 'Tab' })
+  act(() => activePurge.focus())
   expect(within(screen.getByRole('dialog')).getByRole('tooltip')).toHaveTextContent(/^Удалить$/)
   fireEvent.click(activePurge)
   expect(screen.getByText(/Удалить активный ключ/)).toBeInTheDocument()

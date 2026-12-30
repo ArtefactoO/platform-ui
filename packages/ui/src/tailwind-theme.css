@@ -5,6 +5,8 @@
   --color-hover: var(--hover);
   --color-selected: var(--selected);
   --color-line: var(--line);
+  --color-control: var(--control-border);
+  --color-control-hover: var(--control-border-hover);
   --color-line-strong: var(--line-strong);
   --color-text: var(--text);
   --color-muted: var(--muted);
@@ -21,9 +23,33 @@
   --color-warn-soft: var(--warn-soft);
   --color-danger: var(--danger-text);
   --color-danger-soft: var(--danger-soft);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
   --color-unmg: var(--unmg);
   --color-unmg-soft: var(--unmg-soft);
 
   --font-sans: var(--ui-font-sans);
   --font-mono: var(--ui-font-mono);
+}
+
+@custom-variant ui-motion-reduce {
+  &:where(:root[data-motion='reduced'], :root[data-motion='reduced'] *) {
+    @slot;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    &:where(:root:not([data-motion='full']), :root:not([data-motion='full']) *) {
+      @slot;
+    }
+  }
+}
+
+@custom-variant ui-motion-full {
+  &:where(:root[data-motion='full'] *) {
+    @slot;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    &:where(:root:not([data-motion='reduced']) *) {
+      @slot;
+    }
+  }
 }

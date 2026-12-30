@@ -6,6 +6,7 @@ import {
   getBrowserTimeZone,
   listAvailableTimeZones,
   resolveTimeZone,
+  type LanguageCode,
   type TimezonePreference,
 } from '@sintezza/platform-ui-core'
 import { useUIStrings } from '@sintezza/platform-ui-core/i18n'
@@ -16,12 +17,13 @@ import { Tooltip } from './tooltip'
 
 interface TimezoneTriggerProps {
   preference: TimezonePreference
+  language?: LanguageCode
   triggerRef: RefObject<HTMLButtonElement | null>
   onOpen: () => void
 }
 
-function useTimezoneClock(preference: TimezonePreference) {
-  const { t, locale } = useUIStrings()
+function useTimezoneClock(preference: TimezonePreference, language?: LanguageCode) {
+  const { t, locale } = useUIStrings(language)
   const [now, setNow] = useState(() => new Date())
 
   useEffect(() => {
@@ -45,8 +47,8 @@ function useTimezoneClock(preference: TimezonePreference) {
   return { t, now, resolvedTz, liveClock }
 }
 
-export function TimezoneTrigger({ preference, triggerRef, onOpen }: TimezoneTriggerProps) {
-  const { t, now, resolvedTz, liveClock } = useTimezoneClock(preference)
+export function TimezoneTrigger({ preference, triggerRef, onOpen, language }: TimezoneTriggerProps) {
+  const { t, now, resolvedTz, liveClock } = useTimezoneClock(preference, language)
   const displayTimezone = preference === BROWSER_TIMEZONE ? t('timezoneLocal') : resolvedTz
   const currentOffset = formatTimeZoneOffset(resolvedTz, now)
 
@@ -74,12 +76,14 @@ export function TimezoneTrigger({ preference, triggerRef, onOpen }: TimezoneTrig
 
 interface TimezonePickerProps {
   preference: TimezonePreference
+  language?: LanguageCode
   onChange: (next: TimezonePreference) => void
   onBack: () => void
+  timeZones?: readonly string[]
 }
 
-export function TimezonePicker({ preference, onChange, onBack }: TimezonePickerProps) {
-  const { t, now, resolvedTz, liveClock } = useTimezoneClock(preference)
+export function TimezonePicker({ preference, onChange, onBack, language, timeZones }: TimezonePickerProps) {
+  const { t, now, resolvedTz, liveClock } = useTimezoneClock(preference, language)
   const [query, setQuery] = useState('')
   const searchInputRef = useRef<HTMLInputElement | null>(null)
   const optionRefs = useRef<Map<string, HTMLDivElement>>(new Map())
@@ -88,9 +92,12 @@ export function TimezonePicker({ preference, onChange, onBack }: TimezonePickerP
   const isBrowser = preference === BROWSER_TIMEZONE
   const browserOffset = useMemo(() => formatTimeZoneOffset(browserTz, now), [browserTz, now])
 
+  const availableZones = useMemo(() => timeZones ?? listAvailableTimeZones(), [timeZones])
   const allZones = useMemo(() => {
+    const zones = !isBrowser && (timeZones || !availableZones.includes(resolvedTz))
+      ? [resolvedTz, ...availableZones] : availableZones
     const referenceDate = new Date()
-    return listAvailableTimeZones().map((zone) => {
+    return [...new Set(zones)].filter(zone => zone !== BROWSER_TIMEZONE).map((zone) => {
       const offset = formatTimeZoneOffset(zone, referenceDate)
       return {
         zone,
@@ -98,7 +105,7 @@ export function TimezonePicker({ preference, onChange, onBack }: TimezonePickerP
         searchText: `${zone} ${zone.replace(/[/_]/g, ' ')} ${offset}`.toLowerCase(),
       }
     })
-  }, [])
+  }, [availableZones, isBrowser, resolvedTz, timeZones])
 
   const [activeIndex, setActiveIndex] = useState(() =>
     isBrowser ? 0 : allZones.findIndex(({ zone }) => zone === resolvedTz) + 1,

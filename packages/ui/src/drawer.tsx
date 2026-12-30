@@ -6,14 +6,14 @@ import { createPortal } from 'react-dom'
 import { cn } from './cn'
 import type { ReactNode, RefObject } from 'react'
 import { Dialog as DialogPrimitive } from 'radix-ui'
-import { motion, useReducedMotion } from 'motion/react'
+import { motion } from 'motion/react'
 import { X } from './icons'
-import { motionTransition, MOTION_VARIANTS } from './motion'
+import { motionTransition, MOTION_VARIANTS, useReducedMotion } from './motion'
 import { IconButton } from './icon-button'
 import { focusModalContent } from './modal-focus'
 import { ModalExit, useModalLifecycle } from './modal-lifecycle'
-import { hasOpenModalPopover } from './modal-popover-portal'
-import { ModalSaveBarContext } from './modal-save-bar'
+import { useModalPopoverDismissal } from './modal-popover-portal'
+import { ModalSaveBarContext, useModalSaveBar } from './modal-save-bar'
 
 export interface DrawerProps {
   open: boolean
@@ -34,6 +34,7 @@ export interface DrawerProps {
   description?: ReactNode
   initialFocusRef?: RefObject<HTMLElement | null>
   closeOnOverlayClick?: boolean
+  preventCloseWhenDirty?: boolean
 }
 
 export function Drawer({
@@ -55,13 +56,16 @@ export function Drawer({
   description,
   initialFocusRef,
   closeOnOverlayClick = true,
+  preventCloseWhenDirty = true,
 }: DrawerProps) {
   const { t } = useUIStrings()
   const [footerTarget, setFooterTarget] = useState<HTMLDivElement | null>(null)
   const [saveBarTarget, setSaveBarTarget] = useState<HTMLDivElement | null>(null)
+  const { context: saveBar, hasDirtySaveBar, nudgeIfDirty } = useModalSaveBar(saveBarTarget, preventCloseWhenDirty)
   const reducedMotion = Boolean(useReducedMotion())
   const { key, contentRef, setContent, setOverlay, rememberFocus, onCloseAutoFocus, exitFrame, clearExit } =
     useModalLifecycle(open, reducedMotion)
+  const { onOverlayPointerDown, isDismissingPopover } = useModalPopoverDismissal(contentRef)
   const kind = side === 'left' ? 'drawerLeft' : 'drawer'
 
   const portal = open ? (
@@ -69,8 +73,12 @@ export function Drawer({
       {modal && <DialogPrimitive.Overlay asChild>
         <motion.div
           ref={setOverlay}
+          onPointerDownCapture={onOverlayPointerDown}
+          onMouseDown={event => {
+            if (hasDirtySaveBar()) event.preventDefault()
+          }}
           data-slot="drawer-overlay"
-          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px]"
+          className="fixed inset-0 z-(--ui-z-modal) bg-black/50 backdrop-blur-[2px]"
           initial={reducedMotion ? false : 'hidden'}
           animate="visible"
           variants={MOTION_VARIANTS.overlay}
@@ -88,12 +96,18 @@ export function Drawer({
           else focusModalContent(contentRef.current, initialFocusRef)
         }}
         onCloseAutoFocus={onCloseAutoFocus}
-        onEscapeKeyDown={onEscapeKeyDown}
+        onEscapeKeyDown={event => {
+          onEscapeKeyDown?.(event)
+          if (!event.defaultPrevented && nudgeIfDirty()) event.preventDefault()
+        }}
         onInteractOutside={event => {
           if (!modal) event.preventDefault()
         }}
         onPointerDownOutside={(event) => {
-          if (!closeOnOverlayClick || hasOpenModalPopover(contentRef.current)) {
+          if (!closeOnOverlayClick || isDismissingPopover(event.detail.originalEvent)) {
+            event.preventDefault()
+          } else if (nudgeIfDirty()) {
+            event.detail.originalEvent.preventDefault()
             event.preventDefault()
           }
         }}
@@ -105,12 +119,12 @@ export function Drawer({
           tabIndex={-1}
           data-modal={modal}
           className={cn(
-            'fixed top-0 z-50 flex h-full max-w-full flex-col focus:outline-none',
+            'fixed top-0 z-(--ui-z-modal) flex h-full max-w-full flex-col focus:outline-none',
             side === 'left' ? 'left-0' : 'right-0',
             size === 'wide' ? 'w-[720px]' : 'w-[480px]',
           )}
         >
-          <ModalSaveBarContext.Provider value={saveBarTarget}>
+          <ModalSaveBarContext.Provider value={saveBar}>
             <motion.div
               data-slot="drawer-panel"
               className="relative z-0 flex min-h-0 flex-1 flex-col bg-panel shadow-[var(--elevation-3)]"
@@ -166,7 +180,7 @@ export function Drawer({
       modal={modal}
       open={open}
       onOpenChange={(nextOpen) => {
-        if (open && !nextOpen) onClose()
+        if (open && !nextOpen && !nudgeIfDirty()) onClose()
       }}
     >
       {portal}

@@ -7,11 +7,11 @@ import { cn } from './cn'
 import { Tooltip } from './tooltip'
 
 const CONTROL_CLASSES =
-  'ui-touch-target w-full rounded-md border border-line bg-panel2 px-3 text-sm text-text placeholder:text-faint focus:border-accent focus:outline-none disabled:opacity-50'
+  'ui-touch-target w-full rounded-md border border-control bg-panel2 hover:border-control-hover px-3 text-sm text-text placeholder:text-faint focus:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:opacity-50'
 
 export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(
   function Input({ className, ...rest }, ref) {
-    return <input ref={ref} className={cn('h-9', CONTROL_CLASSES, className)} {...rest} />
+    return <input ref={ref} className={cn('h-8', CONTROL_CLASSES, className)} {...rest} />
   },
 )
 

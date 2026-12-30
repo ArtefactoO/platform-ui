@@ -39,7 +39,7 @@ describe('Combobox', () => {
     const listbox = screen.getByRole('listbox', { name: 'Подключение' })
     expect(listbox).toBeInTheDocument()
     const content = document.querySelector('[data-slot="combobox-content"]')
-    expect(content).toHaveClass('ui-popover-surface', 'z-[60]')
+    expect(content).toHaveClass('ui-popover-surface', 'z-(--ui-z-popover)')
     expect(content).toHaveClass('shadow-[var(--shadow-floating)]')
     expect(content).not.toHaveClass('shadow-2xl')
     expect(document.getElementById(search.getAttribute('aria-controls') ?? '')).toBe(listbox)

@@ -70,8 +70,9 @@ export function CopyButton({
     ? successLabel ?? t('copied')
     : state === 'error' ? errorLabel ?? t('copyFailed') : label ?? t('copy')
   return (
-    <span className={cn('inline-flex', className)}>
+    <span className={cn('relative inline-flex', className)}>
       <IconButton
+        data-slot="copy-button"
         label={currentLabel}
         success={copied}
         disabled={disabled}

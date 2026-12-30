@@ -20,6 +20,14 @@ describe('Button', () => {
     expect(onClick).toHaveBeenCalledOnce()
   })
 
+  it.each([['sm', 'h-7'], ['md', 'h-8'], ['lg', 'h-10']] as const)(
+    'sets the desktop height for %s and keeps the larger touch target',
+    (size, height) => {
+      render(<Button size={size}>Сохранить</Button>)
+      expect(screen.getByRole('button')).toHaveClass(height, 'ui-touch-target')
+    },
+  )
+
   it('keeps native keyboard activation and disabled behavior in forms', async () => {
     const user = userEvent.setup()
     const onClick = vi.fn()
@@ -40,4 +48,21 @@ describe('Button', () => {
     expect(onClick).toHaveBeenCalledOnce()
     expect(onSubmit).not.toHaveBeenCalled()
   })
+})
+
+it('blocks activation while loading, preserves the label and caller aria-busy when idle', async () => {
+  const click = vi.fn()
+  const { rerender } = render(<Button variant="warning" loading onClick={click}>Restart</Button>)
+  const button = screen.getByRole('button', { name: 'Restart' })
+  expect(button).toBeDisabled()
+  expect(button).toHaveAttribute('aria-busy', 'true')
+  expect(button).toHaveClass('bg-warn-soft', 'text-warn')
+  expect(button.querySelector('svg')).toHaveAttribute('aria-hidden', 'true')
+  await userEvent.click(button)
+  expect(click).not.toHaveBeenCalled()
+  rerender(<Button aria-busy="false" onClick={click}>Restart</Button>)
+  expect(button).toHaveAttribute('aria-busy', 'false')
+  expect(button.querySelector('svg')).toBeNull()
+  await userEvent.click(button)
+  expect(click).toHaveBeenCalledOnce()
 })

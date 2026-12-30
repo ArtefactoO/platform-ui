@@ -79,7 +79,7 @@ export function TagInput({
     <Popover.Root open={expanded} onOpenChange={open => { if (!open) setDismissed(true) }}>
       <div className="min-w-0 max-w-full">
         <Popover.Anchor asChild>
-          <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1.5 rounded-md border border-line bg-panel2 p-1.5 focus-within:border-accent">
+          <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1.5 rounded-md border border-control bg-panel2 p-1.5 hover:border-control-hover focus-within:border-accent">
             {value.map((tag, index) => (
               <span key={index} className="inline-flex max-w-full items-center gap-1 rounded bg-panel px-2 text-sm text-text">
                 <span className="truncate" title={tag}>{tag}</span>
@@ -132,7 +132,6 @@ export function TagInput({
       {expanded && overlay.ready && (
         <Popover.Portal container={container ?? overlay.container}>
           <Popover.Content
-            ref={overlay.showSurface}
             id={listId}
             role="listbox"
             aria-label={t('tagSuggestions')}

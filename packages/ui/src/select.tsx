@@ -48,8 +48,10 @@ export interface SelectOption {
   disabled?: boolean
 }
 
+export type SelectOptionGroup = { label: string; options: readonly SelectOption[] }
+
 export interface SelectProps extends AriaAttributes {
-  options: readonly SelectOption[]
+  options: readonly (SelectOption | SelectOptionGroup)[]
   value?: string
   defaultValue?: string
   onValueChange?: (value: string) => void
@@ -60,10 +62,12 @@ export interface SelectProps extends AriaAttributes {
   id?: string
   className?: string
   portalLabel?: string
+  /** CSP style nonce for the popup viewport. */
+  nonce?: string
 }
 
 export function Select({
-  options, value, defaultValue, onValueChange, placeholder, disabled, required, name, id, className, portalLabel, ...aria
+  options, value, defaultValue, onValueChange, placeholder, disabled, required, name, id, className, portalLabel, nonce, ...aria
 }: SelectProps) {
   const { t } = useUIStrings()
   const { trigger, triggerRef, container } = useModalPopoverPortal()
@@ -76,6 +80,18 @@ export function Select({
     if (disabled) setOpen(false)
   }, [disabled])
 
+  const renderOption = (option: SelectOption) => (
+    <Primitive.Item
+      key={`option-${option.value}`}
+      value={option.value}
+      disabled={disabled || option.disabled}
+      className="ui-pointer-focus-target ui-touch-target flex min-h-7 items-center justify-between gap-2 rounded px-2.5 py-1 text-sm text-text outline-none data-[highlighted]:bg-selected focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus data-[disabled]:opacity-50"
+    >
+      <Primitive.ItemText>{option.label}</Primitive.ItemText>
+      <Primitive.ItemIndicator><Check aria-hidden="true" className="size-4 shrink-0" /></Primitive.ItemIndicator>
+    </Primitive.Item>
+  )
+
   const content = (
     <Primitive.Content
       {...focus}
@@ -85,21 +101,20 @@ export function Select({
       sideOffset={4}
       collisionPadding={8}
       data-modal-popover={container ? '' : undefined}
-      className="ui-popover-surface z-[60] min-w-[var(--radix-select-trigger-width)] max-w-[var(--radix-select-content-available-width)] overflow-hidden rounded-md border border-line bg-panel shadow-[var(--elevation-2)]"
+      className="ui-popover-surface z-(--ui-z-popover) min-w-[var(--radix-select-trigger-width)] max-w-[var(--radix-select-content-available-width)] overflow-hidden rounded-md border border-line bg-panel shadow-[var(--elevation-2)]"
     >
       <Primitive.ScrollUpButton className="grid place-items-center py-1"><ChevronUp className="size-4" /></Primitive.ScrollUpButton>
-      <Primitive.Viewport className="max-h-[var(--radix-select-content-available-height)] p-1">
-        {options.map((option) => (
-          <Primitive.Item
-            key={option.value}
-            value={option.value}
-            disabled={disabled || option.disabled}
-            className="ui-pointer-focus-target ui-touch-target flex min-h-8 items-center justify-between gap-2 rounded px-2.5 py-1 text-sm text-text outline-none data-[highlighted]:bg-selected focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus data-[disabled]:opacity-50"
-          >
-            <Primitive.ItemText>{option.label}</Primitive.ItemText>
-            <Primitive.ItemIndicator><Check aria-hidden="true" className="size-4 shrink-0" /></Primitive.ItemIndicator>
-          </Primitive.Item>
-        ))}
+      <Primitive.Viewport nonce={nonce} className="max-h-[var(--radix-select-content-available-height)] p-1">
+        {options.map((option, index) => {
+          if ('value' in option) return renderOption(option)
+          if (!('options' in option) || !Array.isArray(option.options)) return null
+          return (
+            <Primitive.Group key={`group-${index}`}>
+              <Primitive.Label className="px-2.5 py-1 text-xs font-medium text-muted">{option.label}</Primitive.Label>
+              {option.options.map(renderOption)}
+            </Primitive.Group>
+          )
+        })}
       </Primitive.Viewport>
       <Primitive.ScrollDownButton className="grid place-items-center py-1"><ChevronDown className="size-4" /></Primitive.ScrollDownButton>
     </Primitive.Content>
@@ -117,7 +132,7 @@ export function Select({
         ref={triggerRef}
         {...focus}
         className={cn(
-          'ui-touch-target flex h-9 w-full items-center justify-between gap-2 rounded-md border border-line-strong bg-panel2 px-3 text-left text-sm text-text data-[placeholder]:text-faint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:opacity-50',
+          'ui-touch-target flex h-8 w-full items-center justify-between gap-2 rounded-md border border-control bg-panel2 px-3 hover:border-control-hover focus-visible:border-accent text-left text-sm text-text data-[placeholder]:text-faint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:opacity-50',
           className,
         )}
       >
@@ -133,7 +148,7 @@ export function Select({
             aria-modal={open && !disabled ? true : undefined}
             aria-labelledby={open && !disabled && !portalLabel ? aria['aria-labelledby'] : undefined}
             aria-label={open && !disabled ? portalLabel ?? aria['aria-label'] ?? placeholder ?? t('selectPlaceholder') : undefined}
-            className="pointer-events-none fixed inset-0 z-[60]"
+            className="pointer-events-none fixed inset-0 z-(--ui-z-popover)"
           >
             {content}
           </div>

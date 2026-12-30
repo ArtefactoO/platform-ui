@@ -22,7 +22,9 @@ export function ShortcutHelpDialog({ enableHelpShortcut = true, open, onOpenChan
   }
   useHotkeyListener(event => {
     if (event.ctrlKey || event.metaKey || event.altKey) return
-    if (event.key !== '?' && !(event.code === 'Slash' && event.shiftKey)) return
+    // The logical key also covers Shift+Digit7 on Russian layouts.
+    const isQuestionMark = event.key === '?' || (event.code === 'Slash' && event.shiftKey)
+    if (!isQuestionMark) return
     event.preventDefault()
     changeOpen(true)
   }, { enabled: enableHelpShortcut && !visible })

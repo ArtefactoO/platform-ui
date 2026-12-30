@@ -12,11 +12,12 @@ function isVisible(target: HTMLElement) {
 
 function focusFirst(content: HTMLElement, popover: boolean) {
   for (const candidate of content.querySelectorAll<HTMLElement>('*')) {
-    if (typeof candidate.focus !== 'function' || candidate.matches(':disabled, input[type="hidden"], [data-modal-close]')) continue
+    if (typeof candidate.focus !== 'function' ||
+      candidate.matches(':disabled, input[type="hidden"], [data-modal-close], [data-slot="copy-button"]')) continue
     // Radix excludes links from automatic Popover focus, while keeping them tabbable.
     if (popover && candidate.tagName === 'A') continue
     if (!(candidate.tabIndex >= 0 || (!popover && candidate.hasAttribute('data-autofocus')))) continue
-    if (!isVisible(candidate)) continue
+    if (candidate.querySelector('[data-slot="copy-button"]') || !isVisible(candidate)) continue
     candidate.focus({ preventScroll: true })
     if (content.ownerDocument.activeElement === candidate) {
       if (popover && candidate.tagName === 'INPUT') (candidate as HTMLInputElement).select()
@@ -30,7 +31,7 @@ export function focusReopenedPopover(content: HTMLElement) {
   focusFirst(content, true)
 }
 
-/** The close action stays tabbable without opening its tooltip on mount. */
+/** Implicit autofocus skips close and copy actions, which stay tabbable. */
 export function focusModalContent(
   content: HTMLElement | null,
   initialFocusRef?: RefObject<HTMLElement | null>,
