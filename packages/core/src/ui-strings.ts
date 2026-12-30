@@ -315,4 +315,11 @@ export const uiMessages = {
   signOutConfirmHint: { ru: 'Нажмите еще раз для выхода', en: 'Click again to sign out', uz: 'Chiqish uchun yana bir marta bosing' },
 } as const satisfies Record<string, Record<'ru' | 'en' | 'uz', string>>
 
+export const englishSingularDayMessages: Partial<Record<keyof typeof uiMessages, string>> = {
+  apiKeyDurationDays: '{days} day',
+  timeRangeMaxSpan: 'The range cannot exceed {days} day.',
+  timeRangeRetention: 'Retention: {days} day',
+  timeRangePastRetention: 'Older than retention ({days} day)',
+}
+
 export const languageNames = { ru: 'Русский', en: 'English', uz: "O'zbekcha" } as const

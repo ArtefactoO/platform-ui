@@ -7,8 +7,8 @@ import { selectionSurfaceClassName } from './selection-state'
 
 import { createI18n as createCoreI18n, languages as defaultLanguages, languageNames as defaultLanguageNames, useUIStrings, type Language, type I18nOptions, type Messages } from '@sintezza/platform-ui-core/i18n'
 
-export { dateFormatter, localeName, translateMessage, useUILanguage, useUILanguageControl } from '@sintezza/platform-ui-core/i18n'
-export type { BuiltinLanguage, Language, LanguageCode, Messages, MessageValues, UILanguageControl } from '@sintezza/platform-ui-core/i18n'
+export { dateFormatter, localeName, plural, translateMessage, useUILanguage, useUILanguageControl } from '@sintezza/platform-ui-core/i18n'
+export type { BuiltinLanguage, Language, LanguageCode, Messages, MessageValues, PluralForms, UILanguageControl } from '@sintezza/platform-ui-core/i18n'
 
 export function createI18n<Key extends string, Lang extends string = Language>(
   catalog: Messages<Key, NoInfer<Lang>>, options: I18nOptions<Lang>,

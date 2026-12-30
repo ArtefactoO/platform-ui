@@ -1,5 +1,9 @@
 # @sintezza/platform-ui-react
 
+## 0.22.0
+
+- Export `plural` and the `PluralForms` type from the package root and `@sintezza/platform-ui-react/i18n`.
+
 ## 0.21.0
 
 - Применяет единое затемнение в настройках первого запуска и туре. Тур выделяет цель скругленным вырезом, связывает ее с карточкой и показывает прогресс шагов.

@@ -1,5 +1,10 @@
 # @sintezza/platform-ui-core
 
+## 0.22.0
+
+- Add `plural` to select forms with `Intl.PluralRules` and substitute `{count}`.
+- Fix singular English labels for one-day durations and retention windows.
+
 ## 0.21.0
 
 - Добавляет узбекские переводы всех встроенных строк. Приложения подключают язык через `createI18n`.
