@@ -130,7 +130,7 @@ it.each((['dark', 'light'] as const).flatMap(mode => themeContrasts.map(contrast
     const panel = screen.getByText('Предпросмотр').parentElement!
     expect(panel).toHaveStyle({ backgroundColor: preview.panel, borderColor: preview.line, color: preview.text })
     expect(primary).toHaveStyle({ backgroundColor: preview.accent, color: preview['accent-ink'] })
-    expect(screen.getByText('Отмена', { selector: 'span' })).toHaveStyle({ borderColor: preview['line-strong'] })
+    expect(screen.getByText('Отменить', { selector: 'span' })).toHaveStyle({ borderColor: preview['line-strong'] })
     expect(screen.getByText('Активно', { selector: 'span' })).toHaveStyle({ color: preview['accent-text'] })
     expect(within(panel).queryAllByRole('button')).toHaveLength(0)
     for (const [ink, fill] of [[preview['accent-ink'], preview.accent], [preview.text, preview.panel]]) {
@@ -175,7 +175,7 @@ it('discloses import, handles invalid and valid strings, and reports copy status
   expect(onApply).not.toHaveBeenCalled()
   await user.click(toggle)
   expect(field).not.toBeVisible()
-  const copy = screen.getByRole('button', { name: 'Копировать тему' })
+  const copy = screen.getByRole('button', { name: 'Скопировать тему' })
   await user.click(copy)
   expect(copyText).toHaveBeenCalledExactlyOnceWith('pui1:#123456:1')
   expect(screen.getByRole('status')).toBeVisible()

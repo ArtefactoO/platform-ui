@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
-import { AboutDialog, normalizeBuildSha, normalizeCommitUrlPrefix } from './about-dialog'
+import { AboutDialog, normalizeBuildSha, normalizeCommitUrlPrefix, type AboutReleaseNoteSource } from './about-dialog'
 
 it('loads on open, retries errors, caches and translates flat and grouped release notes', async () => {
   const loadEntries = vi.fn().mockRejectedValueOnce(new Error('Unavailable')).mockResolvedValueOnce([
@@ -23,6 +23,18 @@ it('loads on open, retries errors, caches and translates flat and grouped releas
   expect(await screen.findByText('One entry')).toBeInTheDocument()
   expect(screen.getByText('Second')).toBeInTheDocument()
   expect(loadEntries).toHaveBeenCalledTimes(2)
+})
+
+it('shows Uzbek release notes and falls back to English when a translation is missing', async () => {
+  const loadEntries = async (): Promise<readonly AboutReleaseNoteSource[]> => [
+    { id: 'group', date: '2026-06-06', ru: ['Первая'], en: ['First'], uz: ['Birinchi', 'Ikkinchi'] },
+    { id: 'flat', date: '2026-06-05', ru: 'Одна запись', en: 'One entry' },
+  ]
+  render(<AboutDialog appName="Console" open onClose={vi.fn()} loadEntries={loadEntries} language="uz" />)
+  expect(await screen.findByText('Birinchi')).toBeInTheDocument()
+  expect(screen.getByText('Ikkinchi')).toBeInTheDocument()
+  expect(screen.getByText('One entry')).toBeInTheDocument()
+  expect(screen.queryByText('First')).not.toBeInTheDocument()
 })
 
 it('accepts full hex SHA and HTTPS prefixes without credentials, query or fragment', () => {

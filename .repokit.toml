@@ -1,5 +1,5 @@
 [project]
-name = "Platform UI 0.22.0"
+name = "Platform UI 0.22.1"
 summary = "Токены, локализация, иконки и React-компоненты для операторских интерфейсов."
 
 [codemap]

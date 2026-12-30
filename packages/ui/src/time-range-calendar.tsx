@@ -27,7 +27,8 @@ export function TimeRangeCalendar({ range, today, allowFuture, anchor, onDaySele
   })
   const focusDay = useRef<HTMLButtonElement>(null)
   const moveFocus = useRef(false)
-  const firstWeekday = language === 'ru' ? 1 : 0
+  const baseLanguage = language.toLowerCase().split(/[-_]/)[0]
+  const firstWeekday = baseLanguage === 'ru' || baseLanguage === 'uz' ? 1 : 0
   const weekOffset = (date: Date) => calendarWeekOffset(date, firstWeekday)
   const { month, calendarStart, nextMonth, weekCount } = calendarMonth(cursor, firstWeekday)
   const monthLabel = dateFormatter(language, { month: 'long', year: 'numeric' }, locales).format(month)

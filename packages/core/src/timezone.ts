@@ -360,8 +360,15 @@ const minute = 60_000
 const hour = 60 * minute
 const day = 24 * hour
 
+const durationUnits = {
+  ru: [[86400, ' д'], [3600, ' ч'], [60, ' м'], [1, ' с']],
+  en: [[86400, 'd'], [3600, 'h'], [60, 'm'], [1, 's']],
+  uz: [[86400, ' kun'], [3600, ' soat'], [60, ' daq'], [1, ' son']],
+} as const
+
 function timeLocale(locale: string | undefined) {
-  return locale?.toLowerCase().split('-')[0] === 'ru' ? 'ru' : 'en'
+  const language = locale?.toLowerCase().split('-')[0]
+  return language === 'ru' || language === 'uz' ? language : 'en'
 }
 
 export function relativeTimeParts(value: Date | number | string, now: Date | number) {
@@ -388,10 +395,7 @@ export function formatRelative(value: Date | number | string, { now = Date.now()
 export function formatDuration(ms: number, { locale }: TimeFormatOptions = {}): string {
   if (!Number.isFinite(ms)) return ''
   let remaining = Math.floor(Math.max(0, ms) / 1000)
-  const language = timeLocale(locale)
-  const units = language === 'ru'
-    ? [[86400, ' д'], [3600, ' ч'], [60, ' м'], [1, ' с']] as const
-    : [[86400, 'd'], [3600, 'h'], [60, 'm'], [1, 's']] as const
+  const units = durationUnits[timeLocale(locale)]
   const parts: string[] = []
   for (const [seconds, suffix] of units) {
     const amount = Math.floor(remaining / seconds)

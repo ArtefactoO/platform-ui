@@ -74,7 +74,7 @@ it('composes a Card with named facts and actionable native links and buttons', a
   expect(screen.getByRole('heading', { name: 'Details' })).toBeVisible()
   expect(screen.getByText('Identifier').tagName).toBe('DT')
   expect(screen.getByText('sample-1').closest('dd')).toHaveClass('tabular-nums')
-  expect(screen.getByRole('button', { name: 'Копировать: Identifier' })).toBeVisible()
+  expect(screen.getByRole('button', { name: 'Скопировать: Identifier' })).toBeVisible()
   expect(screen.getByRole('link', { name: 'Open record' })).toHaveAttribute('href', '#record')
   expect(screen.getByRole('link', { name: 'Record' })).toHaveAttribute('aria-current', 'page')
   const retry = screen.getByRole('button', { name: 'Retry check' })

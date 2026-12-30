@@ -60,8 +60,8 @@ it.each([
     await act(async () => initialList.resolve(response))
     const name = screen.getByLabelText('Имя ключа')
     fireEvent.change(name, { target: { value: 'New reports' } })
-    expect(screen.queryByRole('button', { name: 'На 366 дн.' })).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'На 365 дн.' }))
+    expect(screen.queryByRole('button', { name: 'На 366 дн' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'На 365 дн' }))
     await act(() => vi.advanceTimersByTimeAsync(30_000))
 
     const expiry = screen.getByLabelText<HTMLInputElement>('Действует до')
@@ -94,7 +94,7 @@ it.each([
     })
     const name = screen.getByLabelText('Имя ключа')
     fireEvent.change(name, { target: { value: 'New reports' } })
-    fireEvent.click(screen.getByRole('button', { name: 'На 365 дн.' }))
+    fireEvent.click(screen.getByRole('button', { name: 'На 365 дн' }))
     const expiry = screen.getByLabelText<HTMLInputElement>('Действует до')
     expect(expiry).toHaveValue(`07.11.2027 ${local}`)
     if (manual) fireEvent.change(expiry, { target: { value: `2027-11-07T${manual}` } })
@@ -347,7 +347,7 @@ it('enforces Unicode name length, uses server limits and rejects a secret for a 
   expect(await screen.findByText(key.name)).toBeInTheDocument()
   expect(screen.getByRole('combobox', { name: 'Роль' })).toHaveTextContent('Reader')
   expect(screen.queryByRole('button', { name: /10000/ })).not.toBeInTheDocument()
-  fireEvent.click(screen.getByRole('button', { name: 'На 7 дн.' }))
+  fireEvent.click(screen.getByRole('button', { name: 'На 7 дн' }))
   const name = screen.getByLabelText('Имя ключа')
   const submit = screen.getByRole('button', { name: 'Создать ключ' })
   fireEvent.change(name, { target: { value: '🗝'.repeat(129) } })
@@ -380,7 +380,7 @@ const revealDialog = () => screen.getByRole('dialog', { name: 'Секрет но
 function expectSecretLocked() {
   expect(screen.queryByText('example-issued-value')).not.toBeInTheDocument()
   expect(within(revealDialog()).getByRole('button', { name: 'Показать значение' })).toBeDisabled()
-  expect(within(revealDialog()).getByRole('button', { name: 'Копировать значение' })).toBeDisabled()
+  expect(within(revealDialog()).getByRole('button', { name: 'Скопировать значение' })).toBeDisabled()
 }
 
 function expectSecretDiscarded() {
@@ -646,7 +646,7 @@ it.each(['one', 'two'])('closes the role picker during revalidation when the lis
 it.each([
   { role: 'combobox', name: 'Роль' },
   { role: 'textbox', name: 'Действует до', keepFocus: true },
-  { role: 'button', name: 'На 7 дн.' },
+  { role: 'button', name: 'На 7 дн' },
   { role: 'button', name: 'Открыть календарь', keepFocus: true },
   { role: 'combobox', name: 'Роль', moveToName: true },
   { role: 'combobox', name: 'Роль', ownerChanged: true },
@@ -718,7 +718,7 @@ it('offers all four duration presets and clears invalid text even when the prese
         adapter={{ list: vi.fn().mockResolvedValue(oneOwner), create: vi.fn(), rotate: vi.fn(), revoke: vi.fn() }} />)
     })
     for (const days of [7, 30, 90, 365]) {
-      const preset = screen.getByRole('button', { name: `На ${days} дн.` })
+      const preset = screen.getByRole('button', { name: `На ${days} дн` })
       fireEvent.click(preset)
       const expiry = screen.getByRole('textbox', { name: 'Действует до' })
       const date = new Date(Date.now() + days * 86_400_000)

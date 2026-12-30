@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="https://github.com/ArtefactoO/platform-ui/actions/workflows/ci.yml"><img src="https://github.com/ArtefactoO/platform-ui/actions/workflows/ci.yml/badge.svg?branch=main" alt="GitHub Actions CI status"></a>
-  <a href="https://www.npmjs.com/package/@sintezza/platform-ui-react"><img src="./assets/readme/badge-npm.svg" alt="npm v0.22.0"></a>
+  <a href="https://www.npmjs.com/package/@sintezza/platform-ui-react"><img src="./assets/readme/badge-npm.svg" alt="npm v0.22.1"></a>
   <a href="https://artefactoo.github.io/platform-ui/"><img src="./assets/readme/badge-storybook.svg" alt="Storybook"></a>
   <a href="LICENSE"><img src="./assets/readme/badge-license.svg" alt="MIT License"></a>
 </p>
@@ -18,7 +18,7 @@ Choose from five built-in palettes in light and dark mode, with soft, balanced, 
 ## Quick start
 
 ```sh
-npm install @sintezza/platform-ui-core@0.22.0 @sintezza/platform-ui-react@0.22.0
+npm install @sintezza/platform-ui-core@0.22.1 @sintezza/platform-ui-react@0.22.1
 ```
 
 For a Vite app, copy the packaged theme script into `public` before starting the dev server or building the app. Save the script below in your app and run it with Node.js.
@@ -56,7 +56,7 @@ initTheme({
 
 ### Plural forms
 
-In 0.22.0, `plural` selects a form with `Intl.PluralRules` and replaces each `{count}` with the supplied number. Provide an `other` fallback alongside the forms your locale needs.
+In 0.22.1, `plural` selects a form with `Intl.PluralRules` and replaces each `{count}` with the supplied number. Provide an `other` fallback alongside the forms your locale needs.
 
 ```ts
 import { plural } from '@sintezza/platform-ui-core/i18n'
@@ -74,8 +74,8 @@ The same helper and its `PluralForms` type are also available from the React pac
 
 | Package | What it provides | Documentation |
 | --- | --- | --- |
-| `@sintezza/platform-ui-core` | Theme tokens, fonts, early theme bootstrap, and localization | [Core guide](packages/core/README.md) · [0.22.0 changelog](packages/core/CHANGELOG.md#0220) |
-| `@sintezza/platform-ui-react` | React components, hooks, and styles built on Core | [React component guide](packages/ui/README.md) · [0.22.0 changelog](packages/ui/CHANGELOG.md#0220) |
+| `@sintezza/platform-ui-core` | Theme tokens, fonts, early theme bootstrap, and localization | [Core guide](packages/core/README.md) · [0.22.1 changelog](packages/core/CHANGELOG.md#0220) |
+| `@sintezza/platform-ui-react` | React components, hooks, and styles built on Core | [React component guide](packages/ui/README.md) · [0.22.1 changelog](packages/ui/CHANGELOG.md#0220) |
 
 Browse the [code map](docs/CODEMAP.md) for source entry points and [Storybook](https://artefactoo.github.io/platform-ui/) for interactive component examples.
 

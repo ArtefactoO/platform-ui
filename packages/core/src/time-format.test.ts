@@ -4,7 +4,7 @@ import { formatDuration, formatRelative, formatSmartDateTime } from './timezone'
 describe('compact time formats', () => {
   const now = Date.parse('2026-07-12T21:15:00Z')
 
-  it('formats relative past and future times in both languages', () => {
+  it('formats relative past and future times in Russian and English', () => {
     expect(formatRelative(now - 300_000, { now, locale: 'ru-RU' })).toBe('5 мин назад')
     expect(formatRelative(now - 300_000, { now })).toBe('5m ago')
     expect(formatRelative(now + 3_600_000, { now })).toBe('in 1h')
@@ -24,5 +24,17 @@ describe('compact time formats', () => {
     expect(formatSmartDateTime('2026-07-12T20:55:00Z', { now, timeZone: 'UTC', locale: 'ru' })).toBe('20:55')
     expect(formatSmartDateTime('2025-07-12T20:55:00Z', { now, timeZone: 'UTC' })).toBe('12.07 20:55')
     expect(formatSmartDateTime('invalid', { now })).toBe('')
+  })
+
+  it.each(['uz', 'uz-Latn-UZ'])('formats time for %s', (locale) => {
+    expect(formatRelative(now - 300_000, { now, locale })).toBe('5 daq oldin')
+    expect(formatRelative(now + 3_600_000, { now, locale })).toBe('1 soatdan keyin')
+    expect(formatRelative(now, { now, locale })).toBe('hozirgina')
+    expect(formatDuration(90_000_000, { locale })).toBe('1 kun 1 soat')
+    expect(formatDuration(125_000, { locale })).toBe('2 daq 5 son')
+    expect(formatDuration(0, { locale })).toBe('0 son')
+    expect(formatSmartDateTime('2026-07-12T20:55:00Z', { now, timeZone: 'UTC', locale })).toBe('20:55')
+    expect(formatSmartDateTime('2026-07-12T20:55:00Z', { now, timeZone: 'Asia/Tashkent', locale })).toBe('01:55')
+    expect(formatSmartDateTime('2026-07-12T18:55:00Z', { now, timeZone: 'Asia/Tashkent', locale })).toBe('12.07 23:55')
   })
 })

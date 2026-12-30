@@ -104,7 +104,7 @@ it('highlights JSON and YAML as text and copies the original input', async () =>
   expect(screen.getByText(JSON.stringify(payload))).toHaveClass('text-ok')
   expect(screen.getByText('true')).toHaveClass('text-warn')
   expect(container.querySelector('img')).toBeNull()
-  fireEvent.click(screen.getByRole('button', { name: 'Копировать' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Скопировать' }))
   await act(async () => Promise.resolve())
   expect(writeText).toHaveBeenCalledExactlyOnceWith(json)
 

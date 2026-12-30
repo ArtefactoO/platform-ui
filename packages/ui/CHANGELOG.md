@@ -1,5 +1,10 @@
 # @sintezza/platform-ui-react
 
+## 0.22.1
+
+- Derive `TimeRangePicker` calendar first weekday from the base language tag (Monday for `ru`, `ru-RU`, `uz`, `uz-Latn-UZ`, `uz-UZ`) and align `Home`/`End` navigation.
+- Extend `AboutReleaseNoteSource` TypeScript type to accept optional `uz` entries while preserving `{ ru, en }` compatibility.
+
 ## 0.22.0
 
 - Export `plural` and the `PluralForms` type from the package root and `@sintezza/platform-ui-react/i18n`.
