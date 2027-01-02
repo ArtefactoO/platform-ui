@@ -1,3 +1,4 @@
+import { Input } from '@heroui/react/input'
 import { useLayoutEffect, useState } from 'react'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { ThemedBrandMark } from '@sintezza/platform-ui-react'
@@ -63,7 +64,7 @@ function CustomSamples() {
   return (
     <div className="grid justify-items-center gap-4">
       <label className="flex items-center gap-2 text-sm text-text">
-        <input type="color" value={color} onChange={event => setColor(event.target.value)} />
+        <Input type="color" value={color} onChange={event => setColor(event.target.value)} />
         Цвет акцента
       </label>
       <GlowSamples accentToken={token} />

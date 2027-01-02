@@ -1,0 +1,9 @@
+{
+  "allowed_ui_packages": ["@heroui/react", "@sintezza/platform-ui-react", "@sintezza/platform-ui-react/motion"],
+  "forbid_packages": ["@mui/material", "antd", "@chakra-ui/react", "@mantine/core"],
+  "forbid_raw_elements": ["button", "input", "select", "textarea", "dialog"],
+  "forbid_savebar_with_manual_actions": true,
+  "forbid_button_in_column_def": true,
+  "forbid_delete_in_drawer_footer": true,
+  "warn_ui_copy": true
+}

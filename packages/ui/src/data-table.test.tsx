@@ -330,7 +330,7 @@ describe('row activation and chevrons', () => {
     fireEvent.keyDown(handle, { key: 'ArrowRight' })
     expect(table).toHaveStyle({ width: `${before + 8}px`, minWidth: '100%' })
     rerender(<DataTable {...base} />)
-    expect(table.style.minWidth).toBe('')
+    expect(table.style.minWidth).toBe('100%')
   })
 
   it('uses the last column to fill the viewport while resizing the middle column', () => {

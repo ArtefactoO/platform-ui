@@ -59,6 +59,18 @@ describe('getUserInitials', () => {
 })
 
 describe('AccountMenu', () => {
+  it('limits the persistent thumb transition to the motion preference switch', async () => {
+    const user = userEvent.setup()
+    render(<AccountMenu user={{ name: 'Оператор' }} themeOptions={{ paletteStorageKey: KEYS.palette, themeStorageKey: KEYS.theme }} defaultOpen />)
+    const control = await screen.findByRole('switch', { name: 'Анимации' })
+    const thumb = control.querySelector('[data-slot="switch-thumb"]')
+    expect(control).toHaveClass('ui-account-motion-switch')
+    await user.click(control)
+    expect(control).not.toBeChecked()
+    expect(document.documentElement.dataset.motion).toBe('reduced')
+    expect(control.querySelector('[data-slot="switch-thumb"]')).toBe(thumb)
+  })
+
   it('follows changes to system motion until the switch makes an explicit choice', async () => {
     const media = Object.assign(new EventTarget(), { matches: true })
     const original = window.matchMedia

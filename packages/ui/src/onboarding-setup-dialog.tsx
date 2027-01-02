@@ -96,7 +96,7 @@ function SetupDialog({
       descriptionVisible
       closeDisabled
       hideCloseButton
-      scrollLock="css"
+      slot="onboarding-dialog"
       overlayClassName="ui-onboarding-scrim"
       onClose={() => {}}
       size="compact"

@@ -1,5 +1,11 @@
 # @sintezza/platform-ui-core
 
+## 1.0.0
+
+- Require React 19 (`>=19.0.0 <20`) and align the core token layer with HeroUI v3 (`@heroui/react`).
+- Export `./ui-policy.json` and `./UI_STACK.md` for `peek` UI policy checks and consumer stack rules.
+- Keep semantic palettes, contrast levels, fonts, early theme bootstrap, i18n, and timezone contracts.
+
 ## 0.24.1
 
 - Обновляет версию пакета до 0.24.1.

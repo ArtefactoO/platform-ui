@@ -4,12 +4,12 @@
 
 <p align="center">
   <a href="https://github.com/ArtefactoO/platform-ui/actions/workflows/ci.yml"><img src="https://github.com/ArtefactoO/platform-ui/actions/workflows/ci.yml/badge.svg?branch=main" alt="GitHub Actions CI status"></a>
-  <a href="https://www.npmjs.com/package/@sintezza/platform-ui-react"><img src="./assets/readme/badge-npm.svg" alt="npm v0.24.1"></a>
+  <a href="https://www.npmjs.com/package/@sintezza/platform-ui-react"><img src="./assets/readme/badge-npm.svg" alt="npm v1.0.0"></a>
   <a href="https://artefactoo.github.io/platform-ui/"><img src="./assets/readme/badge-storybook.svg" alt="Storybook"></a>
   <a href="LICENSE"><img src="./assets/readme/badge-license.svg" alt="MIT License"></a>
 </p>
 
-Platform UI is a React design system for admin consoles and dashboards. It pairs an app shell, data tables, charts, dialogs, and onboarding tours with shared theme tokens. Both packages support React 18.3 and 19.
+Platform UI is a React 19 design system and thin platform layer built on top of `@heroui/react` 3.2.9 and Tailwind CSS 4. It pairs an app shell, data tables, charts, active operation queues, save bars, notifications, and onboarding tours with shared semantic theme tokens.
 
 Choose from five built-in palettes in light and dark mode, with soft, balanced, or high contrast. Extensible i18n supports any BCP-47 locale through `createI18n` and `plural`.
 
@@ -18,7 +18,7 @@ Choose from five built-in palettes in light and dark mode, with soft, balanced, 
 ## Quick start
 
 ```sh
-npm install @sintezza/platform-ui-core@0.24.1 @sintezza/platform-ui-react@0.24.1
+npm install @sintezza/platform-ui-core@1.0.0 @sintezza/platform-ui-react@1.0.0 @heroui/react@^3.2.9 react-aria@^3.54.0 react-aria-components@^1.23.0 @internationalized/date@^3.12.4
 ```
 
 For a Vite app, copy the packaged theme script into `public` before starting the dev server or building the app. Save the script below in your app and run it with Node.js.
@@ -41,10 +41,17 @@ Load the script early in `<head>`, before styles and the app entry point, so it 
 <script src="/theme-init.js" data-default-palette="cobalt"></script>
 ```
 
-Import the stylesheet and call `initTheme` before mounting React. Use the same defaults and storage keys in both places.
+Declare CSS cascade layers and import `@sintezza/platform-ui-react/styles.css` in your stylesheet (it bundles HeroUI styles, Core tokens, and IBM Plex fonts):
+
+```css
+@layer theme, base, platform-ui, components, utilities;
+@import "tailwindcss";
+@import "@sintezza/platform-ui-react/styles.css" layer(platform-ui);
+```
+
+Initialize the theme before mounting React and wrap your app in `PlatformProvider` using the same defaults and storage keys:
 
 ```tsx
-import '@sintezza/platform-ui-react/styles.css'
 import { initTheme } from '@sintezza/platform-ui-react/theme'
 
 initTheme({
@@ -56,7 +63,7 @@ initTheme({
 
 ### Plural forms
 
-In 0.22.2, `plural` selects a form with `Intl.PluralRules` and replaces each `{count}` with the supplied number. Provide an `other` fallback alongside the forms your locale needs.
+`plural` selects a form with `Intl.PluralRules` and replaces each `{count}` with the supplied number. Provide an `other` fallback alongside the forms your locale needs.
 
 ```ts
 import { plural } from '@sintezza/platform-ui-core/i18n'
@@ -74,14 +81,14 @@ The same helper and its `PluralForms` type are also available from the React pac
 
 | Package | What it provides | Documentation |
 | --- | --- | --- |
-| `@sintezza/platform-ui-core` | Theme tokens, fonts, early theme bootstrap, and localization | [Core guide](packages/core/README.md) · [0.22.2 changelog](packages/core/CHANGELOG.md#0222) |
-| `@sintezza/platform-ui-react` | React components, hooks, and styles built on Core | [React component guide](packages/ui/README.md) · [0.22.2 changelog](packages/ui/CHANGELOG.md#0222) |
+| `@sintezza/platform-ui-core` | Theme tokens, fonts, early theme bootstrap, localization, `ui-policy.json`, and `UI_STACK.md` | [Core guide](packages/core/README.md) · [1.0.0 changelog](packages/core/CHANGELOG.md#100) |
+| `@sintezza/platform-ui-react` | React 19 platform components, hooks, charts, and HeroUI theme integration | [React component guide](packages/ui/README.md) · [1.0.0 changelog](packages/ui/CHANGELOG.md#100) |
 
-Browse the [code map](docs/CODEMAP.md) for source entry points and [Storybook](https://artefactoo.github.io/platform-ui/) for interactive component examples.
+Browse the [code map](docs/CODEMAP.md) for source entry points, [UI stack guide](packages/core/UI_STACK.md) for consumer setup with `peek`, and [Storybook](https://artefactoo.github.io/platform-ui/) for interactive component examples.
 
 ## Development
 
-Use Node.js 22.22.2 or newer in the 22.x line, or 24.15.0 or newer in the 24.x line. The workspace pins its pnpm version in `package.json`.
+Use Node.js 22.22.2+, 24.15.0+, or 26.0.0+. The workspace pins its pnpm version in `package.json`.
 
 ```sh
 corepack enable
@@ -93,10 +100,10 @@ pnpm check:consumer-types
 pnpm test
 pnpm pack:check --out-dir .artifacts/npm
 pnpm build:storybook
-./scripts/repokit sync && ./scripts/repokit check
+./scripts/peek sync && ./scripts/peek check
 ```
 
-Run `pnpm storybook` to open the component catalog locally. The packages share a version through Changesets. For contribution rules and vulnerability reporting, see [AGENTS.md](AGENTS.md) and [SECURITY.md](SECURITY.md).
+Run `pnpm storybook` to open the component catalog locally or `pnpm preview:showcase` for the live showcase. The packages share a version through Changesets. For contribution rules and vulnerability reporting, see [AGENTS.md](AGENTS.md) and [SECURITY.md](SECURITY.md).
 
 ## License
 

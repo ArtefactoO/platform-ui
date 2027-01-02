@@ -1,5 +1,13 @@
 # @sintezza/platform-ui-react
 
+## 1.0.0
+
+- Rebase on `@heroui/react` 3.2.9 and Tailwind CSS 4 while requiring React 19 (`>=19.0.0 <20`).
+- Trim the package to the thin platform layer (`PlatformProvider`, `AppShell`, `SaveBar`, `ToastProvider`, `NotificationBell`, `OnboardingProvider`, `DataTable`, `FilterBar`, `CommandPalette`, `ApiReference`, `SecretRevealDialog`, `SessionStatePage`, `PersonalApiKeysDialog`, `Charts`, and HeroUI theme integration).
+- Add `StageProgress`, `ActiveOperationsPanel`, and `PageTransition` with reduced-motion and keyboard focus visibility support.
+- Add `useHeroUIExitGuard` (enabled in `PlatformProvider`) to prevent interaction or click-through while HeroUI `Modal` and `Drawer` surfaces animate out.
+- Fix theme View Transitions (`:root[data-ui-theme-transition]`) and smooth `AccountMotionSwitch` transitions alongside HeroUI styles.
+
 ## 0.24.1
 
 - Оставляет нижние поля и кнопки над плавающим `SaveBar` в `AppShell`, `Drawer` и `Dialog`.

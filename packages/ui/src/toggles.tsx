@@ -25,7 +25,7 @@ export function Switch({ label, className, disabled, ...props }: SwitchProps) {
     <ToggleWithLabel label={label} disabled={disabled}>
       <SwitchPrimitive.Root {...props} disabled={disabled} className={cn(toggleClassName, 'h-7 min-w-10', className)}>
         <span aria-hidden="true" className="relative flex h-5 w-9 items-center rounded-full border border-focus bg-panel2 group-data-[state=checked]:bg-accent">
-          <SwitchPrimitive.Thumb className="mx-0.5 size-3.5 rounded-full bg-text data-[state=checked]:translate-x-4 data-[state=checked]:bg-accent-ink ui-motion-full:transition-transform rtl:data-[state=checked]:-translate-x-4" />
+          <SwitchPrimitive.Thumb data-slot="switch-thumb" className="mx-0.5 size-3.5 rounded-full bg-text data-[state=checked]:translate-x-4 data-[state=checked]:bg-accent-ink ui-motion-full:transition-transform rtl:data-[state=checked]:-translate-x-4" />
         </span>
       </SwitchPrimitive.Root>
     </ToggleWithLabel>

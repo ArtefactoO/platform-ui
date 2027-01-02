@@ -59,7 +59,7 @@ describe('SearchInput', () => {
     )
 
     expect(screen.getByRole('textbox', { name: 'Компактный поиск' })).toHaveClass(
-      'h-8',
+      'input',
       'text-xs',
     )
     expect(screen.getByRole('textbox', { name: 'Компактный поиск' }).parentElement).toHaveClass(

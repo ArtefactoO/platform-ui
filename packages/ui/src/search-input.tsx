@@ -155,6 +155,7 @@ export function SearchInput({
         </>
       ) : (
         <IconButton
+          data-slot="search-toggle"
           ref={setTrigger}
           label={ariaLabel ?? searchLabel}
           tooltipLabel={searchLabel}

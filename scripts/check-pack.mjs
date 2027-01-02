@@ -31,7 +31,7 @@ for (const name of packages) {
     assert(!/^(workspace|file|link|git[^:]*):/.test(version), `Non-portable dependency: ${dependency}`)
   }
   for (const member of files) {
-    assert(/^(dist\/[^.][\w./-]*|package\.json|README\.md|CHANGELOG\.md|LICENSE)$/.test(member)
+    assert(/^(dist\/[^.][\w./-]*|package\.json|README\.md|CHANGELOG\.md|LICENSE|ui-policy\.json|UI_STACK\.md)$/.test(member)
       && !/(^|\/)\.{1,2}(\/|$)/.test(member), `Unexpected archive member: ${member}`)
   }
   assert([...files].some((file) => file.endsWith('.woff2')), 'Bundled WOFF2 fonts are missing')
@@ -41,7 +41,7 @@ for (const name of packages) {
   for (const entry of Object.values(manifest.exports)) {
     const targets = typeof entry === 'string' ? [entry] : [entry.types, entry.import]
     for (const target of targets) {
-      assert(target?.startsWith('./dist/') && files.has(target.slice(2)), `Missing export: ${target}`)
+      assert(target?.startsWith('./') && files.has(target.slice(2)), `Missing export: ${target}`)
     }
     if (typeof entry === 'string' && entry.endsWith('.css')) {
       const css = await readFile(resolve(cwd, entry), 'utf8')
@@ -61,6 +61,12 @@ for (const name of packages) {
         const target = posix.join(dirname(entry), value)
         assert(!value.startsWith('/') && files.has(target), `Missing CSS asset: ${value}`)
       }
+    }
+  }
+
+  if (name === 'core') {
+    for (const file of ['ui-policy.json', 'UI_STACK.md']) {
+      assert(files.has(file) && manifest.exports['./' + file] === './' + file)
     }
   }
 

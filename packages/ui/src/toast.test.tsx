@@ -1,6 +1,7 @@
 import { createI18n } from '@sintezza/platform-ui-core/i18n'
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { StrictMode, type ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { axe } from 'vitest-axe'
@@ -20,7 +21,8 @@ vi.mock('./motion-preference', async (importOriginal) => ({
   ...await importOriginal<typeof import('./motion-preference')>(),
   useReducedMotion: () => motionPreference.reduced,
 }))
-import { ToastProvider, useToast, type ToastPosition } from './toast'
+import { SaveBar } from './save-bar'
+import { ToastProvider, useNotificationFeed, useToast, type ToastPosition } from './toast'
 
 afterEach(() => {
   cleanup()
@@ -297,7 +299,7 @@ describe('стек уведомлений', () => {
   })
 
   it.each([
-    [undefined, 'top-right', 'top-[var(--ui-toast-top,4rem)]'],
+    [undefined, 'bottom-right', 'sm:right-4'],
     ['top-right', 'top-right', 'top-[var(--ui-toast-top,4rem)]'],
     ['bottom-right', 'bottom-right', 'sm:right-4'],
     ['bottom-center', 'bottom-center', 'sm:left-1/2'],
@@ -326,7 +328,7 @@ describe('уведомления о ходе операции', () => {
     expect(updated).toHaveTextContent('Операция завершена')
     expect(screen.getByRole('region')).toHaveClass(position === 'top-right' ? 'flex-col' : 'flex-col-reverse')
     if (position === 'bottom-right') {
-      expect(screen.getByRole('region')).toHaveClass('bottom-[var(--ui-toast-bottom,max(1rem,env(safe-area-inset-bottom)))]')
+      expect(screen.getByRole('region')).toHaveAttribute('data-bottom-visible', 'true')
     }
   })
 
@@ -547,4 +549,78 @@ describe('уведомления о ходе операции', () => {
     expect(screen.getByRole('button', { name: 'Свернуть' })).toHaveAttribute('aria-expanded', 'true')
     expect(screen.getByText('Две записи пропущены')).toBeVisible()
   })
+})
+
+it.each(['expire', 'dismiss', 'complete'] as const)('settles temporary history actions on %s', outcome => {
+  vi.useFakeTimers()
+  const keep = vi.fn()
+  const once = vi.fn()
+  function Feed() {
+    const toast = useToast()
+    const { entries } = useNotificationFeed()
+    return <>
+      <button onClick={() => toast.show({
+        id: 'temporary', title: 'Проверка', duration: 250,
+        actions: [{ label: 'Детали проверки', onAct: keep, keepOpen: true }, { label: 'Разовое действие', onAct: once }],
+      })}>Показать</button>
+      <button onClick={() => toast.dismiss('temporary')}>Завершить</button>
+      <div aria-label="История">
+        {entries.flatMap(entry => entry.actions.map(action => <button key={action.label} onClick={action.onAct}>{action.label}</button>))}
+      </div>
+    </>
+  }
+  render(<ToastProvider keepHistory><Feed /></ToastProvider>)
+  fireEvent.click(screen.getByText('Показать'))
+  const history = within(screen.getByLabelText('История'))
+  expect(history.getAllByRole('button')).toHaveLength(2)
+  if (outcome === 'expire') act(() => vi.advanceTimersByTime(251))
+  if (outcome === 'dismiss') fireEvent.click(screen.getByRole('button', { name: 'Закрыть уведомление' }))
+  if (outcome === 'complete') fireEvent.click(screen.getByText('Завершить'))
+  expect(history.queryByRole('button', { name: 'Разовое действие' })).toBeNull()
+  if (outcome === 'expire') {
+    fireEvent.click(history.getByRole('button', { name: 'Детали проверки' }))
+    expect(keep).toHaveBeenCalledOnce()
+  } else {
+    expect(history.queryByRole('button', { name: 'Детали проверки' })).toBeNull()
+  }
+  expect(once).not.toHaveBeenCalled()
+})
+
+it('publishes bottom viewport height while a toast is visible over the SaveBar', () => {
+  const size = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+    return new DOMRect(0, 0, 300, this.dataset.slot === 'toast-viewport' ? 100 : 50)
+  })
+  const { unmount } = render(<ToastProvider><SaveBar open onSave={() => {}} /><Trigger /></ToastProvider>)
+  const root = document.documentElement
+  expect(root.style.getPropertyValue('--ui-toast-stack-height')).toBe('')
+  fireEvent.click(screen.getByText('снять'))
+  const viewport = screen.getByRole('region', { name: 'Уведомления' })
+  expect(viewport).toHaveAttribute('data-position', 'bottom-right')
+  expect(root.style.getPropertyValue('--ui-toast-stack-height')).toBe('100px')
+  expect(root.style.getPropertyValue('--ui-save-bar-height')).toBe('50px')
+  unmount()
+  expect(root.style.getPropertyValue('--ui-toast-stack-height')).toBe('')
+  size.mockRestore()
+})
+
+it.each([false, true])('invalidates an expired history action on unmount (StrictMode: %s)', strict => {
+  vi.useFakeTimers()
+  const onAct = vi.fn()
+  const { result, unmount } = renderHook(() => ({ toast: useToast(), feed: useNotificationFeed() }), {
+    wrapper({ children }: { children: ReactNode }) {
+      const provider = <ToastProvider keepHistory={1}>{children}</ToastProvider>
+      return strict ? <StrictMode>{provider}</StrictMode> : provider
+    },
+  })
+  act(() => { result.current.toast.show({ title: 'Проверка', duration: 100, action: { label: 'Детали', onAct, keepOpen: true } }) })
+  act(() => vi.advanceTimersByTime(110))
+  expect(result.current.feed.unreadCount).toBe(1)
+  const { onAct: savedAction } = result.current.feed.entries[0]!.actions[0]!
+  act(savedAction)
+  expect(onAct).toHaveBeenCalledOnce()
+  onAct.mockClear()
+
+  unmount()
+  act(savedAction)
+  expect(onAct).not.toHaveBeenCalled()
 })

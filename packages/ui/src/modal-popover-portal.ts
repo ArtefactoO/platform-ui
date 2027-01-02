@@ -12,14 +12,14 @@ export function useModalPopoverDismissal(contentRef: RefObject<HTMLElement | nul
       // A child layer can close on pointerdown before Radix asks the modal to dismiss on click.
       if (hasOpenModalPopover(contentRef.current)) popoverPointers.current.add(event.nativeEvent)
     },
-    isDismissingPopover(event: PointerEvent) {
-      return popoverPointers.current.has(event) || hasOpenModalPopover(contentRef.current)
+    isDismissingPopover(event?: PointerEvent) {
+      return (event !== undefined && popoverPointers.current.has(event)) || hasOpenModalPopover(contentRef.current)
     },
   }
 }
 
 export function modalPopoverContainer(anchor: HTMLElement | null | undefined) {
-  return anchor?.closest<HTMLElement>('[data-slot="dialog-content"], [data-slot="drawer-content"], dialog')
+  return anchor?.closest<HTMLElement>('[data-slot="dialog-content"], [data-slot="drawer-content"], [data-slot="modal-dialog"], [data-slot="drawer-dialog"], dialog')
 }
 
 export function useModalPopoverPortal<T extends HTMLElement = HTMLButtonElement>() {

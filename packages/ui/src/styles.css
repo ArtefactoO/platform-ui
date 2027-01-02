@@ -1,7 +1,9 @@
-@import 'tailwindcss' source(none);
+@layer theme, base, platform-ui, components, utilities;
+@import '@heroui/react/styles';
 @import '../../core/dist/tokens.css';
 @import '../../core/dist/fonts.css';
 @import './tailwind-theme.css';
+@import './heroui-theme.css';
 
 @source './**/*.{ts,tsx}';
 @source not './**/*.test.{ts,tsx}';
@@ -426,13 +428,6 @@ html {
   background-attachment: local, local, scroll, scroll;
 }
 
-@media (any-hover: hover) and (any-pointer: fine) {
-  .ui-spotlight[data-spotlight='active'] {
-    @variant ui-motion-full {
-      background-image: radial-gradient(160px circle at var(--ui-spot-x) var(--ui-spot-y), color-mix(in srgb, var(--accent) 12%, transparent), transparent);
-    }
-  }
-}
 
 .ui-skeleton {
   @variant ui-motion-reduce {
@@ -453,6 +448,10 @@ html {
 
 .ui-disclosure {
   @variant ui-motion-reduce { transition: none; }
+}
+
+:root[data-ui-theme-transition] {
+  view-transition-name: root;
 }
 
 :root[data-ui-theme-transition]::view-transition {
@@ -532,37 +531,9 @@ html {
   }
 }
 
-.ui-status-pulse {
-  position: relative;
-}
-
-.ui-status-pulse::after {
-  content: '';
-  position: absolute;
-  inset: -2px;
-  pointer-events: none;
-  border: 1px solid currentColor;
-  border-radius: 50%;
-  animation: ui-status-pulse 2.4s ease-out infinite;
-}
-
-@keyframes ui-status-pulse {
-  0% { opacity: 0.65; transform: scale(0.7); }
-  65%, 100% { opacity: 0; transform: scale(1.7); }
-}
-
-.ui-progress-wave {
-  @variant ui-motion-reduce { animation: none; margin-inline: auto; }
-}
-
-.ui-status-pulse {
-  @variant ui-motion-reduce {
-    &::after { display: none; }
-  }
-}
-
 :root {
   --ui-save-bar-bottom: max(calc(1rem + var(--ui-bottom-nav-height, 0px)), env(safe-area-inset-bottom));
+  --ui-toast-floor: max(calc(var(--ui-toast-bottom, 1rem) + var(--ui-bottom-nav-height, 0px)), env(safe-area-inset-bottom));
 }
 
 :root:has([data-slot='save-bar']) {
@@ -578,6 +549,7 @@ html {
   --ui-save-bar-inset: max(0.75rem, env(safe-area-inset-bottom));
 }
 
+[data-slot='modal-dialog'] [data-slot='save-bar'],
 [data-slot='dialog-content'] > [data-slot='modal-save-bar'] > [data-slot='save-bar'] {
   /* Dialog top (1rem), both overlay gaps (1.25rem), and a visible form row (6.5rem). */
   --ui-save-bar-diff-reserve: 8.75rem;
@@ -629,10 +601,24 @@ html {
   contain: inline-size;
 }
 
+:root:has([data-slot='save-bar'][data-placement='floating']:not([inert], :is([role='dialog'], [role='alertdialog'], dialog) *)) {
+  --ui-toast-floor: max(calc(var(--ui-toast-bottom, 1rem) + var(--ui-bottom-nav-height, 0px)),
+    calc(var(--ui-save-bar-bottom) + var(--ui-save-bar-height, 0px) + 1rem));
+}
+
+[data-slot='toast-viewport']:is([data-position='bottom-right'], [data-position='bottom-center']) {
+  bottom: var(--ui-toast-floor);
+  max-height: calc(100dvh - var(--ui-toast-top, 1rem) - var(--ui-toast-floor));
+}
+
+:root:has(.ui-toast-host:not([data-modal-toast]) [data-bottom-visible]) {
+  --ui-toast-clearance: calc(var(--ui-toast-floor) + var(--ui-toast-stack-height, 0px));
+}
+
 [data-slot='app-shell-main'] {
   --ui-app-shell-main-pb: 0.75rem;
-  padding-block-end: max(var(--ui-app-shell-main-pb), var(--ui-app-shell-clearance, 0px));
-  scroll-padding-block-end: var(--ui-app-shell-clearance, auto);
+  padding-block-end: max(var(--ui-app-shell-main-pb), var(--ui-app-shell-clearance, 0px), var(--ui-toast-clearance, 0px));
+  scroll-padding-block-end: max(var(--ui-app-shell-clearance, 0px), var(--ui-toast-clearance, 0px));
 }
 
 @media (width >= 640px) {
@@ -684,20 +670,6 @@ html {
 
   :root:has([data-slot='mobile-bottom-nav']) [data-slot='toast-viewport'][data-position='top-right'] {
     max-height: calc(100dvh - var(--ui-toast-top, 4rem) - var(--ui-toast-nav-clearance));
-  }
-
-  :root:has([data-slot='mobile-bottom-nav']) [data-slot='toast-viewport']:is([data-position='bottom-right'], [data-position='bottom-center']) {
-    --ui-toast-floor: calc(var(--ui-toast-nav-clearance) + var(--ui-toast-save-bar-clearance, 0px));
-    bottom: var(--ui-toast-floor);
-    max-height: calc(100dvh - var(--ui-toast-top, 1rem) - var(--ui-toast-floor));
-  }
-
-  :root:has([data-slot='mobile-bottom-nav']) [data-slot='toast-viewport'][data-position='bottom-right'] {
-    --ui-toast-nav-clearance: calc(var(--ui-bottom-nav-height) + var(--ui-toast-bottom, 1rem));
-  }
-
-  :root:has([data-slot='mobile-bottom-nav']):has([data-slot='save-bar']) {
-    --ui-toast-save-bar-clearance: calc(var(--ui-save-bar-height, 0px) + 0.5rem);
   }
 }
 
@@ -787,5 +759,20 @@ html {
 
   .ui-chart-gradient-start {
     stop-opacity: 0;
+  }
+}
+
+[data-slot='modal-dialog'] [data-slot='modal-body']:has([data-slot='save-bar']) {
+  padding-block-end: calc(var(--ui-save-bar-height, 3rem) + 1rem);
+}
+
+/* The preference takes effect immediately while its own thumb finishes moving. */
+.ui-account-motion-switch [data-slot='switch-thumb'] {
+  @media (prefers-reduced-motion: no-preference) {
+    transition: transform 150ms ease-out, translate 150ms ease-out;
+  }
+
+  :root[data-motion='full'] & {
+    transition: transform 150ms ease-out, translate 150ms ease-out;
   }
 }

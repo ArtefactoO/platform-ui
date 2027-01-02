@@ -3,11 +3,9 @@ import userEvent from '@testing-library/user-event'
 import { axe } from 'vitest-axe'
 import { describe, expect, it, vi } from 'vitest'
 import { CommandPalette } from './command-palette'
-import { Card } from './card'
+import { Card } from '@heroui/react/card'
 import { DataTable, type DataTableState } from './data-table'
 import { FilterBar } from './filter-bar'
-import { StatusBadge } from './status-badge'
-import { Timeline } from './timeline'
 import { createI18n } from './i18n'
 
 const fixture = [{ name: 'Gamma' }, { name: 'Alpha' }, { name: 'Beta' }]
@@ -32,7 +30,7 @@ describe('operational primitives', () => {
     const region = screen.getByRole('region', { name: 'Events' })
     expect(region).toHaveClass('overflow-x-auto', 'overscroll-x-contain', 'focus-visible:outline-focus')
     for (const surface of ['rounded-lg', 'border', 'bg-panel']) expect(region).not.toHaveClass(surface)
-    expect(region.parentElement).toHaveClass('border', 'bg-panel')
+    expect(region.parentElement).toHaveAttribute('data-slot', 'card')
     await user.tab()
     expect(region).toHaveFocus()
     await user.tab()
@@ -86,7 +84,7 @@ describe('operational primitives', () => {
     await user.keyboard('{Escape}')
     await vi.waitFor(() => expect(trigger).toHaveFocus())
     await user.keyboard('?')
-    expect(await screen.findByRole('dialog', { name: 'Горячие клавиши' })).toHaveAttribute('data-state', 'open')
+    expect(await screen.findByRole('dialog', { name: 'Горячие клавиши' })).toBeVisible()
     await user.keyboard('{Escape}')
     await user.click(trigger)
     dialog = await screen.findByRole('dialog', { name: 'Команды' })
@@ -95,28 +93,10 @@ describe('operational primitives', () => {
     expect(run).toHaveBeenCalledOnce()
   })
 
-  it('labels filters, statuses and timeline with text and passes axe', async () => {
-    const reset = vi.fn()
-    const { container } = render(
-      <main>
-        <FilterBar label="Filters" result="1 result" onReset={reset}><input aria-label="Query" /></FilterBar>
-        <ExampleTable />
-        <StatusBadge tone="warning">Investigating</StatusBadge>
-        <Timeline
-          label="History"
-          entries={[{
-            id: 'evt', title: 'Detected', time: { dateTime: '2026-01-15T10:20:00Z', label: '10:20 UTC' },
-          }]}
-        />
-      </main>,
-    )
-    expect(screen.getByRole('group', { name: 'Filters' })).toBeVisible()
-    expect(screen.getByRole('list', { name: 'History' })).toHaveTextContent('Detected')
-    expect(screen.getByText('10:20 UTC')).toHaveAttribute('datetime', '2026-01-15T10:20:00Z')
-    expect(screen.getByText('Investigating')).toBeVisible()
-    await userEvent.click(screen.getByRole('button', { name: 'Сбросить фильтры' }))
-    expect(reset).toHaveBeenCalledOnce()
-    expect((await axe(container, { rules: { 'color-contrast': { enabled: false } } })).violations).toEqual([])
+  it('labels filters and passes axe', async () => {
+    const { container } = render(<FilterBar label="Фильтры"><span>Окружение</span></FilterBar>)
+    expect(screen.getByRole('group', { name: 'Фильтры' })).toBeVisible()
+    expect((await axe(container)).violations).toEqual([])
   })
 
   it('persists language and uses it in controls supplied by the library', async () => {

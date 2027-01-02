@@ -1,7 +1,7 @@
 import { MOTION_DURATION, MOTION_EASE } from '@sintezza/platform-ui-core'
-import { MotionConfig as RuntimeMotionConfig } from 'motion/react'
-import { createElement, type ComponentProps } from 'react'
-import { useMotionOverride } from './motion-preference'
+import { motion, MotionConfig as RuntimeMotionConfig, useAnimationControls } from 'motion/react'
+import { createElement, useLayoutEffect, useRef, type ComponentProps, type ReactNode } from 'react'
+import { useMotionOverride, useReducedMotion } from './motion-preference'
 
 export { MOTION_DURATION, MOTION_EASE } from '@sintezza/platform-ui-core'
 export { AnimatePresence, motion, useIsPresent } from 'motion/react'
@@ -18,6 +18,7 @@ export type { HTMLMotionProps, MotionProps } from 'motion/react'
 export const MOTION_TRANSITION = {
   overlay: { duration: MOTION_DURATION.state, ease: MOTION_EASE.feedback },
   dialog: { duration: MOTION_DURATION.feedback, ease: MOTION_EASE.entrance },
+  page: { duration: MOTION_DURATION.fast, ease: MOTION_EASE.entrance },
   panel: { duration: MOTION_DURATION.panel, ease: MOTION_EASE.entrance },
   drawer: { type: 'spring', duration: MOTION_DURATION.drawer, bounce: 0 },
   feedback: { duration: MOTION_DURATION.feedback, ease: MOTION_EASE.feedback },
@@ -61,6 +62,11 @@ export const MOTION_VARIANTS = {
     visible: { opacity: 1, x: 0 },
     exit: { opacity: 0, x: -20, transition: exitTransition },
   },
+  page: {
+    hidden: { opacity: 0, y: 4 },
+    visible: { opacity: 1, y: 0 },
+    exit: { opacity: 0, transition: exitTransition },
+  },
   sidePanel: {
     hidden: { opacity: 0 },
     visible: { opacity: 1 },
@@ -77,3 +83,36 @@ export const MOTION_VARIANTS = {
     exit: { opacity: 0 },
   },
 } as const
+
+export interface PageTransitionProps {
+  routeKey: string | number
+  children: ReactNode
+  className?: string
+}
+
+export function PageTransition({ routeKey, children, className }: PageTransitionProps) {
+  const controls = useAnimationControls()
+  const previous = useRef(routeKey)
+  const reducedMotion = useReducedMotion()
+
+  useLayoutEffect(() => {
+    const changed = previous.current !== routeKey
+    previous.current = routeKey
+    if (reducedMotion) {
+      controls.stop()
+      controls.set('visible')
+    } else if (changed) {
+      controls.set('hidden')
+      void controls.start('visible')
+    }
+  }, [controls, reducedMotion, routeKey])
+
+  return createElement(motion.div, {
+    className,
+    ...{ 'data-slot': 'page-transition' },
+    initial: false,
+    animate: controls,
+    variants: MOTION_VARIANTS.page,
+    transition: { ...MOTION_TRANSITION.page, duration: MOTION_DURATION.feedback },
+  }, children)
+}

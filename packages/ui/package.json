@@ -1,6 +1,6 @@
 {
   "name": "@sintezza/platform-ui-react",
-  "version": "0.24.1",
+  "version": "1.0.0",
   "type": "module",
   "files": [
     "dist"
@@ -62,9 +62,14 @@
     "./tailwind-theme.css": "./dist/tailwind-theme.css"
   },
   "peerDependencies": {
-    "react": ">=18.3 <20",
-    "react-dom": ">=18.3 <20",
-    "recharts": ">=3.0.0 <4"
+    "react": ">=19.0.0 <20",
+    "react-dom": ">=19.0.0 <20",
+    "recharts": ">=3.0.0 <4",
+    "@heroui/react": "^3.2.9",
+    "react-aria": "^3.54.0",
+    "react-aria-components": "^1.23.0",
+    "@internationalized/date": "^3.12.4",
+    "tailwindcss": ">=4.0.0"
   },
   "peerDependenciesMeta": {
     "recharts": {
@@ -76,7 +81,6 @@
     "radix-ui": "^1.10.1",
     "cmdk": "^1.1.1",
     "motion": "^15.0.3",
-    "class-variance-authority": "^0.7.1",
     "tailwind-merge": "^3.7.3",
     "tinykeys": "^4.0.1",
     "@tanstack/react-table": "^9.3.8",
@@ -87,10 +91,9 @@
     "build": "tsdown && vite build --config ../../vite.css.config.ts && node scripts/copy-css.mjs"
   },
   "devDependencies": {
-    "react-is": "^19.3.1",
     "recharts": "^3.11.3"
   },
-  "description": "Accessible React 18/19 operator-grade UI components built on Platform UI tokens.",
+  "description": "Operator-grade React 19 platform components, shell, tables, charts, and HeroUI theme integration.",
   "license": "MIT",
   "homepage": "https://artefactoo.github.io/platform-ui/",
   "repository": {

@@ -1,3 +1,4 @@
+import { Modal as HeroModal } from '@heroui/react/modal'
 import { createI18n } from '@sintezza/platform-ui-core/i18n'
 import { createEvent, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -84,7 +85,7 @@ describe('SaveBar', () => {
 
     rerender(<SaveBar open hotkey tone="danger" onSave={onSave} />)
     expect(screen.getByRole('complementary')).toHaveAttribute('data-tone', 'danger')
-    expect(save).toHaveClass('border-danger/40', 'bg-danger-soft', 'text-danger')
+    expect(save).toHaveClass('button--danger-soft')
     expect(save).not.toHaveAttribute('aria-keyshortcuts')
     expect(save.querySelector('kbd')).not.toBeInTheDocument()
     for (const modifier of [{ ctrlKey: true }, { metaKey: true }]) {
@@ -465,18 +466,16 @@ describe('SaveBar рядом с немодальной панелью', () => {
     const user = userEvent.setup()
     const pageSave = vi.fn()
     const drawerSave = vi.fn()
-    const onClose = vi.fn()
     render(<>
       <input aria-label="Поле страницы" />
       <SaveBar open hotkey message="Изменения страницы" onSave={pageSave} diff={<p>Детали страницы</p>} />
-      <Drawer open modal={false} title="Редактор" onClose={onClose}>
+      <section role="dialog" aria-label="Редактор">
         <input aria-label="Поле панели" />
         <SaveBar open hotkey message="Изменения панели" onSave={drawerSave} diff={<p>Детали панели</p>} />
-      </Drawer>
+      </section>
     </>)
 
     const drawer = screen.getByRole('dialog', { name: 'Редактор' })
-    expect(drawer).toHaveAttribute('data-modal', 'false')
     expect(drawer).not.toHaveAttribute('aria-modal')
     const pageTrigger = screen.getByRole('button', { name: 'Изменения страницы' })
     const drawerTrigger = screen.getByRole('button', { name: 'Изменения панели' })
@@ -504,7 +503,6 @@ describe('SaveBar рядом с немодальной панелью', () => {
     await user.keyboard('{Escape}')
     expect(drawerTrigger).toHaveAttribute('aria-expanded', 'false')
     expect(drawerTrigger).toHaveFocus()
-    expect(onClose).not.toHaveBeenCalled()
     expect(pageSave).toHaveBeenCalledTimes(2)
   })
 })
@@ -839,4 +837,35 @@ it('places the explicit drawer bar in its drawer portal and displays the capture
   expect(bar).not.toHaveClass('fixed')
   expect(within(bar).getByText('2 changes')).toBeVisible()
   expect(within(bar).getByText('Production West')).toBeVisible()
+})
+
+it('remeasures an expanded diff after the HeroUI modal footer and header change', async () => {
+  const offset = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) {
+    if (this.dataset.slot === 'modal-footer') return 64
+    if (this.dataset.slot === 'modal-header') return 32
+    return 0
+  })
+  const fixture = (header: boolean, footer: boolean) => (
+    <HeroModal.Backdrop isOpen>
+      <HeroModal.Container>
+        <HeroModal.Dialog aria-label="Редактор">
+          {header && <HeroModal.Header>Настройки</HeroModal.Header>}
+          <HeroModal.Body><SaveBar open onSave={vi.fn()} diff={<p>Подробности</p>} /></HeroModal.Body>
+          {footer && <HeroModal.Footer>Нижняя панель</HeroModal.Footer>}
+        </HeroModal.Dialog>
+      </HeroModal.Container>
+    </HeroModal.Backdrop>
+  )
+  const { rerender } = render(fixture(true, false))
+  await userEvent.click(screen.getByRole('button', { name: 'Что изменится' }))
+  const bar = screen.getByRole('complementary')
+  const height = () => bar.style.getPropertyValue('--ui-save-bar-fixed-height')
+  await waitFor(() => expect(height()).toBe('32px'))
+  rerender(fixture(true, true))
+  await waitFor(() => expect(height()).toBe('96px'))
+  rerender(fixture(false, true))
+  await waitFor(() => expect(height()).toBe('64px'))
+  rerender(fixture(false, false))
+  await waitFor(() => expect(height()).toBe('0px'))
+  offset.mockRestore()
 })

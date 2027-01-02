@@ -13,14 +13,14 @@ describe('Button', () => {
 
     const button = screen.getByRole('button', { name: 'Сохранить' })
     expect(button).toHaveAttribute('type', 'button')
-    expect(button).toHaveClass('ui-button', 'ui-control-feedback', 'ui-touch-target')
+    expect(button).toHaveClass('button', 'ui-control-feedback', 'ui-touch-target')
     expect(button).not.toHaveClass('ui-action-sheen')
 
     await user.click(button)
     expect(onClick).toHaveBeenCalledOnce()
   })
 
-  it.each([['sm', 'h-7'], ['md', 'h-8'], ['lg', 'h-10']] as const)(
+  it.each([['sm', 'button--sm'], ['md', 'button--md'], ['lg', 'button--lg']] as const)(
     'sets the desktop height for %s and keeps the larger touch target',
     (size, height) => {
       render(<Button size={size}>Сохранить</Button>)

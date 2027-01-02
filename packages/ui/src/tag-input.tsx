@@ -1,8 +1,8 @@
 import { useId, useState, type AriaAttributes, type KeyboardEvent } from 'react'
 import { Popover } from 'radix-ui'
 import { useUIStrings } from '@sintezza/platform-ui-core/i18n'
-import { Button } from './button'
-import { X } from './icons'
+import { Tag } from '@heroui/react/tag'
+import { TagGroup } from '@heroui/react/tag-group'
 import { Input } from './input'
 import { useModalPopoverPortal, useOverlayLandmark } from './modal-popover-portal'
 
@@ -80,20 +80,22 @@ export function TagInput({
       <div className="min-w-0 max-w-full">
         <Popover.Anchor asChild>
           <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1.5 rounded-md border border-control bg-panel2 p-1.5 hover:border-control-hover focus-within:border-accent">
-            {value.map((tag, index) => (
-              <span key={index} className="inline-flex max-w-full items-center gap-1 rounded bg-panel px-2 text-sm text-text">
-                <span className="truncate" title={tag}>{tag}</span>
-                {editable && (
-                  <Button variant="ghost" size="sm" className="size-6 min-h-[24px] min-w-[24px] shrink-0 p-0" aria-label={t('tagRemove', { tag })} onClick={() => {
-                    onChange(value.filter((_, position) => position !== index))
-                    setError(null)
-                    trigger?.focus()
-                  }}>
-                    <X className="size-3.5" aria-hidden="true" />
-                  </Button>
-                )}
-              </span>
-            ))}
+            {value.length > 0 && (
+              <TagGroup aria-label={t('tagsLabel')} size="sm" onRemove={editable ? keys => {
+                onChange(value.filter((_, index) => !keys.has(index)))
+                setError(null)
+                trigger?.focus()
+              } : undefined}>
+                <TagGroup.List>
+                  {value.map((tag, index) => (
+                    <Tag key={index} id={index} textValue={tag}>
+                      <span className="truncate" title={tag}>{tag}</span>
+                      {editable && <Tag.RemoveButton aria-label={t('tagRemove', { tag })} />}
+                    </Tag>
+                  ))}
+                </TagGroup.List>
+              </TagGroup>
+            )}
             <Input
               {...aria}
               aria-label={aria['aria-label'] ?? (aria['aria-labelledby'] || id ? undefined : t('tagsLabel'))}

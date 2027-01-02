@@ -1,21 +1,14 @@
-// Модальный диалог на Radix: portal, focus trap, inert-фон, scroll lock,
-// Escape и возврат фокуса обеспечивает headless-примитив.
+import { Drawer as HeroDrawer } from '@heroui/react/drawer'
+import { Modal } from '@heroui/react/modal'
 import { useUIStrings } from '@sintezza/platform-ui-core/i18n'
-import { useState } from 'react'
-import type { ReactNode, RefObject } from 'react'
-import { Dialog as DialogPrimitive } from 'radix-ui'
-import { motion } from 'motion/react'
-import { X } from './icons'
-import { motionTransition, MOTION_VARIANTS, useReducedMotion } from './motion'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { cn } from './cn'
 import { IconButton } from './icon-button'
+import { X } from './icons'
 import { focusModalContent } from './modal-focus'
-import { ModalExit, useModalLifecycle } from './modal-lifecycle'
-import { isToastTarget, ModalToastTarget, preventToastDismissal } from './modal-toast'
-import { useModalPopoverDismissal } from './modal-popover-portal'
 import { ModalSaveBarContext, useModalSaveBar } from './modal-save-bar'
-
-const defaultOverlayClassName = 'bg-black/50 backdrop-blur-[2px]'
+import { useModalPopoverDismissal } from './modal-popover-portal'
+import { ModalToastTarget, isToastTarget, takeToastOpener } from './modal-toast'
 
 const dialogWidths = {
   compact: 'max-w-sm',
@@ -27,6 +20,7 @@ const dialogWidths = {
 export interface DialogProps {
   role?: 'dialog' | 'alertdialog'
   overlayClassName?: string
+  slot?: 'onboarding-dialog'
   open: boolean
   onClose: () => void
   title: string
@@ -39,168 +33,161 @@ export interface DialogProps {
   closeDisabled?: boolean
   hideCloseButton?: boolean
   closeOnOverlayClick?: boolean
-  scrollLock?: 'radix' | 'css'
   preventCloseWhenDirty?: boolean
   size?: keyof typeof dialogWidths
   bodyLayout?: 'scroll' | 'contained'
   height?: 'content' | 'viewport'
+  side?: 'left' | 'right'
+  widthClassName?: string
+  headerClassName?: string
+  beforeBody?: ReactNode
+  closeLabel?: string
+  focusContent?: boolean
+  onEscapeKeyDown?: (event: KeyboardEvent) => void
 }
 
 export function Dialog({
-  role = 'dialog',
-  overlayClassName = defaultOverlayClassName,
-  open,
-  onClose,
-  title,
-  children,
-  headerActions,
-  footer,
-  description,
-  descriptionVisible = false,
-  initialFocusRef,
-  closeDisabled = false,
-  hideCloseButton = false,
-  closeOnOverlayClick = true,
-  scrollLock = 'radix',
-  preventCloseWhenDirty = true,
-  size = 'default',
-  bodyLayout = 'scroll',
-  height = 'content',
+  role, overlayClassName, slot, open, onClose, title, children, headerActions, footer,
+  description, descriptionVisible, initialFocusRef, closeDisabled, hideCloseButton,
+  closeOnOverlayClick = true, preventCloseWhenDirty = true,
+  size = 'default', bodyLayout = 'scroll', height = 'content',
+  side, widthClassName, headerClassName, beforeBody, closeLabel, focusContent, onEscapeKeyDown,
 }: DialogProps) {
   const { t } = useUIStrings()
-  const [saveBarTarget, setSaveBarTarget] = useState<HTMLDivElement | null>(null)
-  const { context: saveBar, hasDirtySaveBar, nudgeIfDirty } = useModalSaveBar(saveBarTarget, preventCloseWhenDirty)
-  const reducedMotion = Boolean(useReducedMotion())
-  const { key, contentRef, setContent, setOverlay, rememberFocus, onCloseAutoFocus, exitFrame, clearExit } =
-    useModalLifecycle(open, reducedMotion)
-  const { onOverlayPointerDown, isDismissingPopover } = useModalPopoverDismissal(contentRef)
+  const descriptionId = useId()
+  const panel = useRef<HTMLDivElement>(null)
+  const opener = useRef<HTMLElement | null>(null)
+  const parentDialog = useRef<HTMLElement | null>(null)
+  const [target, setTarget] = useState<HTMLDivElement | null>(null)
+  const activeBeforePortal = open && !target && typeof document !== 'undefined' ? document.activeElement : null
+  const { context: saveBar, hasDirtySaveBar, nudgeIfDirty } = useModalSaveBar(target, preventCloseWhenDirty)
+  const { onOverlayPointerDown, isDismissingPopover } = useModalPopoverDismissal(panel)
+  const Overlay = side ? HeroDrawer.Backdrop : Modal.Backdrop
+  const Surface = side ? HeroDrawer.Dialog : Modal.Dialog
+  const Header = side ? HeroDrawer.Header : Modal.Header
+  const Heading = side ? HeroDrawer.Heading : Modal.Heading
+  const Body = side ? HeroDrawer.Body : Modal.Body
+  const Footer = side ? HeroDrawer.Footer : Modal.Footer
+  const kind = side ? 'drawer' : 'dialog'
+  const close = () => {
+    if (!closeDisabled && !nudgeIfDirty()) onClose()
+  }
 
-  const overlay = (
-    <motion.div
-      ref={setOverlay}
-      onPointerDownCapture={onOverlayPointerDown}
-      onMouseDown={event => {
-        if (hasDirtySaveBar()) event.preventDefault()
-      }}
-      data-slot="dialog-overlay"
-      data-ui-css-scroll-lock={scrollLock === 'css' ? '' : undefined}
-      className={cn('fixed inset-0 z-(--ui-z-modal)', overlayClassName)}
-      initial={reducedMotion ? false : 'hidden'}
-      animate="visible"
-      variants={MOTION_VARIANTS.overlay}
-      transition={motionTransition('overlay', reducedMotion)}
-    />
-  )
-  const portal = open ? (
-    <DialogPrimitive.Portal key={key}>
-      {scrollLock === 'radix'
-        ? <DialogPrimitive.Overlay asChild>{overlay}</DialogPrimitive.Overlay>
-        : overlay}
-      <DialogPrimitive.Content
-        asChild
-        role={role}
-        aria-modal="true"
-        {...(description == null ? { 'aria-describedby': undefined } : {})}
-        onOpenAutoFocus={(event) => {
-          rememberFocus()
-          event.preventDefault()
-          focusModalContent(contentRef.current, initialFocusRef)
-        }}
-        onCloseAutoFocus={onCloseAutoFocus}
-        onEscapeKeyDown={event => {
-          if (closeDisabled || nudgeIfDirty()) event.preventDefault()
-        }}
-        onInteractOutside={preventToastDismissal}
-        onFocusOutside={preventToastDismissal}
-        onPointerDownOutside={(event) => {
-          // Both Radix layers see this pointer; dismiss the child before its modal.
-          if (isToastTarget(event) || closeDisabled || !closeOnOverlayClick || isDismissingPopover(event.detail.originalEvent)) {
-            event.preventDefault()
-          } else if (nudgeIfDirty()) {
-            event.detail.originalEvent.preventDefault()
-            event.preventDefault()
-          }
-        }}
-      >
-        <div
-          ref={setContent}
-          data-slot="dialog-content"
-          tabIndex={-1}
-          className={`fixed inset-0 z-(--ui-z-modal) m-auto flex ${height === 'viewport' ? 'h-[min(44rem,calc(100dvh-2rem))]' : 'h-fit'} max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] ${dialogWidths[size]} flex-col focus:outline-none`}
-        >
-          <ModalSaveBarContext.Provider value={saveBar}>
-            <motion.div
-              data-slot="dialog-panel"
-              className="relative z-0 flex min-h-0 flex-1 flex-col rounded-lg bg-panel shadow-[var(--highlight-inset),var(--elevation-3)]"
-              initial={reducedMotion ? false : 'hidden'}
-              animate="visible"
-              variants={MOTION_VARIANTS.dialog}
-              transition={motionTransition('dialog', reducedMotion)}
-            >
-              <div data-slot="dialog-header" className={cn('flex min-h-12 shrink-0 items-center justify-between border-b border-line px-4', headerActions != null && 'gap-2')}>
-                <DialogPrimitive.Title data-slot="modal-title" className={headerActions == null
-                  ? 'min-w-0 break-words py-0.5 text-sm font-semibold text-text'
-                  : 'min-w-0 truncate text-sm font-semibold text-text'}>
-                  {title}
-                </DialogPrimitive.Title>
-                <div className="flex shrink-0 items-center gap-1.5">
-                  {headerActions}
-                  {!hideCloseButton && (
-                    <DialogPrimitive.Close asChild>
-                      <IconButton
-                        data-modal-close
-                        disabled={closeDisabled}
-                        label={t('close')}
-                        icon={<X aria-hidden="true" className="size-4" />}
-                      />
-                    </DialogPrimitive.Close>
-                  )}
-                </div>
-              </div>
-              {description != null && !descriptionVisible && (
-                <DialogPrimitive.Description asChild>
-                  <div className="sr-only">{description}</div>
-                </DialogPrimitive.Description>
-              )}
-              <div
-                data-slot="dialog-body"
-                className={bodyLayout === 'contained'
-                  ? 'flex min-h-0 min-w-0 flex-1 overflow-hidden'
-                  : 'min-h-0 flex-1 overflow-y-auto scrollbar-gutter-stable overscroll-contain p-4'}
-              >
-                {description != null && descriptionVisible && (
-                  <DialogPrimitive.Description asChild>
-                    <div className="mb-3 text-sm text-muted [overflow-wrap:anywhere]">{description}</div>
-                  </DialogPrimitive.Description>
-                )}
-                {children}
-              </div>
-              {footer !== undefined && (
-                <div
-                  data-slot="dialog-footer"
-                  className={`shrink-0 rounded-b-lg border-t border-line bg-panel ${bodyLayout === 'contained' ? 'p-3 md:p-4 [@media(max-height:650px)]:p-3' : 'p-4'}`}
-                >
-                  {footer}
-                </div>
-              )}
-            </motion.div>
-          </ModalSaveBarContext.Provider>
-          <div ref={setSaveBarTarget} data-slot="modal-save-bar" />
-          <ModalToastTarget />
-        </div>
-      </DialogPrimitive.Content>
-    </DialogPrimitive.Portal>
-  ) : null
+  useLayoutEffect(() => {
+    if (!activeBeforePortal) return
+    opener.current = activeBeforePortal instanceof HTMLElement && activeBeforePortal !== activeBeforePortal.ownerDocument.body
+      ? activeBeforePortal
+      : null
+    parentDialog.current = null
+  }, [activeBeforePortal])
+
+  useLayoutEffect(() => {
+    if (!open || !target || !panel.current) return
+    const doc = target.ownerDocument
+    const content = target.parentElement
+    const active = doc.activeElement
+    const toast = content && takeToastOpener(content)
+    if (toast) opener.current = toast.element
+    else if (!opener.current && active instanceof HTMLElement && !content?.contains(active)) opener.current = active
+    if (toast?.scope instanceof HTMLElement) parentDialog.current = toast.scope
+    if (focusContent) content?.focus({ preventScroll: true })
+    else focusModalContent(content ?? panel.current, initialFocusRef)
+  }, [open, target, initialFocusRef, focusContent])
+
+  useEffect(() => {
+    if (open || target) return
+    const previous = opener.current
+    const parent = parentDialog.current
+    const doc = previous?.ownerDocument ?? parent?.ownerDocument
+    if (!doc) return
+    const timer = setTimeout(() => {
+      const active = doc.activeElement
+      const fallbackClose = !previous?.isConnected && parent?.contains(active) && active?.matches('[data-modal-close]')
+      if (active !== doc.body && active !== null && !fallbackClose) return
+      if (previous?.isConnected && !previous.closest('[inert], [aria-hidden="true"]')) {
+        previous.focus({ preventScroll: true })
+      } else if (parent?.isConnected) {
+        focusModalContent(parent)
+      }
+    }, 0)
+    return () => clearTimeout(timer)
+  }, [open, target])
 
   return (
-    <DialogPrimitive.Root
-      open={open}
-      onOpenChange={(nextOpen) => {
-        if (open && !nextOpen && !closeDisabled && !nudgeIfDirty()) onClose()
+    <Overlay
+      isOpen={open}
+      onOpenChange={next => { if (!next) close() }}
+      restoreFocus={({ defaultTarget }) => opener.current?.isConnected ? opener.current : defaultTarget}
+      isDismissable={!closeDisabled && closeOnOverlayClick}
+      isKeyboardDismissDisabled
+      shouldCloseOnInteractOutside={element => !element.closest('[data-slot="toast-viewport"]') && !isDismissingPopover()}
+      onPointerDownCapture={event => {
+        onOverlayPointerDown(event)
+        if (hasDirtySaveBar() && event.target === event.currentTarget) event.preventDefault()
       }}
+      onMouseDown={event => { if (hasDirtySaveBar() && event.target === event.currentTarget) event.preventDefault() }}
+      onClick={event => {
+        if (isToastTarget(event.nativeEvent) || isDismissingPopover()) event.stopPropagation()
+      }}
+      className={cn('z-(--ui-z-modal)', overlayClassName)}
+      data-slot={(open ? slot : undefined) ?? kind + '-overlay'}
     >
-      {portal}
-      <ModalExit frame={exitFrame} kind="dialog" overlayClassName={overlayClassName} onComplete={clearExit} />
-    </DialogPrimitive.Root>
+      {({ isExiting }) => {
+        const surface = (
+          <Surface
+            role={role}
+            render={props => (
+              <section
+                {...props}
+                role={role ?? props.role}
+                inert={isExiting || !open}
+                aria-modal="true"
+                aria-describedby={description != null ? descriptionId : undefined}
+                onKeyDownCapture={event => {
+                  if (closeDisabled || event.key !== 'Escape' || event.defaultPrevented || event.isPropagationStopped() ||
+                      event.nativeEvent.isComposing || !event.currentTarget.contains(event.target as Node) ||
+                      isDismissingPopover() ||
+                      (event.target instanceof Element && (event.target.closest('[data-modal-popover]') ||
+                        event.target.closest('[data-slot="combo-box"] [role="combobox"][aria-expanded="true"]')))) return
+                  event.stopPropagation()
+                  onEscapeKeyDown?.(event.nativeEvent)
+                  if (!event.repeat && !event.nativeEvent.defaultPrevented) close()
+                }} />
+            )}
+            data-slot={kind + '-content'}
+            data-side={side}
+            className={cn('relative flex min-h-0 flex-col overflow-visible p-0', side ? 'h-full' : 'max-h-[calc(100dvh-2rem)]', height === 'viewport' && 'h-[min(44rem,calc(100dvh-2rem))]')}
+          >
+            <ModalSaveBarContext.Provider value={saveBar}>
+              <div ref={panel} data-slot={kind + '-panel'} tabIndex={-1} className="flex min-h-0 flex-1 flex-col focus:outline-none">
+                <Header data-slot={kind + '-header'} className={cn('min-h-12 shrink-0 flex-row items-center justify-between gap-2 border-b border-line px-4', headerClassName)}>
+                  <Heading data-slot="modal-title" className="min-w-0 break-words py-0.5 text-sm font-semibold">{title}</Heading>
+                  {(headerActions != null || !hideCloseButton) && (
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      {headerActions}
+                      {!hideCloseButton && <IconButton data-modal-close label={closeLabel ?? t('close')} disabled={closeDisabled}
+                        onClick={close} icon={<X aria-hidden="true" className="size-4" />} />}
+                    </div>
+                  )}
+                </Header>
+                {beforeBody}
+                <Body data-slot={kind + '-body'} className={bodyLayout === 'contained'
+                  ? 'flex min-h-0 min-w-0 flex-1 overflow-hidden'
+                  : 'min-h-0 flex-1 overflow-y-auto scrollbar-gutter-stable overscroll-contain px-4 pt-4 pb-[var(--ui-modal-body-pb,1rem)] inert:overflow-y-hidden'}>
+                  {description != null && <div id={descriptionId} className={descriptionVisible ? 'mb-3 text-sm text-muted' : 'sr-only'}>{description}</div>}
+                  {children}
+                </Body>
+                {(side || footer != null) && <Footer data-slot={kind + '-footer'} className="block shrink-0 border-t border-line p-4 empty:hidden">{footer}</Footer>}
+              </div>
+            </ModalSaveBarContext.Provider>
+            <div ref={setTarget} data-slot="modal-save-bar" />
+            <ModalToastTarget />
+          </Surface>
+        )
+        return side
+          ? <HeroDrawer.Content placement={side} className={cn('max-w-full', widthClassName)}>{surface}</HeroDrawer.Content>
+          : <Modal.Container className={cn(dialogWidths[size], 'w-[calc(100%-2rem)]')} placement="center" scroll="inside">{surface}</Modal.Container>
+      }}
+    </Overlay>
   )
 }

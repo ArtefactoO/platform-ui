@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 import { Button } from './button'
 import { Drawer } from './drawer'
-import { DropdownMenu, DropdownMenuItem, SplitButton } from './dropdown-menu'
+import { DropdownMenu, DropdownMenuItem } from './dropdown-menu'
 import { Kbd } from './kbd'
 import { Popover } from './popover'
 import { usePopoverSurfaceExit } from './popover-motion'
@@ -266,24 +266,6 @@ describe('operator controls', () => {
     expect(new FormData(screen.getByRole<HTMLFormElement>('form')).get('live')).toBe('yes')
   })
 
-  it('separates the primary action from the keyboard-operable alternatives', async () => {
-    const user = userEvent.setup()
-    const primary = vi.fn()
-    const alternative = vi.fn()
-    render(<SplitButton menuLabel="Other ways" onClick={primary} menu={
-      <DropdownMenuItem onSelect={alternative}>Open in app</DropdownMenuItem>
-    }>Open in browser</SplitButton>)
-    await user.click(screen.getByRole('button', { name: 'Open in browser' }))
-    const trigger = screen.getByRole('button', { name: 'Other ways' })
-    act(() => trigger.focus())
-    await user.keyboard('{ArrowDown}')
-    expect(screen.getByRole('menuitem', { name: 'Open in app' })).toHaveFocus()
-    await user.keyboard('{Enter}')
-    expect(primary).toHaveBeenCalledOnce()
-    expect(alternative).toHaveBeenCalledOnce()
-    await waitFor(() => expect(trigger).toHaveFocus())
-  })
-
   it('keeps floating content inside a drawer and restores focus in layers', async () => {
     const user = userEvent.setup()
     const action = vi.fn()
@@ -304,7 +286,9 @@ describe('operator controls', () => {
     }
     render(<Example />)
     const opener = screen.getByRole('button', { name: 'Open details' })
-    await user.click(opener)
+    await user.tab()
+    expect(opener).toHaveFocus()
+    await user.keyboard('{Enter}')
     const drawer = screen.getByRole('dialog', { name: 'Details' })
     const menuButton = within(drawer).getByRole('button', { name: 'Actions' })
     await user.click(menuButton)
@@ -317,7 +301,7 @@ describe('operator controls', () => {
     expect(within(popover).getByRole('textbox')).toHaveFocus()
     await user.keyboard('{Escape}')
     await waitFor(() => expect(trigger).toHaveFocus())
-    expect(drawer).toHaveAttribute('data-state', 'open')
+    expect(drawer).toBeVisible()
     await user.keyboard('{Escape}')
     await waitFor(() => expect(drawer).not.toBeInTheDocument())
     await waitFor(() => expect(opener).toHaveFocus())

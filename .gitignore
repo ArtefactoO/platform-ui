@@ -5,5 +5,5 @@ coverage/
 .artifacts/
 *.tgz
 *.tsbuildinfo
-.repokit-cache/
+.peek-cache/
 gl-code-quality-report.json

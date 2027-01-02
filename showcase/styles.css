@@ -1,0 +1,21 @@
+@layer theme, base, platform-ui, components, utilities;
+@import '@sintezza/platform-ui-react/styles.css' layer(platform-ui);
+
+.fixture-workspace { max-width: 70rem; margin-inline: auto; }
+.fixture-sections { display: grid; gap: 2rem; min-width: 0; }
+.fixture-sections > section { scroll-margin-top: 4.25rem; min-width: 0; display: grid; gap: 0.75rem; }
+.fixture-workspace h1 { font-size: 1.625rem; font-weight: 600; }
+.fixture-workspace h2 { font-size: 1.125rem; font-weight: 600; }
+.fixture-heading { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; justify-content: space-between; }
+.fixture-heading p { color: var(--muted); font-size: 0.8125rem; }
+.fixture-table { display: grid; gap: 0.5rem; min-width: 0; }
+.fixture-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: 0.75rem; }
+.fixture-actions, .fixture-topbar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.fixture-topbar { flex: 1; min-width: 0; justify-content: end; }
+.fixture-operation { display: grid; align-items: center; justify-items: start; gap: 0.5rem 1rem; }
+.fixture-operation-details { display: grid; gap: 0.25rem; min-width: 0; width: 100%; }
+@media (min-width: 640px) {
+  .fixture-operation { grid-template-columns: minmax(0, 1fr) auto; }
+}
+
+.fixture-focus-active-scroll { max-height: 96px; overflow-y: auto; scroll-behavior: smooth; }

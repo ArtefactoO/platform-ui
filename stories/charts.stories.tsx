@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { Button, StatTile } from '@sintezza/platform-ui-react'
+import { Button } from '@heroui/react/button'
 import { BarChart, ChartCard, Sparkline, TimeSeriesChart, type BarChartItem, type TimeSeriesDef, type TimeSeriesPoint } from '@sintezza/platform-ui-react/charts'
 import { TimezoneProvider } from '@sintezza/platform-ui-react/timezone'
 
@@ -41,7 +41,7 @@ type Story = StoryObj<typeof meta>
 export const ActivityCard: Story = { render: () => <Activity /> }
 export const Loading: Story = { args: { label: 'Daily activity', points: [], series, granularity: 'day', loading: true } }
 export const CompactTrend: Story = {
-  render: () => <StatTile label="Completed jobs" value={56} sparkline={<Sparkline data={[8, 16, null, 21, 11]} tone="positive" />} />,
+  render: () => <div><p>Завершено заданий: 56</p><Sparkline data={[8, 16, null, 21, 11]} tone="positive" /></div>,
 }
 
 const rankings: readonly BarChartItem[] = [

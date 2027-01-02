@@ -3,14 +3,8 @@ import userEvent from '@testing-library/user-event'
 import { expect, it, vi } from 'vitest'
 import { useState } from 'react'
 import { axe } from 'vitest-axe'
-import { Card, PageSurfaceHeader } from './card'
-import { ActorChip } from './actor-chip'
-import { Notice } from './notice'
 import { Field, Input } from './input'
 import { Select } from './select'
-import { FileInput } from './file-input'
-import { ActionList } from './action-list'
-import { KeyValueGrid } from './key-value-grid'
 import { SidebarNav } from './app-shell'
 import { ThemeControls } from './theme-controls'
 import { NotificationBell } from './notification-bell'
@@ -170,115 +164,6 @@ it.each(['accepted', 'canceled', 'stopped'])('uses the latest uncontrolled Selec
 it('preserves the Select placeholder for empty values without a matching option', () => {
   render(<Select value="" placeholder="Choose state" options={[{ value: 'ready', label: 'Ready' }]} />)
   expect(screen.getByRole('combobox')).toHaveTextContent('Choose state')
-})
-
-it('preserves a native file field and displays uploaded names', async () => {
-  const user = userEvent.setup()
-  render(
-    <form aria-label="Import">
-      <Field label="Document" required><FileInput name="document" accept=".pem" /></Field>
-      <button type="reset">Reset</button>
-    </form>,
-  )
-  const control = screen.getByLabelText('Document')
-  expect(control).toBeRequired()
-  const file = new File(['sample'], 'example.pem', { type: 'application/x-pem-file' })
-  await user.upload(control, file)
-  expect(screen.getByText('example.pem')).toBeVisible()
-  expect(new FormData(screen.getByRole<HTMLFormElement>('form')).get('document')).toEqual(file)
-  await user.click(screen.getByRole('button', { name: 'Reset' }))
-  expect(screen.getByText('Файл не выбран')).toBeVisible()
-})
-
-it('composes a Card with named facts and actionable native links and buttons', async () => {
-  const user = userEvent.setup()
-  const run = vi.fn()
-  const { container } = render(
-    <Card title="Details" action={<button type="button">Refresh</button>} padded={false}>
-      <KeyValueGrid items={[{ id: 'key', label: 'Identifier', value: 'sample-1', mono: true, copyValue: 'sample-1' }]} />
-      <ActionList items={[
-        { id: 'open', title: 'Open record', href: '#record' },
-        { id: 'retry', title: 'Retry check', description: 'Run one check', onClick: run, tone: 'warn' },
-      ]} />
-      <SidebarNav items={[{ id: 'record', label: 'Record', href: '#record' }]} activeId="record" />
-    </Card>,
-  )
-  expect(screen.getByRole('heading', { name: 'Details' })).toBeVisible()
-  expect(screen.getByText('Identifier').tagName).toBe('DT')
-  expect(screen.getByText('sample-1').closest('dd')).toHaveClass('tabular-nums')
-  expect(screen.getByRole('button', { name: 'Скопировать: Identifier' })).toBeVisible()
-  expect(screen.getByRole('link', { name: 'Open record' })).toHaveAttribute('href', '#record')
-  expect(screen.getByRole('link', { name: 'Record' })).toHaveAttribute('aria-current', 'page')
-  const retry = screen.getByRole('button', { name: 'Retry check Run one check' })
-  expect(retry).not.toHaveAttribute('aria-labelledby')
-  expect(retry).not.toHaveAttribute('aria-describedby')
-  expect((await axe(container, { rules: { 'color-contrast': { enabled: false } } })).violations).toEqual([])
-  await user.click(retry)
-  expect(run).toHaveBeenCalledOnce()
-})
-
-it('renders inline notices with a role by tone and a localized close action', async () => {
-  const close = vi.fn()
-  const run = vi.fn()
-  const user = userEvent.setup()
-  const { rerender } = render(<Notice tone="danger" title="Update failed" onClose={close}
-    action={<button type="button" onClick={run}>Retry</button>}>Check the connection.</Notice>)
-  const alert = screen.getByRole('alert')
-  expect(alert).toHaveTextContent('Update failed')
-  expect(alert).toHaveTextContent('Check the connection.')
-  await user.click(within(alert).getByRole('button', { name: 'Retry' }))
-  await user.click(within(alert).getByRole('button', { name: 'Скрыть уведомление' }))
-  expect(run).toHaveBeenCalledOnce()
-  expect(close).toHaveBeenCalledOnce()
-
-  rerender(<Notice icon={false}>No new changes.</Notice>)
-  expect(screen.getByRole('status')).toHaveTextContent('No new changes.')
-  expect(screen.getByRole('status').querySelector('svg')).toBeNull()
-  rerender(<Notice role="none" title="Settings saved" />)
-  expect(screen.queryByRole('status')).toBeNull()
-  expect(screen.getByText('Settings saved')).toBeVisible()
-})
-
-it('detects system actors, honors explicit overrides and labels empty values', () => {
-  const { rerender } = render(<ActorChip actor=" system:sync " />)
-  const chip = screen.getByTitle('system:sync')
-  expect(chip).toHaveAttribute('title', ' system:sync ')
-  expect(chip.querySelector('svg')).toBeInTheDocument()
-  expect(chip).toHaveClass('font-sans')
-  rerender(<ActorChip actor="system:sync" system={false} />)
-  expect(screen.getByTitle('system:sync').querySelector('svg')).toBeNull()
-  rerender(<ActorChip actor=" " />)
-  expect(screen.getByText('–')).toHaveAttribute('aria-hidden', 'true')
-  expect(screen.getByText('Нет данных')).toHaveClass('sr-only')
-  rerender(<ActorChip fallback="Unknown actor" />)
-  expect(screen.getByText('Unknown actor')).toBeVisible()
-})
-
-it('supports a plain header with back action and programmatic heading focus', async () => {
-  const headingRef = { current: null as HTMLHeadingElement | null }
-  const user = userEvent.setup()
-  render(<PageSurfaceHeader title="Details" variant="plain" headingRef={headingRef}
-    back={{ label: 'Back to list', onClick: () => headingRef.current?.focus() }} />)
-  const heading = screen.getByRole('heading', { name: 'Details', level: 1 })
-  expect(heading.closest('header')).not.toHaveClass('ui-header-ambient')
-  expect(heading).toHaveAttribute('tabindex', '-1')
-  await user.click(screen.getByRole('button', { name: 'Back to list' }))
-  expect(heading).toHaveFocus()
-})
-
-it('makes key-value items span the requested grid columns', () => {
-  render(<KeyValueGrid items={[
-    { id: 'default', label: 'Default', value: 'sample-1' },
-    { id: 'one', label: 'One', value: 'sample-2', span: 1 },
-    { id: 'two', label: 'Two', value: 'sample-3', span: 2 },
-    { id: 'full', label: 'Full', value: 'sample-4', span: 'full' },
-  ]} />)
-
-  for (const label of ['Default', 'One']) {
-    expect(screen.getByText(label).parentElement).toHaveAttribute('class', 'min-w-0')
-  }
-  expect(screen.getByText('Two').parentElement).toHaveClass('sm:col-span-2')
-  expect(screen.getByText('Full').parentElement).toHaveClass('col-span-full')
 })
 
 it('imports and applies a custom theme through keyboard-accessible controls', async () => {

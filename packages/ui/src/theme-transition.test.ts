@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { createElement, Fragment } from 'react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
@@ -83,6 +84,19 @@ afterEach(async () => {
   Reflect.deleteProperty(document, 'elementFromPoint')
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
+})
+
+it('opts the root into capture only while the theme transition is active', async () => {
+  const css = readFileSync('packages/ui/src/styles.css', 'utf8')
+  const capture = ':root[data-ui-theme-transition]'
+  expect(css).toMatch(/:root\[data-ui-theme-transition\]\s*\{\s*view-transition-name:\s*root;/)
+  expect(root.matches(capture)).toBe(false)
+  const { finish } = mockTransition()
+  runThemeTransition(vi.fn())
+  expect(root.matches(capture)).toBe(true)
+  finish()
+  await Promise.resolve()
+  expect(root.matches(capture)).toBe(false)
 })
 
 it('applies synchronously without View Transitions', () => {

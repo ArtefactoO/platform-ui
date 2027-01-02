@@ -13,6 +13,7 @@ import { ModalSaveBarContext } from './modal-save-bar'
 import { motionTransition, useReducedMotion } from './motion'
 import { Spinner } from './spinner'
 import { Tooltip } from './tooltip'
+import { useSaveBarClearance } from './use-save-bar-clearance'
 
 export interface SaveBarReason {
   value: string
@@ -71,30 +72,6 @@ export interface SaveBarProps {
   status?: ReactNode
   extra?: ReactNode
   className?: string
-}
-
-const pageBarSelector = '[data-slot="save-bar"][data-placement="floating"]:not([inert], :is([role="dialog"], [role="alertdialog"], dialog) *)'
-
-const activeSaveBars = new WeakMap<HTMLElement, Map<HTMLElement, number>>()
-
-function updateSaveBarHeight(area: HTMLElement, bar: HTMLElement, height: number) {
-  let heights = activeSaveBars.get(area)
-  if (!heights) {
-    heights = new Map()
-    activeSaveBars.set(area, heights)
-  }
-  if (height > 0) heights.set(bar, height)
-  else heights.delete(bar)
-
-  const maxHeight = Math.max(0, ...heights.values())
-  const isShell = area.dataset.slot === 'app-shell'
-  const variable = isShell ? '--ui-save-bar-clearance' : '--ui-save-bar-height'
-  if (maxHeight === 0) {
-    activeSaveBars.delete(area)
-    area.style.removeProperty(variable)
-  } else {
-    area.style.setProperty(variable, isShell ? `calc(${maxHeight}px + var(--ui-save-bar-bottom) + 1rem)` : `${maxHeight}px`)
-  }
 }
 
 const SaveBarGroupContext = createContext<{
@@ -330,45 +307,7 @@ export function SaveBar({
     return () => view.removeEventListener('keydown', onKeyDown)
   }, [visible, hotkeyEnabled, isSaveDisabled, scopeRef, onSave, modalTarget, anchor])
 
-  useLayoutEffect(() => {
-    const bar = barRef.current
-    if (!visible || !bar) return
-    const content = bar.closest<HTMLElement>(
-      '[data-slot="dialog-content"], [data-slot="drawer-content"], [data-slot="app-shell-main"], [data-slot="dialog-body"], [data-slot="drawer-body"]',
-    )
-    const areas = inDrawer ? [] : [bar.ownerDocument.documentElement]
-    if (content) areas.push(content)
-    const shell = bar.matches(pageBarSelector) ? bar.closest<HTMLElement>('[data-slot="app-shell"]') : null
-    if (shell) areas.push(shell)
-
-    const diffPanel = expandedDiff ? diffRef.current : null
-    const dialogChrome = diffPanel && content?.dataset.slot === 'dialog-content'
-      ? content.querySelectorAll<HTMLElement>(
-        ':scope > [data-slot="dialog-panel"] > :is([data-slot="dialog-header"], [data-slot="dialog-footer"])',
-      )
-      : []
-    const updateClearance = () => {
-      const bounds = bar.getBoundingClientRect()
-      if (diffPanel) {
-        // Use the bar and fixed dialog elements so the diff cannot affect its own limit.
-        const chromeHeight = Array.from(dialogChrome).reduce((total, element) => total + element.offsetHeight, 0)
-        bar.style.setProperty('--ui-save-bar-fixed-height', `${Math.ceil(bounds.height) + chromeHeight}px`)
-      }
-      const top = diffPanel ? Math.min(bounds.top, diffPanel.getBoundingClientRect().top) : bounds.top
-      const height = Math.ceil(bounds.bottom - top)
-      for (const area of areas) updateSaveBarHeight(area, bar, height)
-    }
-    updateClearance()
-    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(updateClearance) : undefined
-    observer?.observe(bar, { box: 'border-box' })
-    if (diffPanel) observer?.observe(diffPanel, { box: 'border-box' })
-    for (const element of dialogChrome) observer?.observe(element, { box: 'border-box' })
-    return () => {
-      observer?.disconnect()
-      if (diffPanel) bar.style.removeProperty('--ui-save-bar-fixed-height')
-      for (const area of areas) updateSaveBarHeight(area, bar, 0)
-    }
-  }, [visible, modalTarget, inDrawer, expandedDiff])
+  useSaveBarClearance(barRef, diffRef, visible, expandedDiff, modalTarget, inDrawer)
 
   const { add = 0, change = 0, remove = 0 } = counts ?? {}
   const motionOffset = inModal || reducedMotion ? 0 : 6

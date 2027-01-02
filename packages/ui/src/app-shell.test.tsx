@@ -41,11 +41,11 @@ describe('AppShell', () => {
     const clearance = () => shell.style.getPropertyValue('--ui-save-bar-clearance')
     expect(clearance()).toBe('')
     rerender(fixture(true))
-    expect(clearance()).toBe('calc(60px + var(--ui-save-bar-bottom) + 1rem)')
+    expect(clearance()).toBe('calc(60px + var(--ui-save-bar-bottom) + 1.25rem)')
 
     height = 114
     resize()
-    expect(clearance()).toBe('calc(114px + var(--ui-save-bar-bottom) + 1rem)')
+    expect(clearance()).toBe('calc(114px + var(--ui-save-bar-bottom) + 1.25rem)')
     rerender(fixture(false))
     expect(clearance()).toBe('')
     expect(disconnect).toHaveBeenCalledOnce()
@@ -243,7 +243,7 @@ describe('AppShell', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Menu' })
     expect(dialog).toBeInTheDocument()
     expect(dialog).toHaveAttribute('data-side', 'left')
-    expect(dialog).toHaveClass('left-0')
+    expect(dialog.parentElement).toHaveAttribute('data-placement', 'left')
     expect(screen.getByTestId('mobile-footer')).toBeInTheDocument()
     // Brand inside sidebar render prop was skipped for mobile drawer.
     expect(dialog.querySelector('[data-slot="sidebar-brand"]')).toBeNull()

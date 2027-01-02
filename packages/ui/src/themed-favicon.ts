@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { glowByTheme, watchBrandImage, type BrandArtworkOptions } from './themed-brand-renderer'
 
-import type { StatusTone } from './status-badge'
+import type { StatusTone } from './progress'
 
 export interface FaviconBadge {
   count?: number

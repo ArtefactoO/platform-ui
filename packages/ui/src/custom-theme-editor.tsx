@@ -1,4 +1,7 @@
-import { useId, useRef, useState, type PointerEvent } from 'react'
+import { ColorArea } from '@heroui/react/color-area'
+import { ColorPicker } from '@heroui/react/color-picker'
+import { ColorSlider } from '@heroui/react/color-slider'
+import { useId, useRef, useState } from 'react'
 import { customThemeSwatches, generateTheme, parseTheme, serializeTheme, type CustomTheme, type LanguageCode, type ThemeContrast } from '@sintezza/platform-ui-core'
 import { useUIStrings } from '@sintezza/platform-ui-core/i18n'
 import { Button } from './button'
@@ -21,8 +24,6 @@ interface CustomThemeEditorProps {
   onRemoveRecent?: (theme: CustomTheme) => void
 }
 
-type Hsv = { h: number; s: number; v: number }
-
 function normalizeHex(value: string) {
   const hex = value.trim().replace(/^#/, '').toUpperCase()
   if (/^[0-9A-F]{6}$/.test(hex)) return '#' + hex
@@ -30,55 +31,7 @@ function normalizeHex(value: string) {
   return null
 }
 
-function fromHex(hex: string): Hsv {
-  const [r, g, b] = [1, 3, 5].map(i => Number.parseInt(hex.slice(i, i + 2), 16) / 255)
-  const v = Math.max(r, g, b)
-  const delta = v - Math.min(r, g, b)
-  const sector = delta === 0 ? 0 : v === r ? (g - b) / delta : v === g ? 2 + (b - r) / delta : 4 + (r - g) / delta
-  return { h: (sector * 60 + 360) % 360, s: v === 0 ? 0 : delta / v, v }
-}
-
-function toHex({ h, s, v }: Hsv) {
-  const channels = [5, 3, 1].map(offset => {
-    const sector = (offset + h / 60) % 6
-    const channel = v * (1 - s * Math.max(0, Math.min(sector, 4 - sector, 1)))
-    return Math.round(channel * 255).toString(16).padStart(2, '0')
-  })
-  return ('#' + channels.join('')).toUpperCase()
-}
-
-function clamp(value: number, max = 1) {
-  return Math.max(0, Math.min(max, value))
-}
-
-function dragColor(update: (x: number, y: number) => void) {
-  function updateFromPointer(event: PointerEvent<HTMLDivElement>) {
-    const bounds = event.currentTarget.getBoundingClientRect()
-    if (bounds.width && bounds.height) {
-      update(clamp((event.clientX - bounds.left) / bounds.width), clamp((event.clientY - bounds.top) / bounds.height))
-    }
-  }
-
-  return {
-    onPointerDown(event: PointerEvent<HTMLDivElement>) {
-      if (event.button !== 0 || !event.isPrimary) return
-      event.currentTarget.focus()
-      event.currentTarget.setPointerCapture(event.pointerId)
-      updateFromPointer(event)
-    },
-    onPointerMove(event: PointerEvent<HTMLDivElement>) {
-      if (event.currentTarget.hasPointerCapture(event.pointerId)) updateFromPointer(event)
-    },
-    onPointerUp(event: PointerEvent<HTMLDivElement>) {
-      if (!event.currentTarget.hasPointerCapture(event.pointerId)) return
-      updateFromPointer(event)
-      event.currentTarget.releasePointerCapture(event.pointerId)
-    },
-  }
-}
-
 const focusClass = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus'
-const sliderClass = cn('relative touch-none select-none rounded-md border border-line-strong', focusClass)
 const sampleClass = 'rounded-md px-2.5 py-1 text-xs font-medium'
 
 export function CustomThemeEditor({
@@ -87,7 +40,7 @@ export function CustomThemeEditor({
   const { t } = useUIStrings(language)
   const importId = useId()
   const tintHintId = useId()
-  const colorField = useRef<HTMLDivElement>(null)
+  const colorField = useRef<HTMLButtonElement>(null)
   const [theme, setTheme] = useState(initialTheme)
   const mode = currentTheme()
   const preview = generateTheme({ ...theme, mode, contrast })
@@ -95,26 +48,15 @@ export function CustomThemeEditor({
     ? generateTheme({ ...item, mode, contrast }).accent.toUpperCase()
     : normalizeHex(item.accent)!
   const hex = typeof theme.accent === 'number' ? preview.accent.toUpperCase() : normalizeHex(theme.accent)!
-  const [hsv, setHsv] = useState(() => fromHex(hex))
   const [hexDraft, setHexDraft] = useState<string | null>(null)
   const [importOpen, setImportOpen] = useState(false)
   const [importValue, setImportValue] = useState('')
   const [importInvalid, setImportInvalid] = useState(false)
   const [copyStatus, setCopyStatus] = useState<'copied' | 'copyFailed' | null>(null)
   const activeKey = activeTheme && serializeTheme(activeTheme)
-  const saturation = Math.round(hsv.s * 100)
-  const brightness = Math.round(hsv.v * 100)
 
   function setColor(accent: string) {
     setTheme(previous => ({ ...previous, accent }))
-    setHsv(fromHex(accent))
-    setCopyStatus(null)
-  }
-
-  function setPickerColor(next: Hsv) {
-    setHsv(next)
-    setTheme(previous => ({ ...previous, accent: toHex(next) }))
-    setHexDraft(null)
     setCopyStatus(null)
   }
 
@@ -123,7 +65,6 @@ export function CustomThemeEditor({
     setImportInvalid(!loaded)
     if (!loaded) return
     setTheme(loaded)
-    setHsv(fromHex(hexFor(loaded)))
     setHexDraft(null)
     setCopyStatus(null)
   }
@@ -170,59 +111,24 @@ export function CustomThemeEditor({
       )}
 
       <div className="space-y-2.5 rounded-lg border border-line bg-panel2 p-3">
-        <div
-          ref={colorField} role="slider" tabIndex={0} aria-label={t('themeColorField')}
-          aria-valuemin={0} aria-valuemax={100} aria-valuenow={saturation}
-          aria-valuetext={t('themeColorFieldValue', { hex, s: saturation, v: brightness })}
-          className={cn('h-32 cursor-crosshair sm:h-36', sliderClass)}
-          style={{ background: `linear-gradient(to top, black, transparent), linear-gradient(to right, white, transparent), hsl(${hsv.h} 100% 50%)` }}
-          {...dragColor((s, y) => setPickerColor({ ...hsv, s, v: 1 - y }))}
-          onKeyDown={event => {
-            const step = event.shiftKey ? 0.1 : 0.01
-            const { s, v } = hsv
-            switch (event.key) {
-              case 'ArrowLeft': setPickerColor({ ...hsv, s: clamp(s - step) }); break
-              case 'ArrowRight': setPickerColor({ ...hsv, s: clamp(s + step) }); break
-              case 'ArrowDown': setPickerColor({ ...hsv, v: clamp(v - step) }); break
-              case 'ArrowUp': setPickerColor({ ...hsv, v: clamp(v + step) }); break
-              case 'Home': setPickerColor({ ...hsv, s: 0 }); break
-              case 'End': setPickerColor({ ...hsv, s: 1 }); break
-              default: return
-            }
-            event.preventDefault()
-          }}
-        >
-          <span aria-hidden="true" className="pointer-events-none absolute size-3.5 -translate-1/2 rounded-full border-2 border-white ring-1 ring-black"
-            style={{ left: `${hsv.s * 100}%`, top: `${(1 - hsv.v) * 100}%` }} />
-        </div>
-        <div
-          role="slider" tabIndex={0} aria-label={t('themeHue')}
-          aria-valuemin={0} aria-valuemax={360} aria-valuenow={Math.round(hsv.h)}
-          className={cn(sliderClass, 'flex h-6 cursor-ew-resize items-center rounded-full border-0')}
-          {...dragColor(x => setPickerColor({ ...hsv, h: x * 360 }))}
-          onKeyDown={event => {
-            const step = event.shiftKey ? 10 : 1
-            let h = hsv.h
-            switch (event.key) {
-              case 'ArrowLeft':
-              case 'ArrowDown': h -= step; break
-              case 'ArrowRight':
-              case 'ArrowUp': h += step; break
-              case 'Home': h = 0; break
-              case 'End': h = 360; break
-              case 'PageDown': h -= 30; break
-              case 'PageUp': h += 30; break
-              default: return
-            }
-            event.preventDefault()
-            setPickerColor({ ...hsv, h: clamp(h, 360) })
-          }}
-        >
-          <span aria-hidden="true" className="pointer-events-none h-3 w-full rounded-full border border-line-strong"
-            style={{ background: 'linear-gradient(to right, red, yellow, lime, cyan, blue, magenta, red)' }} />
-          <span aria-hidden="true" className="pointer-events-none absolute top-1/2 size-3.5 -translate-1/2 rounded-full border-2 border-black bg-white"
-            style={{ left: `${hsv.h / 360 * 100}%` }} />
-        </div>
+        <ColorPicker value={hex} onChange={color => {
+          setColor(color.toString('hex').toUpperCase())
+          setHexDraft(null)
+        }}>
+          <ColorPicker.Trigger ref={colorField} aria-label={t('themeColorField')} className="w-full justify-start">
+            <span className="size-4 rounded border border-control" style={{ backgroundColor: hex }} />
+            {t('themeColorField')}
+          </ColorPicker.Trigger>
+          <ColorPicker.Popover className="w-[min(18rem,calc(100vw-2rem))]">
+            <ColorArea aria-label={t('themeColorField')} className="max-w-full"
+              colorSpace="hsb" xChannel="saturation" yChannel="brightness">
+              <ColorArea.Thumb />
+            </ColorArea>
+            <ColorSlider aria-label={t('themeHue')} channel="hue" colorSpace="hsb">
+              <ColorSlider.Track><ColorSlider.Thumb /></ColorSlider.Track>
+            </ColorSlider>
+          </ColorPicker.Popover>
+        </ColorPicker>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="relative w-28">
             <span aria-hidden="true" className="pointer-events-none absolute top-1/2 left-2 size-4 -translate-y-1/2 rounded-sm border border-line-strong" style={{ backgroundColor: hex }} />

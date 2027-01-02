@@ -11,19 +11,13 @@ import { ElapsedTime } from './elapsed-time'
 import { IconButton } from './icon-button'
 import { ProgressBar, SegmentedMeter, type ProgressBarProps, type SegmentedMeterProps } from './progress'
 import { Spinner } from './spinner'
+import { createNotificationHistory, EMPTY_FEED, type DismissReason, type NotificationEntry, type NotificationFeed, type ToastAction, type ToastTone } from './notification-history'
+export type { NotificationEntry, NotificationFeed, ToastAction, ToastTone } from './notification-history'
 import { ToastTargetContext, useToastPortal } from './modal-toast'
 
 const DEFAULT_DURATION = 7000
 const MAX_TIMEOUT = 2_147_483_647
 
-export interface ToastAction {
-  label: string
-  onAct: () => void
-  variant?: 'outline' | 'ghost'
-  keepOpen?: boolean
-}
-
-export type ToastTone = 'info' | 'success' | 'warning' | 'danger'
 export type ToastPosition = 'top-right' | 'bottom-right' | 'bottom-center'
 
 export type ToastProgress =
@@ -58,7 +52,6 @@ type ToastItem = ToastOptions & {
   lifetime: { total: number; remaining: number } | null
 }
 
-type DismissReason = 'dismiss' | 'expire' | 'complete'
 
 interface ToastContextValue {
   show: (options: ToastOptions) => string
@@ -79,92 +72,8 @@ export function useToast(): ToastContextValue {
   return useContext(ToastContext) ?? NO_TOASTS
 }
 
-export interface NotificationEntry {
-  id: string
-  title?: string
-  description?: string
-  tone: ToastTone
-  read: boolean
-  persistent: boolean
-  actions: readonly ToastAction[]
-}
-
-export interface NotificationFeed {
-  entries: readonly NotificationEntry[]
-  unreadCount: number
-  markAllRead: () => void
-  clearHistory: (options?: { keepPersistentActions?: boolean }) => void
-}
-
-const EMPTY_FEED: NotificationFeed = {
-  entries: [], unreadCount: 0, markAllRead: () => {}, clearHistory: () => {},
-}
 const getEmptyFeed = () => EMPTY_FEED
 const subscribeToEmptyFeed = () => () => {}
-
-function createNotificationHistory() {
-  const listeners = new Set<() => void>()
-  let visibleIds: ReadonlySet<string> = new Set()
-
-  function update(entries: readonly NotificationEntry[], nextVisibleIds = visibleIds) {
-    visibleIds = nextVisibleIds
-    const unreadCount = entries.filter(entry => !entry.read && !visibleIds.has(entry.id)).length
-    if (entries === snapshot.entries && unreadCount === snapshot.unreadCount) return
-    snapshot = { entries, unreadCount, markAllRead, clearHistory }
-    listeners.forEach(listener => listener())
-  }
-
-  function markAllRead() {
-    if (snapshot.entries.some(entry => !entry.read)) {
-      update(snapshot.entries.map(entry => entry.read ? entry : { ...entry, read: true }))
-    }
-  }
-
-  const clearHistory: NotificationFeed['clearHistory'] = (options) => {
-    if (!snapshot.entries.length) return
-    update(options?.keepPersistentActions
-      ? snapshot.entries.filter(entry => entry.persistent && entry.actions.some(action => action.keepOpen === true))
-      : [])
-  }
-
-  const initialSnapshot: NotificationFeed = { entries: [], unreadCount: 0, markAllRead, clearHistory }
-  let snapshot = initialSnapshot
-
-  return {
-    subscribe(listener: () => void) {
-      listeners.add(listener)
-      return () => { listeners.delete(listener) }
-    },
-    getSnapshot: () => snapshot,
-    getInitialSnapshot: () => initialSnapshot,
-    syncVisible(ids: ReadonlySet<string>, limit: number) {
-      const entries = snapshot.entries
-      update(entries.length > limit ? entries.slice(0, limit) : entries, ids)
-    },
-    record(entry: NotificationEntry, limit: number, ids: ReadonlySet<string>) {
-      update([entry, ...snapshot.entries.filter(candidate => candidate.id !== entry.id)].slice(0, limit), ids)
-    },
-    markRead(id: string) {
-      if (snapshot.entries.some(entry => entry.id === id && !entry.read)) {
-        update(snapshot.entries.map(entry => entry.id === id ? { ...entry, read: true } : entry))
-      }
-    },
-    settle(ids: ReadonlySet<string>, reason: DismissReason, visible: ReadonlySet<string>) {
-      let changed = false
-      const entries = snapshot.entries.map(entry => {
-        if (!ids.has(entry.id)) return entry
-        const read = reason !== 'expire' || entry.read
-        const actions = reason !== 'complete' && entry.persistent
-          ? entry.actions.filter(action => action.keepOpen === true)
-          : []
-        if (read === entry.read && actions.length === entry.actions.length) return entry
-        changed = true
-        return { ...entry, read, actions }
-      })
-      update(changed ? entries : snapshot.entries, visible)
-    },
-  }
-}
 
 const NotificationFeedContext = createContext<ReturnType<typeof createNotificationHistory> | null>(null)
 
@@ -186,8 +95,8 @@ const TONES = {
 
 const POSITIONS: Record<ToastPosition, string> = {
   'top-right': 'inset-x-3 top-[var(--ui-toast-top,4rem)] max-h-[calc(100dvh_-_var(--ui-toast-top,4rem)_-_max(1rem,env(safe-area-inset-bottom)))] flex-col sm:right-4 sm:left-auto',
-  'bottom-right': 'inset-x-3 bottom-[var(--ui-toast-bottom,max(1rem,env(safe-area-inset-bottom)))] max-h-[calc(100dvh_-_var(--ui-toast-top,1rem)_-_var(--ui-toast-bottom,max(1rem,env(safe-area-inset-bottom))))] flex-col-reverse sm:right-4 sm:left-auto',
-  'bottom-center': 'inset-x-3 bottom-[max(1rem,env(safe-area-inset-bottom))] max-h-[calc(100dvh_-_var(--ui-toast-top,1rem)_-_max(1rem,env(safe-area-inset-bottom)))] flex-col-reverse sm:left-1/2 sm:right-auto sm:-translate-x-1/2',
+  'bottom-right': 'inset-x-3 flex-col-reverse sm:right-4 sm:left-auto',
+  'bottom-center': 'inset-x-3 flex-col-reverse sm:left-1/2 sm:right-auto sm:-translate-x-1/2',
 }
 
 // The button keeps the shared touch target. Its label carries the compact visual surface.
@@ -435,7 +344,7 @@ function ToastCard({ item, onDismiss, onExpire, onAction }: Omit<ToastCardProps,
 
 export interface ToastProviderProps {
   children: ReactNode
-  /** Defaults to top-right. Set --ui-toast-top or --ui-toast-bottom to offset the corresponding stack. */
+  /** Defaults to bottom-right. Set --ui-toast-top or --ui-toast-bottom to offset the corresponding stack. */
   position?: ToastPosition
   /** Maximum number of visible toasts. Defaults to 3. Queued toasts pause their timers. */
   maxVisible?: number
@@ -443,12 +352,12 @@ export interface ToastProviderProps {
   keepHistory?: boolean | number
 }
 
-function SyncToastHistory({ sync }: { sync: () => void }) {
+function SyncToastHistory({ sync }: { sync: () => () => void }) {
   useLayoutEffect(sync, [sync])
   return null
 }
 
-export function ToastProvider({ children, position = 'top-right', maxVisible = 3, keepHistory = false }: ToastProviderProps) {
+export function ToastProvider({ children, position = 'bottom-right', maxVisible = 3, keepHistory = false }: ToastProviderProps) {
   const { t } = useUIStrings()
   const [items, setItems] = useState<ToastItem[]>([])
   const { host, home, registerTarget } = useToastPortal()
@@ -473,6 +382,7 @@ export function ToastProvider({ children, position = 'top-right', maxVisible = 3
     historyLimitRef.current = historyLimit
     visibleCountRef.current = visibleLimit
     historyRef.current?.syncVisible(getVisibleIds(), historyLimitRef.current)
+    return () => { historyRef.current = null }
   }, [getVisibleIds, history, historyLimit, visibleLimit])
 
   const dismissMatching = useCallback((
@@ -533,7 +443,7 @@ export function ToastProvider({ children, position = 'top-right', maxVisible = 3
           ...action,
           onAct: () => {
             if (history !== historyRef.current) return
-            const available = persistent && action.keepOpen === true
+            const available = action.keepOpen === true
               ? history.getSnapshot().entries.find(entry => entry.id === id)?.actions.includes(feedAction)
               : currentItems.current.includes(item)
             if (!available) return
@@ -559,6 +469,26 @@ export function ToastProvider({ children, position = 'top-right', maxVisible = 3
   const value = useMemo(() => ({ show, dismiss, dismissAll }), [show, dismiss, dismissAll])
   const visibleCount = Math.min(items.length, visibleLimit)
   const overflow = items.length - visibleCount
+  const viewport = useRef<HTMLDivElement>(null)
+  const bottomVisible = position !== 'top-right' && visibleCount > 0
+
+  useLayoutEffect(() => {
+    const stack = viewport.current
+    if (!bottomVisible || !stack) return
+    const root = stack.ownerDocument.documentElement
+    const update = () => {
+      const height = Math.ceil(stack.getBoundingClientRect().height)
+      stack.style.setProperty('--ui-toast-stack-height', `${height}px`)
+      root.style.setProperty('--ui-toast-stack-height', `${height}px`)
+    }
+    update()
+    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(update) : undefined
+    observer?.observe(stack, { box: 'border-box' })
+    return () => {
+      observer?.disconnect()
+      root.style.removeProperty('--ui-toast-stack-height')
+    }
+  }, [bottomVisible, host])
 
   return (
     <ToastContext.Provider value={value}>
@@ -570,7 +500,9 @@ export function ToastProvider({ children, position = 'top-right', maxVisible = 3
       <div ref={home} className="contents" />
       {host && createPortal(<div
         className={cn('pointer-events-none fixed z-(--ui-z-toast) -mx-2 -mt-2 -mb-4 flex items-center gap-2 overflow-y-auto overscroll-contain px-2 pt-2 pb-4 sm:w-[25rem]', POSITIONS[position])}
+        ref={viewport}
         data-slot="toast-viewport"
+        data-bottom-visible={bottomVisible || undefined}
         data-position={position}
         role="region"
         aria-label={t('notifications')}

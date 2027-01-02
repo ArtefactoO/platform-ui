@@ -5,7 +5,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "./scripts/repokit hook-stop --format claude --sync"
+            "command": "./scripts/peek hook-stop --format claude --sync"
           }
         ]
       }

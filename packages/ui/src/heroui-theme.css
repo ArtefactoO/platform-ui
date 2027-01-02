@@ -1,0 +1,93 @@
+:root {
+  --background: var(--bg);
+  --foreground: var(--text);
+  --surface: var(--panel);
+  --surface-secondary: var(--panel2);
+  --surface-tertiary: var(--hover);
+  --overlay: var(--panel);
+  --border: var(--control-border);
+  --separator: var(--line);
+  --default: var(--panel2);
+  --default-foreground: var(--text);
+  --default-hover: var(--hover);
+  --field-background: var(--panel2);
+  --field-foreground: var(--text);
+  --field-placeholder: var(--muted);
+  --field-border: var(--control-border);
+  --field-border-hover: var(--control-border-hover);
+  --field-border-focus: var(--focus);
+  --field-hover: var(--panel2);
+  --field-focus: var(--panel2);
+  --field-border-width: 1px;
+  --field-shadow: none;
+  --fill: var(--panel2);
+  --fill-hover: var(--hover);
+  --accent-foreground: var(--accent-ink);
+  --accent-soft-foreground: var(--accent-text);
+  --link: var(--accent-text);
+  --success: var(--ok);
+  --success-foreground: var(--bg);
+  --success-soft: var(--ok-soft);
+  --success-soft-foreground: var(--ok);
+  --warning: var(--warn);
+  --warning-foreground: var(--bg);
+  --warning-soft: var(--warn-soft);
+  --warning-soft-foreground: var(--warn);
+  --danger-foreground: var(--bg);
+  --danger-soft-foreground: var(--danger-text);
+  --segment: var(--selected);
+  --segment-foreground: var(--text);
+  --radius: 0.375rem;
+  --field-radius: var(--radius);
+  --surface-shadow: var(--elevation-1);
+  --overlay-shadow: var(--elevation-3);
+}
+
+.button,
+.input,
+.select__trigger,
+.search-field__group,
+.date-input-group {
+  border-radius: var(--field-radius);
+}
+
+.button--sm,
+.input,
+.select__trigger,
+.search-field__group,
+.date-input-group {
+  height: 2rem;
+  min-height: 2rem;
+}
+
+.select__trigger {
+  align-items: center;
+  line-height: 1.25rem;
+  padding-block: 0;
+}
+
+.date-input-group__input {
+  padding-block: 0;
+}
+
+.button--sm.button--icon-only {
+  width: 2rem;
+  min-width: 2rem;
+}
+
+/* Keep the exit surface in hit testing so the guard receives pointer events. */
+:is(.modal__backdrop, .modal__container, .drawer__backdrop, .drawer__content)[data-exiting] {
+  pointer-events: auto !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-motion='full']) :is(.modal__backdrop, .modal__dialog, .drawer__backdrop, .drawer__dialog, .popover) {
+    animation-duration: 0.01ms;
+    transition-duration: 0.01ms;
+  }
+}
+
+:root[data-motion='reduced'] :is(.modal__backdrop, .modal__dialog, .drawer__backdrop, .drawer__dialog, .popover) {
+  animation-duration: 0.01ms;
+  transition-duration: 0.01ms;
+}

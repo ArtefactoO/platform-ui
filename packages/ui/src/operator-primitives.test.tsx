@@ -4,10 +4,10 @@ import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 import { createI18n } from '@sintezza/platform-ui-core/i18n'
-import {
-  AboutDialog, ActionPreview, ConfirmDialog, DangerConfirm, DateTimeInput, Dialog, Drawer,
-  ExpandableError, OperationProgressBanner, SecretRevealDialog, SelectionChipGroup,
-} from './index'
+import { AboutDialog, SecretRevealDialog } from './index'
+import { DateTimeInput } from './date-time-input'
+import { Dialog } from './dialog'
+import { Drawer } from './drawer'
 
 const { Provider: English } = createI18n({}, { storageKey: 'operator-test-language', defaultLanguage: 'en' })
 const audit = async (target: HTMLElement) => {
@@ -154,137 +154,6 @@ describe('DateTimeInput', () => {
   })
 })
 
-describe('ConfirmDialog and DangerConfirm', () => {
-  it('uses safe initial focus, explains the action, blocks pending dismissals and restores focus', async () => {
-    const user = userEvent.setup()
-    const confirmed = vi.fn()
-    function Fixture() {
-      const [open, setOpen] = useState(false)
-      const [checked, setChecked] = useState(false)
-      const [pending, setPending] = useState(false)
-      return <>
-        <button onClick={() => setOpen(true)}>Настроить</button>
-        <ConfirmDialog open={open} onClose={() => setOpen(false)}
-          onConfirm={() => { confirmed(); setPending(true) }} title="Удалить правило?"
-          description="Правило перестанет действовать." confirmLabel="Удалить" tone="danger"
-          pending={pending} confirmDisabled={!checked} preview={<ActionPreview detail="Правило будет удалено." impact="Проверки остановятся." />}>
-          <DangerConfirm title="Риск" label="Я подтверждаю" checked={checked} onCheckedChange={setChecked} description="Требуется подтверждение." />
-        </ConfirmDialog>
-      </>
-    }
-    render(<Fixture />)
-    const trigger = screen.getByRole('button', { name: 'Настроить' })
-    await user.click(trigger)
-    const dialog = screen.getByRole('alertdialog', { name: 'Удалить правило?' })
-    const cancel = within(dialog).getByRole('button', { name: 'Отменить' })
-    expect(cancel).toHaveFocus()
-    expect(dialog).toHaveAccessibleDescription('Правило перестанет действовать.')
-    expect(within(dialog).getByRole('region', { name: 'Что произойдет' })).toHaveTextContent('Последствия')
-    await audit(dialog)
-    await user.keyboard('{Escape}')
-    await waitFor(() => expect(trigger).toHaveFocus())
-    await user.keyboard('{Enter}')
-    const checkbox = screen.getByRole('checkbox', { name: 'Я подтверждаю' })
-    const confirm = screen.getByRole('button', { name: 'Удалить' })
-    expect(confirm).toBeDisabled()
-    checkbox.focus()
-    await user.keyboard(' ')
-    await user.click(confirm)
-    expect(confirmed).toHaveBeenCalledOnce()
-    expect(confirm).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'Отменить' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'Закрыть' })).toBeDisabled()
-    await user.keyboard('{Escape}')
-    expect(screen.getByRole('status')).toHaveTextContent('Выполняется')
-    expect(screen.getByRole('alertdialog')).toBeInTheDocument()
-  })
-
-  it('allows an explicit dialog role for danger tone', () => {
-    render(<ConfirmDialog open onClose={vi.fn()} onConfirm={vi.fn()}
-      title="Confirm" confirmLabel="Apply" tone="danger" role="dialog" />)
-    expect(screen.getByRole('dialog', { name: 'Confirm' })).toBeVisible()
-    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
-  })
-
-  it('associates the disabled reason with the checkbox', async () => {
-    const { container } = render(<DangerConfirm title="Подтверждение" label="Продолжить" checked={false}
-      onCheckedChange={vi.fn()} disabled disabledReason="Требуется разрешение" />)
-    const checkbox = screen.getByRole('checkbox', { name: 'Продолжить' })
-    expect(checkbox).toBeDisabled()
-    expect(checkbox).toHaveAccessibleDescription('Требуется разрешение')
-    await audit(container)
-  })
-})
-
-describe('SelectionChipGroup', () => {
-  const options = [
-    { value: 'one', label: 'Первый', count: 2 },
-    { value: 'two', label: 'Второй', accessibleLabel: 'Вторая запись', disabled: true },
-    { value: 'three', label: 'Третий' },
-  ] as const
-
-  it('uses radio semantics and selects with arrows while skipping disabled items', async () => {
-    const user = userEvent.setup()
-    function Fixture() {
-      const [value, setValue] = useState<string>('one')
-      return <SelectionChipGroup mode="single" accessibleLabel="Фильтр" options={options} value={value} onChange={setValue} />
-    }
-    const { container } = render(<Fixture />)
-    const first = screen.getByRole('radio', { name: 'Первый 2' })
-    const third = screen.getByRole('radio', { name: 'Третий' })
-    await user.tab()
-    expect(first).toHaveFocus()
-    await user.keyboard('{ArrowRight}')
-    expect(third).toHaveFocus()
-    expect(third).toBeChecked()
-    expect(screen.getByRole('radio', { name: 'Вторая запись' })).toBeDisabled()
-    await audit(container)
-  })
-
-  it('exposes mixed state and preserves disabled selections on select-all and clear-all', async () => {
-    const user = userEvent.setup()
-    const change = vi.fn()
-    function Fixture() {
-      const [value, setValue] = useState<ReadonlySet<string>>(new Set(['one', 'two']))
-      return <SelectionChipGroup mode="multiple" all accessibleLabel="Фильтры" value={value} options={options}
-        onChange={next => { change(next); setValue(next) }} />
-    }
-    render(<Fixture />)
-    const all = screen.getByRole('checkbox', { name: 'Все' })
-    expect(all).toBePartiallyChecked()
-    await user.tab()
-    expect(screen.getByRole('checkbox', { name: 'Первый 2' })).toHaveFocus()
-    await user.keyboard('{ArrowLeft}')
-    expect(all).toHaveFocus()
-    expect(all).toHaveAttribute('tabindex', '0')
-    await user.keyboard(' ')
-    expect(all).toBeChecked()
-    expect(change).toHaveBeenLastCalledWith(new Set(['one', 'two', 'three']))
-    await user.keyboard(' ')
-    expect(all).not.toBeChecked()
-    expect(change).toHaveBeenLastCalledWith(new Set(['two']))
-  })
-
-  it('opens the compact popover, focuses its current chip and closes with Escape', async () => {
-    vi.stubGlobal('matchMedia', (media: string) => ({
-      matches: media === '(width < 640px)', media, addEventListener: vi.fn(), removeEventListener: vi.fn(),
-    }))
-    const user = userEvent.setup()
-    render(<SelectionChipGroup mode="single" accessibleLabel="Фильтр"
-      options={options} value="three" onChange={vi.fn()} />)
-    expect(screen.queryByRole('radiogroup')).not.toBeInTheDocument()
-    await user.tab()
-    const trigger = screen.getByRole('button', { name: /Фильтр/ })
-    expect(trigger).toHaveFocus()
-    await user.keyboard('{Enter}')
-    const panel = screen.getByRole('dialog', { name: 'Фильтр' })
-    expect(within(panel).getByRole('radio', { name: 'Третий' })).toHaveFocus()
-    await user.keyboard('{Escape}')
-    await waitFor(() => expect(trigger).toHaveFocus())
-    expect(screen.queryByRole('radiogroup')).not.toBeInTheDocument()
-  })
-})
-
 describe('SecretRevealDialog', () => {
   it('blocks exposure during verification and after errors, and retries on request', async () => {
     const user = userEvent.setup()
@@ -388,39 +257,6 @@ describe('SecretRevealDialog', () => {
   })
 })
 
-describe('OperationProgressBanner', () => {
-  it('ticks only while running, outside of the status announcements', () => {
-    vi.useFakeTimers()
-    vi.setSystemTime(new Date('2032-02-28T14:00:03Z'))
-    const props = { label: 'Проверка', startedAt: '2032-02-28T14:00:00Z' }
-    const { rerender } = render(<OperationProgressBanner {...props} status="running" />)
-    expect(screen.getByRole('status')).toHaveTextContent('Выполняется')
-    expect(screen.getByRole('status')).not.toHaveTextContent('00:03')
-    expect(screen.getByRole('timer')).toHaveTextContent('00:03')
-    act(() => vi.advanceTimersByTime(2_000))
-    expect(screen.getByRole('timer')).toHaveTextContent('00:05')
-    rerender(<OperationProgressBanner {...props} status="success" statusText="Проверено" />)
-    expect(screen.queryByRole('timer')).not.toBeInTheDocument()
-    expect(screen.getByRole('status')).toHaveTextContent('Проверено')
-    expect(vi.getTimerCount()).toBe(0)
-  })
-
-  it('exposes optional actions to the keyboard', async () => {
-    const user = userEvent.setup()
-    const details = vi.fn()
-    const close = vi.fn()
-    const { container } = render(<OperationProgressBanner status="warning" label="Проверка" details="Доступ ограничен"
-      onOpenDetails={details} onClose={close} compact />)
-    await audit(container)
-    await user.tab()
-    await user.keyboard('{Enter}')
-    expect(details).toHaveBeenCalledOnce()
-    await user.tab()
-    await user.keyboard('{Enter}')
-    expect(close).toHaveBeenCalledOnce()
-  })
-})
-
 describe('AboutDialog', () => {
   it('groups entries by date, renders a secure commit link and restores focus', async () => {
     const user = userEvent.setup()
@@ -482,22 +318,4 @@ it('places interactive dialog header actions after the title and before the clos
   expect(close).not.toHaveBeenCalled()
   await user.click(dialog.getByRole('button', { name: 'Закрыть' }))
   expect(close).toHaveBeenCalledOnce()
-})
-
-it('renders short single-line errors as plain text at the threshold', () => {
-  render(<ExpandableError text="Too long" collapseThreshold={8} />)
-  expect(screen.getByText('Too long')).toBeVisible()
-  expect(screen.queryByRole('button')).not.toBeInTheDocument()
-})
-
-it.each([
-  ['Long failure '.repeat(8), undefined],
-  ['Failed\nTry again', undefined],
-  ['Failed', 0],
-])('expands, offers copying, and collapses %j', (text, collapseThreshold) => {
-  render(<ExpandableError text={text} collapseThreshold={collapseThreshold} />)
-  fireEvent.click(screen.getByTitle('Показать полный текст ошибки'))
-  expect(screen.getByRole('button', { name: 'Скопировать текст ошибки' })).toBeVisible()
-  fireEvent.click(screen.getByTitle('Свернуть текст ошибки'))
-  expect(screen.getByTitle('Показать полный текст ошибки')).toBeVisible()
 })

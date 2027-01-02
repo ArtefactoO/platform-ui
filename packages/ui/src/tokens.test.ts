@@ -372,7 +372,7 @@ describe('shared motion token contract', () => {
   })
 
   it('loops the segmented meter shimmer and hides it with reduced motion', () => {
-    const shimmer = baseCss.slice(baseCss.indexOf('.ui-meter-shimmer {'), baseCss.indexOf('.ui-status-pulse {'))
+    const shimmer = baseCss.slice(baseCss.indexOf('.ui-meter-shimmer {'), baseCss.indexOf('--ui-save-bar-bottom:'))
     expect(shimmer).toContain('overflow: hidden;')
     expect(shimmer).toMatch(/&::after\s*\{[^{}]*animation: ui-shimmer 2\.4s ease-in-out infinite;/)
     expect(shimmer).toMatch(/@variant ui-motion-reduce\s*\{\s*&::after \{ display: none; \}/)

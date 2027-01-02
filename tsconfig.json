@@ -60,6 +60,18 @@
       ],
       "@sintezza/platform-ui-react/timezone": [
         "./packages/ui/src/timezone.ts"
+      ],
+      "@sintezza/platform-ui-react/data-table": [
+        "./packages/ui/src/data-table.tsx"
+      ],
+      "@sintezza/platform-ui-react/command-palette": [
+        "./packages/ui/src/command-palette.tsx"
+      ],
+      "@sintezza/platform-ui-react/animated-number": [
+        "./packages/ui/src/animated-number.tsx"
+      ],
+      "@sintezza/platform-ui-react/personal-api-keys": [
+        "./packages/ui/src/personal-api-keys-dialog.tsx"
       ]
     }
   },
@@ -69,6 +81,7 @@
     "stories",
     "scripts/**/*.ts",
     ".storybook",
-    "*.config.ts"
+    "*.config.ts",
+    "showcase"
   ]
 }
