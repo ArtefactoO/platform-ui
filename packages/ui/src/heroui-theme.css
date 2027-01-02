@@ -1,4 +1,8 @@
 :root {
+  --font-sans: var(--ui-font-sans);
+  --font-mono: var(--ui-font-mono);
+  --default-font-family: var(--ui-font-sans);
+  --default-mono-font-family: var(--ui-font-mono);
   --background: var(--bg);
   --foreground: var(--text);
   --surface: var(--panel);
@@ -52,6 +56,7 @@
 }
 
 .button--sm,
+.toggle-button--sm,
 .input,
 .select__trigger,
 .search-field__group,

@@ -16,7 +16,7 @@
 | Module | Files | Key Exported Symbols / Notes |
 |---|---:|---|
 | `packages/core/src` | 17 | Общий пакет токенов, иконок, локализации и часовых поясов. — `AdaptivePollOptions` (iface), `AdaptivePollStage` (iface), `CustomPalette` (iface), `CustomTheme` (iface), `FormatDateTimeInTimeZoneOptions` (iface), `I18nOptions` (iface), `OnboardingState` (iface), `OnboardingStorageScope` (iface), `RelativeTimeOptions` (iface), `SetupPreferenceOptions` (iface) (+80) |
-| `packages/ui/src` | 99 | Платформенные сценарии поверх HeroUI и токенов Core. За контекстные туры отвечает OnboardingItem.enabled. Управление доступно через useOnboarding(). — `AboutDialogEntry` (iface), `AboutDialogProps` (iface), `AccountMenuAction` (iface), `AccountMenuProps` (iface), `AccountMenuUser` (iface), `AccountTriggerProps` (iface), `ActiveOperationsPanelProps` (iface), `AnimatedNumberProps` (iface), `ApiReferenceEndpoint` (iface), `ApiReferenceProps` (iface) (+313) |
+| `packages/ui/src` | 100 | Платформенные сценарии поверх HeroUI и токенов Core. За контекстные туры отвечает OnboardingItem.enabled. Управление доступно через useOnboarding(). — `AboutDialogEntry` (iface), `AboutDialogProps` (iface), `AccountMenuAction` (iface), `AccountMenuProps` (iface), `AccountMenuUser` (iface), `AccountTriggerProps` (iface), `ActiveOperationsPanelProps` (iface), `AnimatedNumberProps` (iface), `ApiReferenceEndpoint` (iface), `ApiReferenceProps` (iface) (+315) |
 
 ## Frontend
 

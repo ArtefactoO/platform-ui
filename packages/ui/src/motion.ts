@@ -2,6 +2,7 @@ import { MOTION_DURATION, MOTION_EASE } from '@sintezza/platform-ui-core'
 import { motion, MotionConfig as RuntimeMotionConfig, useAnimationControls } from 'motion/react'
 import { createElement, useLayoutEffect, useRef, type ComponentProps, type ReactNode } from 'react'
 import { useMotionOverride, useReducedMotion } from './motion-preference'
+import { useActiveTour } from './onboarding-state'
 
 export { MOTION_DURATION, MOTION_EASE } from '@sintezza/platform-ui-core'
 export { AnimatePresence, motion, useIsPresent } from 'motion/react'
@@ -94,18 +95,19 @@ export function PageTransition({ routeKey, children, className }: PageTransition
   const controls = useAnimationControls()
   const previous = useRef(routeKey)
   const reducedMotion = useReducedMotion()
+  const activeTour = useActiveTour()
 
   useLayoutEffect(() => {
     const changed = previous.current !== routeKey
     previous.current = routeKey
-    if (reducedMotion) {
+    if (reducedMotion || activeTour) {
       controls.stop()
       controls.set('visible')
     } else if (changed) {
       controls.set('hidden')
       void controls.start('visible')
     }
-  }, [controls, reducedMotion, routeKey])
+  }, [activeTour, controls, reducedMotion, routeKey])
 
   return createElement(motion.div, {
     className,

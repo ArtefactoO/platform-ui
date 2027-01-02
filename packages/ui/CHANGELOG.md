@@ -1,5 +1,11 @@
 # @sintezza/platform-ui-react
 
+## 1.0.1
+
+- Keep IBM Plex Sans and IBM Plex Mono as the default fonts when HeroUI styles are loaded.
+- Keep small HeroUI buttons and toggle buttons, inputs, and select triggers at 32 px across viewport sizes and pointer types.
+- Skip page entrance motion during an active onboarding tour so its targets are in their final position before measurement.
+
 ## 1.0.0
 
 - Rebase on `@heroui/react` 3.2.9 and Tailwind CSS 4 while requiring React 19 (`>=19.0.0 <20`).

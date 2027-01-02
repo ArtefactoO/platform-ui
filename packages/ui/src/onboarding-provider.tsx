@@ -5,6 +5,7 @@ import {
 } from '@sintezza/platform-ui-core'
 import { OnboardingPreferences } from './onboarding-preferences'
 import { FirstRunSetupDialog, type FirstRunSetupDialogProps } from './onboarding-setup-dialog'
+import { ActiveTourContext } from './onboarding-state'
 import { OnboardingTour, type OnboardingItem } from './onboarding-tour'
 
 export interface OnboardingProviderProps extends OnboardingStorageScope, SetupPreferenceOptions {
@@ -125,7 +126,9 @@ function ScopedOnboarding({
 
   return (
     <OnboardingContext.Provider value={{ restartTour, startTour: eligible.some(item => item.kind === 'tour') ? startTour : undefined, dismissAll, resetOnboarding }}>
-      {children}
+      <ActiveTourContext.Provider value={active?.kind === 'tour'}>
+        {children}
+      </ActiveTourContext.Provider>
       {setup !== false && (
         <FirstRunSetupDialog {...setupOptions} open={setupOpen} onComplete={() => {
           setHandoffFromSetup(true)

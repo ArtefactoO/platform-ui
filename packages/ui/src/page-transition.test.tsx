@@ -1,6 +1,8 @@
 import { render, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { MOTION_TRANSITION, MOTION_VARIANTS, PageTransition } from './motion'
+import { OnboardingProvider } from './onboarding-provider'
+import type { OnboardingItem } from './onboarding-tour'
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -33,4 +35,27 @@ it('shows the new section immediately with reduced motion', () => {
   rerender(<Page routeKey="history" />)
   expect(container.firstElementChild).toHaveStyle({ opacity: '1' })
   expect(screen.getByText('history')).toBeVisible()
+})
+
+it('keeps the page in its final position on a route change during a tour', () => {
+  const tour: OnboardingItem = {
+    id: 'welcome',
+    kind: 'tour',
+    steps: [{ id: 'filter', target: '.example button', title: 'Find jobs', description: 'Filter the queue' }],
+  }
+  const page = (routeKey: string) => (
+    <OnboardingProvider appId="page-transition" setup={false} items={[tour]}>
+      <Page routeKey={routeKey} />
+    </OnboardingProvider>
+  )
+
+  const { rerender, container } = render(page('queue'))
+  const surface = container.firstElementChild
+  const filter = screen.getByRole('button', { name: 'Filter' })
+  filter.focus()
+  rerender(page('history'))
+  expect(container.firstElementChild).toBe(surface)
+  expect(surface).toHaveStyle({ opacity: '1', transform: 'none' })
+  expect(screen.getByText('history')).toBeVisible()
+  expect(filter).toHaveFocus()
 })

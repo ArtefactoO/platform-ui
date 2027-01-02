@@ -174,6 +174,7 @@ async function checkControlGeometry(page) {
       ComboBox: '#settings input[role="combobox"]',
       DatePicker: '#settings .date-input-group',
       Button: '#jobs .button--sm',
+      ToggleButton: '#settings .toggle-button--sm',
     }
     const heights = Object.fromEntries(Object.entries(selectors).map(([name, selector]) => [
       name, document.querySelector(selector).getBoundingClientRect().height,
@@ -185,14 +186,48 @@ async function checkControlGeometry(page) {
     const selectOffset = centerY(range.getBoundingClientRect()) - centerY(trigger.getBoundingClientRect())
     const dateGroup = document.querySelector(selectors.DatePicker).getBoundingClientRect()
     const dateInput = document.querySelector('.date-input-group__input').getBoundingClientRect()
-    return { heights, selectOffset, dateInputHeight: dateInput.height, dateInputFits: dateInput.top >= dateGroup.top && dateInput.bottom <= dateGroup.bottom }
+    return {
+      heights, selectOffset, dateInputHeight: dateInput.height,
+      dateInputFits: dateInput.top >= dateGroup.top && dateInput.bottom <= dateGroup.bottom,
+      coarsePointer: matchMedia('(pointer: coarse)').matches,
+      sidebarDisplay: getComputedStyle(document.querySelector('[data-slot="app-shell-sidebar"]')).display,
+      tabsWidth: document.querySelector('#settings [data-slot="tabs-list-container"]').getBoundingClientRect().width,
+      settingsWidth: document.querySelector('#settings').getBoundingClientRect().width,
+    }
   })
+  assert(measurements.coarsePointer, 'Expected a coarse pointer')
   for (const [name, height] of Object.entries(measurements.heights)) {
-    assert(Math.abs(height - 32) <= 1, name + ': expected 32px, got ' + height)
+    assert.equal(height, 32, name + ': expected 32px, got ' + height)
   }
+  assert.equal(measurements.sidebarDisplay, page.viewportSize().width === 1440 ? 'flex' : 'none')
+  assert(measurements.tabsWidth < measurements.settingsWidth, 'Tabs background fills the settings section')
   assert(Math.abs(measurements.selectOffset) <= 1.5, 'Select text offset: ' + measurements.selectOffset)
   assert(measurements.dateInputFits, 'Date input exceeds its group')
   console.log('Geometry ' + JSON.stringify({ ...page.viewportSize(), ...measurements }))
+}
+
+async function checkFonts(page) {
+  const fonts = await page.evaluate(async () => {
+    const pre = document.createElement('pre')
+    pre.textContent = 'Monospace'
+    document.body.append(pre)
+    try {
+      await document.fonts.ready
+      return {
+        body: getComputedStyle(document.body).fontFamily,
+        code: getComputedStyle(document.querySelector('code')).fontFamily,
+        pre: getComputedStyle(pre).fontFamily,
+        errors: Array.from(document.fonts).filter(font => font.status === 'error').map(font => font.family),
+      }
+    } finally {
+      pre.remove()
+    }
+  })
+  assert.match(fonts.body, /IBM Plex Sans/)
+  assert.match(fonts.code, /IBM Plex Mono/)
+  assert.match(fonts.pre, /IBM Plex Mono/)
+  assert.deepEqual(fonts.errors, [])
+  console.log('Fonts ' + JSON.stringify(fonts))
 }
 
 async function saveBarDialog(page) {
@@ -263,6 +298,9 @@ async function nativeControls(page) {
   await audit(page)
   await page.keyboard.press('Escape')
   await calendar.waitFor({ state: 'hidden', ...timeout })
+  const toggle = section.getByRole('button', { name: 'Повторять запуск' })
+  await toggle.tap()
+  assert.equal(await toggle.getAttribute('aria-pressed'), 'true')
   await section.getByRole('tab', { name: 'Переключатели' }).tap()
   for (const [role, name, slot] of [
     ['switch', 'Автозапуск', 'switch-control'],
@@ -275,12 +313,18 @@ async function nativeControls(page) {
     await section.getByText(name, { exact: true }).tap()
     assert.equal(await control.isChecked(), checked)
   }
-  await section.getByRole('button', { name: 'Открыть панель' }).tap()
+  const drawerTrigger = section.getByRole('button', { name: 'Открыть панель' })
+  await drawerTrigger.tap()
   const drawer = page.getByRole('dialog', { name: 'Очередь заданий' })
   await drawer.waitFor(timeout)
+  await waitForEntry(drawer)
+  const rightGap = await drawer.evaluate(element => Math.abs(element.getBoundingClientRect().right - innerWidth))
+  assert(rightGap <= 1, 'Drawer.Dialog right edge differs from the viewport by ' + rightGap + 'px')
+  console.log('Drawer ' + page.viewportSize().width + ': right gap ' + rightGap + 'px')
   await audit(page)
-  await drawer.getByRole('button', { name: 'Закрыть панель' }).tap()
+  await page.keyboard.press('Escape')
   await drawer.waitFor({ state: 'hidden', ...timeout })
+  await page.waitForFunction(node => document.activeElement === node, await drawerTrigger.elementHandle(), timeout)
   await section.getByRole('tab', { name: 'Поля' }).tap()
   await section.getByRole('button', { name: 'Тестовый ключ' }).tap()
   const secret = page.getByRole('dialog', { name: 'Тестовый ключ' })
@@ -493,6 +537,7 @@ try {
   for (const mode of ['light', 'dark']) {
     for (const width of [1440, 360]) {
       const { page, errors } = await navigatedPage(mode, width, width === 360 ? '&nav' : '')
+      await checkFonts(page)
       await checkControlGeometry(page)
       await audit(page)
       await page.screenshot({ path: join(SHOWCASE_OUTPUT, mode + '-' + width + '.png'), fullPage: true })

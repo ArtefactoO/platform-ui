@@ -18,6 +18,13 @@ body {
   text-rendering: optimizeLegibility;
 }
 
+code,
+kbd,
+samp,
+pre {
+  font-family: var(--ui-font-mono);
+}
+
 html:has([data-ui-css-scroll-lock]) {
   overflow: hidden;
   scrollbar-gutter: stable;
