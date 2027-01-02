@@ -5,18 +5,11 @@ export const ToastTargetContext = createContext<RegisterToastTarget | null>(null
 const toastOpeners = new WeakMap<HTMLElement, {
   element: HTMLElement
   scope: Element | null
-  parents: readonly HTMLDivElement[]
 }>()
-const displacedToastFocus = new WeakMap<HTMLElement, HTMLElement>()
-
 export function takeToastOpener(content: HTMLElement) {
   const opener = toastOpeners.get(content)
   toastOpeners.delete(content)
   return opener
-}
-
-export function hasDisplacedToastFocus(content: HTMLElement, active: Element | null) {
-  return active != null && displacedToastFocus.get(content) === active
 }
 
 export function ModalToastTarget() {
@@ -57,24 +50,19 @@ export function useToastPortal() {
     if (mounted) {
       targets.current.push(target)
       if (content) {
-        displacedToastFocus.delete(content)
-        // Moving the viewport clears focus before Radix runs onOpenAutoFocus.
+        // Moving the viewport clears focus before the next modal takes focus.
         if (focusedToast) {
           toastOpeners.set(content, {
             element: focusedToast,
             scope: focusedToast.closest('[aria-modal="true"]'),
-            parents: targets.current.slice(0, -1).reverse(),
           })
         }
       }
     } else {
-      if (content && focusedToast && targets.current.at(-1) === target) {
-        displacedToastFocus.set(content, focusedToast)
-      }
       targets.current = targets.current.filter(node => node !== target)
     }
 
-    // Keep the portal mounted while moving it into the active Radix focus scope.
+    // Keep the portal mounted while moving it into the active modal focus scope.
     if (portal.current && home.current) moveHost(portal.current, home.current, targets.current.at(-1))
     if (mounted && focusedToast && target.ownerDocument.activeElement === focusedToast) focusedToast.blur()
   }, [])

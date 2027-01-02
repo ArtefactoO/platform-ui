@@ -9,7 +9,6 @@ import { Dialog } from './dialog'
 import { Drawer } from './drawer'
 import { ErrorBoundary } from './error-boundary'
 import { installChunkReload } from './chunk-reload'
-import { Pagination } from './pagination'
 import { SessionStatePage } from './session-state-page'
 import { useHotkeys } from './use-hotkeys'
 
@@ -38,7 +37,7 @@ describe('command palette', () => {
     await user.type(screen.getByRole('combobox'), 'zzz')
     expect(screen.queryByRole('option', { name: 'First' })).not.toBeInTheDocument()
     await user.keyboard('{Escape}')
-    expect(document.querySelector('[data-slot="dialog-exit"]')).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     await user.keyboard('{Meta>}k{/Meta}')
     const input = screen.getByRole('combobox')
     expect(input).toHaveFocus()
@@ -219,23 +218,6 @@ it.each(['forbidden', 'logged-out', 'expired'] as const)(
     }
   },
 )
-
-it('paginates using localized controls and respects cursor loading', async () => {
-  const { Provider } = createI18n({}, { storageKey: 'pagination-test', defaultLanguage: 'en' })
-  const user = userEvent.setup()
-  const page = vi.fn()
-  const load = vi.fn()
-  const { rerender } = render(<Provider><Pagination page={1} pageCount={3} onPageChange={page} /></Provider>)
-  expect(screen.getByRole('button', { name: 'Previous page' })).toBeDisabled()
-  await user.click(screen.getByRole('button', { name: 'Next page' }))
-  expect(page).toHaveBeenCalledWith(2)
-  rerender(<Provider><Pagination mode="cursor" count={12} total={20} hasMore loading onLoadMore={load} /></Provider>)
-  expect(screen.getByText('Showing 12 of 20')).toBeVisible()
-  expect(screen.getByRole('button')).toBeDisabled()
-  rerender(<Provider><Pagination mode="cursor" count={12} hasMore onLoadMore={load} /></Provider>)
-  await user.click(screen.getByRole('button', { name: 'Show more' }))
-  expect(load).toHaveBeenCalledOnce()
-})
 
 it('recovers a failed section when reset keys change', async () => {
   const reset = vi.fn()

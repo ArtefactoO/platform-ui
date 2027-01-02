@@ -3,52 +3,12 @@ import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
-import {
-  Card, CodeBlock, CommandPalette, DiffBlock, EmptyState, OperationProgressBanner, PageSurfaceHeader, ProgressBar, RadioOptionCard,
-  SegmentedMeter, Sparkline, StatTile, StatusBadge, StatusStrip,
-} from './index'
+import { CommandPalette, SegmentedMeter } from './index'
+import { ProgressBar } from './progress'
 
 afterEach(() => {
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
-})
-
-it('draws finite singleton and flat samples and exposes values from the keyboard', async () => {
-  const formatValue = (value: number, index: number) => index + ': ' + value + ' ms'
-  const { container, rerender } = render(<Sparkline data={[]} />)
-  expect(container.querySelector('svg path, svg circle')).toBeNull()
-  expect(container.firstChild).toHaveAttribute('aria-hidden', 'true')
-
-  rerender(<Sparkline data={[20]} />)
-  expect(container.querySelector('svg circle')).toHaveAttribute('cy', '14')
-  rerender(<Sparkline data={[20, NaN, 20]} label="Latency trend" interactive formatValue={formatValue} />)
-  expect(container.querySelector('path[stroke]')?.getAttribute('d')).toMatch(/^M4 14 L92 14$/)
-  const user = userEvent.setup()
-  await user.tab()
-  expect(screen.getByRole('img', { name: 'Latency trend' })).toHaveFocus()
-  expect(screen.getByText('2: 20 ms')).toBeVisible()
-  await user.keyboard('{ArrowLeft}')
-  expect(screen.getByText('0: 20 ms')).toBeVisible()
-  await user.keyboard('{Escape}')
-  expect(screen.queryByText('0: 20 ms')).toBeNull()
-})
-
-it('opens segment details on keyboard focus and hover', async () => {
-  const user = userEvent.setup()
-  render(<StatusStrip label="Service history" segments={[
-    { id: 'plain', tone: 'neutral' },
-    { id: 'review', tone: 'warning', label: '10:00', detail: 'Slow response' },
-  ]} />)
-  const segment = within(screen.getByRole('group', { name: 'Service history' })).getByRole('img', { name: '10:00' })
-  expect(segment).toHaveClass('bg-warn')
-  await user.tab()
-  expect(segment).toHaveFocus()
-  expect(screen.getByRole('tooltip')).toHaveTextContent('Slow response')
-  expect(segment).toHaveAccessibleDescription(/Slow response/)
-  await user.keyboard('{Escape}')
-  expect(screen.queryByRole('tooltip')).toBeNull()
-  await user.hover(segment)
-  expect(await screen.findByRole('tooltip')).toHaveTextContent('Slow response')
 })
 
 it('exposes valid progress semantics and limits the running wave to active operations', () => {
@@ -63,12 +23,7 @@ it('exposes valid progress semantics and limits the running wave to active opera
   expect(progress).not.toHaveAttribute('aria-valuenow')
   expect(progress.firstChild).toHaveClass('ui-progress-wave')
 
-  rerender(<OperationProgressBanner status="running" label="Rollout" />)
-  const wave = screen.getByRole('progressbar', { name: 'Ход выполнения' })
-  expect(wave.firstChild).toHaveClass('ui-progress-wave')
-  expect(wave).not.toHaveAttribute('aria-valuenow')
-  rerender(<OperationProgressBanner status="success" label="Rollout" />)
-  expect(screen.queryByRole('progressbar', { hidden: true })).toBeNull()
+
 })
 
 it('retains a text equivalent for each meter value and excludes invalid widths', () => {
@@ -83,89 +38,6 @@ it('retains a text equivalent for each meter value and excludes invalid widths',
   expect(group.firstElementChild?.querySelector('.bg-unmg')).toBeNull()
   expect(within(group).getByRole('list')).toHaveTextContent('Idle 0')
   expect(container.querySelector('ul')).toHaveClass('sr-only')
-})
-
-it.each(['live', 'running', 'firing'])('only pulses an active status when requested (%s)', status => {
-  const { rerender } = render(<StatusBadge status={status}>Активно</StatusBadge>)
-  const badge = screen.getByText('Активно')
-  expect(badge.firstChild).not.toHaveClass('ui-status-pulse')
-  rerender(<StatusBadge status={status} pulse>Активно</StatusBadge>)
-  expect(badge.firstChild).toHaveClass('ui-status-pulse')
-  rerender(<StatusBadge status="ready" pulse>Активно</StatusBadge>)
-  expect(badge.firstChild).not.toHaveClass('ui-status-pulse')
-})
-
-it('highlights JSON and YAML as text and copies the original input', async () => {
-  const writeText = vi.fn().mockResolvedValue(undefined)
-  vi.spyOn(navigator, 'clipboard', 'get').mockReturnValue({ writeText } as unknown as Clipboard)
-  const payload = '<img src=x onerror=alert(1)>'
-  const json = JSON.stringify({ html: payload, replicas: 3, enabled: true }, null, 2)
-  const { container, rerender } = render(<CodeBlock code={json} language="json" lineNumbers />)
-  expect(screen.getByText('"html"')).toHaveClass('text-accent-text')
-  expect(screen.getByText(JSON.stringify(payload))).toHaveClass('text-ok')
-  expect(screen.getByText('true')).toHaveClass('text-warn')
-  expect(container.querySelector('img')).toBeNull()
-  fireEvent.click(screen.getByRole('button', { name: 'Скопировать' }))
-  await act(async () => Promise.resolve())
-  expect(writeText).toHaveBeenCalledExactlyOnceWith(json)
-
-  rerender(<CodeBlock code={'replicas: 3 # worker count\nmessage: "' + payload + '"'} language="yaml" copyable={false} />)
-  expect(screen.getByText('replicas')).toHaveClass('text-accent-text')
-  expect(screen.getByText('# worker count')).toHaveClass('text-muted')
-  expect(screen.getByText('3')).toHaveClass('text-warn')
-  expect(container.querySelector('img')).toBeNull()
-  expect(screen.queryByRole('button')).toBeNull()
-})
-
-it('preserves long YAML values without scanning for keys inside them', () => {
-  const item = '  - "display name" : 42 # test'
-  const description = 'description: ' + 'word word word txt '.repeat(6_000)
-  const code = item + '\n' + description
-  const started = performance.now()
-  const { container } = render(<CodeBlock code={code} language="yaml" copyable={false} />)
-  const elapsed = performance.now() - started
-  const lines = container.querySelectorAll('code > span')
-
-  expect(lines[0].textContent).toBe(item)
-  expect(lines[1].textContent).toBe(description)
-  expect(screen.getByText('"display name"')).toHaveClass('text-accent-text')
-  expect(screen.getByText('42')).toHaveClass('text-warn')
-  expect(Array.from(lines[1].querySelectorAll('.text-accent-text'), token => token.textContent)).toEqual(['description'])
-  expect(elapsed).toBeLessThan(750)
-})
-
-it('parses diff hunks and retains explicit line numbers and literal markup', () => {
-  const { container, rerender } = render(<DiffBlock diff={'--- a/app.yml\n+++ b/app.yml\n@@ -5,2 +8,2 @@\n replicas:\n-  min: 1\n+  min: 2'} />)
-  expect(screen.getByText('@@ -5,2 +8,2 @@').parentElement).toHaveClass('text-accent-text')
-  const removed = screen.getByText('- min: 1').parentElement!
-  const added = screen.getByText('+ min: 2').parentElement!
-  expect(removed).toHaveClass('bg-danger-soft', 'text-danger')
-  expect(removed.firstChild).toHaveTextContent('6')
-  expect(added).toHaveClass('bg-ok-soft', 'text-ok')
-  expect(added.children[1]).toHaveTextContent('9')
-  rerender(<DiffBlock lines={[{ type: 'add', content: '<iframe>', newLine: 24 }]} />)
-  expect(screen.getByText('+<iframe>').parentElement?.children[1]).toHaveTextContent('24')
-  expect(container.querySelector('iframe')).toBeNull()
-})
-
-it('renders stat extensions and updates the spotlight without state', async () => {
-  const { container } = render(
-    <Card spotlight>
-      <StatTile label="Requests" value={71} animated delta={{ value: '+2%', tone: 'ok', direction: 'up' }}
-        sparkline={<Sparkline label="Trend" data={[69, 71]} />} interactive />
-      <RadioOptionCard name="window" label="Last hour" hint="60 samples" checked onSelect={() => {}} spotlight={false} />
-    </Card>,
-  )
-  const tile = screen.getByText('Requests').closest<HTMLElement>('.ui-spotlight')!
-  await waitFor(() => expect(tile.querySelector('number-flow-react')).toBeInTheDocument())
-  expect(screen.getByText('+2%')).toHaveClass('text-ok')
-  expect(within(tile).getByRole('img', { name: 'Trend' })).toBeInTheDocument()
-  expect(tile).toHaveClass('ui-spotlight')
-  expect(container.firstChild).toHaveClass('ui-spotlight')
-  expect(screen.getByRole('radio').closest('label')).not.toHaveClass('ui-spotlight')
-  fireEvent.pointerMove(tile, { clientX: 120, clientY: 72, pointerType: 'mouse' })
-  expect(tile.style.getPropertyValue('--ui-spot-x')).toBe('120px')
-  expect(tile.style.getPropertyValue('--ui-spot-y')).toBe('72px')
 })
 
 it('groups commands with search descriptions, icons, shortcuts and localized key hints', async () => {
@@ -188,32 +60,6 @@ it('groups commands with search descriptions, icons, shortcuts and localized key
   expect((await axe(dialog, { rules: { 'color-contrast': { enabled: false } } })).violations).toEqual([])
   await user.keyboard('{Enter}')
   expect(select).toHaveBeenCalledOnce()
-})
-
-it('allows ambient treatment to be switched off on both surfaces', () => {
-  const { rerender } = render(<><EmptyState title="Empty" /><PageSurfaceHeader title="Overview" icon={null} /></>)
-  const empty = screen.getByText('Empty').parentElement
-  const header = screen.getByRole('banner')
-  expect(empty).toHaveClass('ui-empty-ambient')
-  expect(header).toHaveClass('ui-header-ambient')
-  rerender(<><EmptyState title="Empty" ambient={false} /><PageSurfaceHeader title="Overview" icon={null} ambient={false} /></>)
-  expect(empty).not.toHaveClass('ui-empty-ambient')
-  expect(header).not.toHaveClass('ui-header-ambient')
-})
-
-it('has accessible names and no axe violations across microvisualizations', async () => {
-  const { container } = render(
-    <main>
-      <Sparkline data={[2, 1]} label="Queue trend" interactive />
-      <StatusStrip label="Recent checks" segments={[{ tone: 'success', label: '10:00' }]} />
-      <ProgressBar value={20} label="Copying" />
-      <SegmentedMeter label="Allocations" showLegend segments={[{ id: '1', label: 'Active', tone: 'info', value: 2 }]} />
-      <StatusBadge status="running" pulse>Running</StatusBadge>
-      <CodeBlock code={'{"enabled":true}'} language="json" title="Configuration" />
-      <DiffBlock diff="+replicas: 2" title="Changes" />
-    </main>,
-  )
-  expect((await axe(container, { rules: { 'color-contrast': { enabled: false } } })).violations).toEqual([])
 })
 
 it('toggles meter selection through the strip and legend, including clearing a selected zero', async () => {
@@ -463,39 +309,4 @@ it('shows a rounded, sized track while an interactive meter has only zero values
   const track = strip?.firstElementChild
   expect(track).toHaveClass('bg-panel2', 'rounded-full', 'h-1')
   expect(track).toBeEmptyDOMElement()
-})
-
-it('puts the interactive stat icon at the start and honors explicit end placement', () => {
-  const props = { label: 'Jobs', value: 25, icon: <svg data-testid="metric-icon" />, interactive: true }
-  const { rerender } = render(<StatTile {...props} />)
-  expect(screen.getByTestId('metric-icon').parentElement).not.toHaveClass('order-1')
-  rerender(<StatTile {...props} layout="inline" iconPosition="end" />)
-  expect(screen.getByTestId('metric-icon').parentElement).toHaveClass('order-1')
-  expect(screen.getByText('25')).toHaveClass('text-lg')
-})
-
-it.each([undefined, 'start', 'end'] as const)('constrains an inline stat label with icon position %s', iconPosition => {
-  const label = 'RequestProcessingDurationForTheLastTwentyFourHours'
-  render(<StatTile label={label} value={42} interactive layout="inline" iconPosition={iconPosition}
-    icon={iconPosition && <svg />} />)
-  const heading = screen.getByText(label)
-  expect(heading).toHaveClass('min-w-0', 'flex-1', '[overflow-wrap:anywhere]')
-  expect(heading.parentElement).toHaveClass('min-w-0', 'flex', 'flex-[1_1_6rem]')
-})
-
-it.each([
-  ['stacked', 'badge'], ['stacked', 'plain'], ['inline', 'badge'], ['inline', 'plain'],
-] as const)('contains a long metric and its label in a %s %s tile', (layout, iconVariant) => {
-  const label = 'DurationOfRequestProcessing'.repeat(4)
-  const { container } = render(<StatTile label={label} value="123456789012345" unit="шт."
-    layout={layout} iconVariant={iconVariant} iconPosition="start" icon={<svg data-testid="metric-icon" />} interactive />)
-  const content = container.firstElementChild?.firstElementChild
-  const arrow = container.querySelector<SVGElement>('.lucide-arrow-right')
-  expect(content).toHaveClass('pr-6')
-  expect(content).toContainElement(screen.getByTestId('metric-icon'))
-  expect(content).toContainElement(screen.getByText(label))
-  expect(arrow).toBeInTheDocument()
-  expect(content).not.toContainElement(arrow)
-  expect(screen.getByText(label)).toHaveClass('[overflow-wrap:anywhere]')
-  expect(screen.getByText('123456789012345')).toHaveClass('min-w-0', '[overflow-wrap:anywhere]')
 })

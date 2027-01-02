@@ -1,7 +1,7 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, it, vi } from 'vitest'
-import { isFirstRunSetupDone } from '@sintezza/platform-ui-core'
+import { DEFAULT_SETUP_KEY, isFirstRunSetupDone } from '@sintezza/platform-ui-core'
 import { createI18n } from './i18n'
 import { FirstRunSetupDialog } from './onboarding-setup-dialog'
 import * as theme from './theme'
@@ -125,4 +125,14 @@ it('uses the language menu for four languages and lets a supplied callback contr
   await user.click(screen.getByRole('button', { name: 'Продолжить' }))
   expect(onComplete).toHaveBeenCalledOnce()
   expect(screen.getByRole('dialog', { name: 'Настройте интерфейс' })).toBeVisible()
+})
+
+it('identifies the visible setup and retains the internal dialog slot', async () => {
+  const { rerender } = render(<FirstRunSetupDialog open />)
+  const dialog = screen.getByRole('dialog')
+  expect(dialog).toHaveAttribute('data-slot', 'dialog-content')
+  expect(dialog.closest('[data-slot="onboarding-dialog"]')).toBeVisible()
+  expect(DEFAULT_SETUP_KEY).toBe('platform-ui:setup-done')
+  rerender(<FirstRunSetupDialog open={false} />)
+  await waitFor(() => expect(document.querySelector('[data-slot="onboarding-dialog"]')).toBeNull())
 })

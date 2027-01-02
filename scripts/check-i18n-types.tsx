@@ -1,5 +1,5 @@
-import { plural as pluralFromCore, type PluralForms } from '@sintezza/platform-ui-core'
 import { uiMessages } from '@sintezza/platform-ui-core/messages'
+import { plural as pluralFromCore, type PluralForms } from '@sintezza/platform-ui-core'
 import {
   createI18n as createCoreI18n, plural as corePlural, useUILanguage as useCoreLanguage,
   type Language as CoreLanguage, type LanguageCode as CoreLanguageCode, type Messages as CoreMessages,
@@ -8,7 +8,7 @@ import {
   createI18n as createReactI18n, plural as reactPlural, useUILanguage as useReactLanguage,
   type Language as ReactLanguage, type LanguageCode as ReactLanguageCode, type Messages as ReactMessages,
 } from '@sintezza/platform-ui-react/i18n'
-import { AccountMenu, BulkActionBar, HotkeyRegistryProvider, RelativeTime, ShortcutHelpDialog, SplitButton, TagInput, plural as pluralFromReact, useHotkeys, useTimeFormat, type AccountMenuProps } from '@sintezza/platform-ui-react'
+import { AccountMenu, HotkeyRegistryProvider, RelativeTime, ShortcutHelpDialog, TagInput, plural as pluralFromReact, useHotkeys, useTimeFormat, type AccountMenuProps } from '@sintezza/platform-ui-react'
 
 const pluralForms: PluralForms = { one: '{count} file', other: '{count} files' }
 export const pluralStrings: string[] = [
@@ -87,9 +87,6 @@ export function ReleaseControls() {
     <HotkeyRegistryProvider>
       <RelativeTime value={null} fallback={format.formatDate(undefined)} tooltip />
       <TagInput aria-label="Tags" value={[]} onChange={next => void next} suggestions={['one']} />
-      <BulkActionBar selectedCount={1} onClear={() => {}} actions={
-        <SplitButton label="Start" variant="secondary" items={[{ id: 'pause', label: 'Pause', onSelect() {} }]} />
-      } />
       <ShortcutHelpDialog />
     </HotkeyRegistryProvider>
   )

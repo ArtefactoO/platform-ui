@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { AnimatedNumber } from './animated-number'
-import { Card } from './card'
+import { Card } from '@heroui/react/card'
 import { formatTimeZoneOffset, useTimezone } from './timezone'
 import { ChartViewSwitch, pointValue, SeriesMarker, useChartView, type TimeSeriesChartProps } from './chart-shared'
 import { TimeSeriesChart } from './time-series-chart'
@@ -17,17 +17,18 @@ export function ChartCard({ controls, summary = 'sum', viewSwitch = false, ...ch
   const badge = timezone.badgeLabel ?? formatTimeZoneOffset(timezone.timeZone)
 
   return (
-    <Card title={
-      <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-        <span>{chart.label}</span>
-        <span className="rounded border border-line px-1.5 text-xs font-normal tabular-nums" title={timezone.timeZone}>{badge}</span>
-      </span>
-    } action={controls != null || viewSwitch ? (
-      <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
-        {controls}
-        {viewSwitch && <ChartViewSwitch value={activeView} onValueChange={changeView} />}
-      </div>
-    ) : undefined}>
+    <Card className="min-w-0">
+      <Card.Header className="flex-row flex-wrap items-center justify-between gap-2">
+        <Card.Title className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span>{chart.label}</span>
+          <span className="rounded border border-line px-1.5 text-xs font-normal tabular-nums" title={timezone.timeZone}>{badge}</span>
+        </Card.Title>
+        {(controls != null || viewSwitch) && <div className="flex flex-wrap items-center gap-2">
+          {controls}
+          {viewSwitch && <ChartViewSwitch value={activeView} onValueChange={changeView} />}
+        </div>}
+      </Card.Header>
+      <Card.Content className="min-w-0">
       {summary !== 'none' && <dl className="mb-3 flex flex-wrap gap-x-5 gap-y-2 text-sm">
         {chart.series.map((series, index) => {
           const total = typeof summary === 'function' ? summary(chart.points, series.key)
@@ -45,6 +46,7 @@ export function ChartCard({ controls, summary = 'sum', viewSwitch = false, ...ch
         })}
       </dl>}
       <TimeSeriesChart {...chart} view={viewSwitch ? activeView : chart.view} />
+      </Card.Content>
     </Card>
   )
 }

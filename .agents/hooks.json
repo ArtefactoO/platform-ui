@@ -1,9 +1,9 @@
 {
-  "repokit": {
+  "peek": {
     "Stop": [
       {
         "type": "command",
-        "command": "../scripts/repokit hook-stop --format agy --sync",
+        "command": "../scripts/peek hook-stop --format agy --sync",
         "timeout": 15
       }
     ]

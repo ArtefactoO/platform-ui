@@ -77,6 +77,11 @@ it('uses a fallback for an invalid timestamp', () => {
   expect(screen.getByText('Unknown')).toBeVisible()
 })
 
+it('uses a hyphen for a missing timestamp by default', () => {
+  const { container } = render(<RelativeTime value={null} />)
+  expect(container.textContent).toBe('-')
+})
+
 it('includes the past direction in long mode and keeps the existing future and just-now labels', () => {
   vi.useFakeTimers({ now })
   const { rerender } = render(<RelativeTime value={value} style="long" tooltip={false} />)

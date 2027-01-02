@@ -1,0 +1,390 @@
+{
+  "pages": [
+    {
+      "api_endpoints": [],
+      "axe_checks": {},
+      "axe_errors": 0,
+      "axe_warnings": 0,
+      "css_layers": [
+        "theme",
+        "base",
+        "platform-ui",
+        "components",
+        "utilities"
+      ],
+      "css_transfer_kb": 63.0,
+      "dom_nodes": 277,
+      "drawer_widths": [],
+      "final_url": "http://127.0.0.1:4199/?nav",
+      "header_actions_delta_y": 0,
+      "js_chunk_transfer_bytes": [
+        {
+          "bytes": 520784.0,
+          "chunk": "assets/index.js"
+        },
+        {
+          "bytes": 11861.0,
+          "chunk": "assets/layout-fetched.js"
+        },
+        {
+          "bytes": 1641.0,
+          "chunk": "assets/measure.js"
+        }
+      ],
+      "js_transfer_kb": 521.8,
+      "loaded_js_chunks": [
+        "assets/index.js",
+        "assets/layout-fetched.js",
+        "assets/measure.js"
+      ],
+      "max_chunk_kb": 508.6,
+      "modal_open": false,
+      "request_count": 14,
+      "route_id": "bottom-navigation",
+      "search_collapsible": true,
+      "search_width": 32,
+      "theme": "dark",
+      "toolbar_controls_count": 0,
+      "tour_anchors": [],
+      "viewport": "1440x900"
+    },
+    {
+      "api_endpoints": [],
+      "axe_checks": {},
+      "axe_errors": 0,
+      "axe_warnings": 0,
+      "css_layers": [
+        "theme",
+        "base",
+        "platform-ui",
+        "components",
+        "utilities"
+      ],
+      "css_transfer_kb": 63.0,
+      "dom_nodes": 277,
+      "drawer_widths": [],
+      "final_url": "http://127.0.0.1:4199/?nav",
+      "header_actions_delta_y": 0,
+      "js_chunk_transfer_bytes": [
+        {
+          "bytes": 520784.0,
+          "chunk": "assets/index.js"
+        },
+        {
+          "bytes": 11861.0,
+          "chunk": "assets/layout-fetched.js"
+        },
+        {
+          "bytes": 1641.0,
+          "chunk": "assets/measure.js"
+        }
+      ],
+      "js_transfer_kb": 521.8,
+      "loaded_js_chunks": [
+        "assets/index.js",
+        "assets/layout-fetched.js",
+        "assets/measure.js"
+      ],
+      "max_chunk_kb": 508.6,
+      "modal_open": false,
+      "request_count": 14,
+      "route_id": "bottom-navigation",
+      "search_collapsible": true,
+      "search_width": 32,
+      "theme": "light",
+      "toolbar_controls_count": 0,
+      "tour_anchors": [],
+      "viewport": "1440x900"
+    },
+    {
+      "api_endpoints": [],
+      "axe_checks": {},
+      "axe_errors": 0,
+      "axe_warnings": 0,
+      "css_layers": [
+        "theme",
+        "base",
+        "platform-ui",
+        "components",
+        "utilities"
+      ],
+      "css_transfer_kb": 63.0,
+      "dom_nodes": 277,
+      "drawer_widths": [],
+      "final_url": "http://127.0.0.1:4199/?nav",
+      "header_actions_delta_y": null,
+      "js_chunk_transfer_bytes": [
+        {
+          "bytes": 520784.0,
+          "chunk": "assets/index.js"
+        },
+        {
+          "bytes": 11861.0,
+          "chunk": "assets/layout-fetched.js"
+        },
+        {
+          "bytes": 1641.0,
+          "chunk": "assets/measure.js"
+        }
+      ],
+      "js_transfer_kb": 521.8,
+      "loaded_js_chunks": [
+        "assets/index.js",
+        "assets/layout-fetched.js",
+        "assets/measure.js"
+      ],
+      "max_chunk_kb": 508.6,
+      "modal_open": false,
+      "request_count": 14,
+      "route_id": "bottom-navigation",
+      "search_collapsible": true,
+      "search_width": 32,
+      "theme": "dark",
+      "toolbar_controls_count": 0,
+      "tour_anchors": [],
+      "viewport": "360x800"
+    },
+    {
+      "api_endpoints": [],
+      "axe_checks": {},
+      "axe_errors": 0,
+      "axe_warnings": 0,
+      "css_layers": [
+        "theme",
+        "base",
+        "platform-ui",
+        "components",
+        "utilities"
+      ],
+      "css_transfer_kb": 63.0,
+      "dom_nodes": 277,
+      "drawer_widths": [],
+      "final_url": "http://127.0.0.1:4199/?nav",
+      "header_actions_delta_y": null,
+      "js_chunk_transfer_bytes": [
+        {
+          "bytes": 520784.0,
+          "chunk": "assets/index.js"
+        },
+        {
+          "bytes": 11861.0,
+          "chunk": "assets/layout-fetched.js"
+        },
+        {
+          "bytes": 1641.0,
+          "chunk": "assets/measure.js"
+        }
+      ],
+      "js_transfer_kb": 521.8,
+      "loaded_js_chunks": [
+        "assets/index.js",
+        "assets/layout-fetched.js",
+        "assets/measure.js"
+      ],
+      "max_chunk_kb": 508.6,
+      "modal_open": false,
+      "request_count": 14,
+      "route_id": "bottom-navigation",
+      "search_collapsible": true,
+      "search_width": 32,
+      "theme": "light",
+      "toolbar_controls_count": 0,
+      "tour_anchors": [],
+      "viewport": "360x800"
+    },
+    {
+      "api_endpoints": [],
+      "axe_checks": {},
+      "axe_errors": 0,
+      "axe_warnings": 0,
+      "css_layers": [
+        "theme",
+        "base",
+        "platform-ui",
+        "components",
+        "utilities"
+      ],
+      "css_transfer_kb": 63.0,
+      "dom_nodes": 250,
+      "drawer_widths": [],
+      "final_url": "http://127.0.0.1:4199/",
+      "header_actions_delta_y": 0,
+      "js_chunk_transfer_bytes": [
+        {
+          "bytes": 520784.0,
+          "chunk": "assets/index.js"
+        },
+        {
+          "bytes": 11861.0,
+          "chunk": "assets/layout-fetched.js"
+        },
+        {
+          "bytes": 1641.0,
+          "chunk": "assets/measure.js"
+        }
+      ],
+      "js_transfer_kb": 521.8,
+      "loaded_js_chunks": [
+        "assets/index.js",
+        "assets/layout-fetched.js",
+        "assets/measure.js"
+      ],
+      "max_chunk_kb": 508.6,
+      "modal_open": false,
+      "request_count": 14,
+      "route_id": "workspace",
+      "search_collapsible": true,
+      "search_width": 32,
+      "theme": "dark",
+      "toolbar_controls_count": 0,
+      "tour_anchors": [],
+      "viewport": "1440x900"
+    },
+    {
+      "api_endpoints": [],
+      "axe_checks": {},
+      "axe_errors": 0,
+      "axe_warnings": 0,
+      "css_layers": [
+        "theme",
+        "base",
+        "platform-ui",
+        "components",
+        "utilities"
+      ],
+      "css_transfer_kb": 63.0,
+      "dom_nodes": 250,
+      "drawer_widths": [],
+      "final_url": "http://127.0.0.1:4199/",
+      "header_actions_delta_y": 0,
+      "js_chunk_transfer_bytes": [
+        {
+          "bytes": 520784.0,
+          "chunk": "assets/index.js"
+        },
+        {
+          "bytes": 11861.0,
+          "chunk": "assets/layout-fetched.js"
+        },
+        {
+          "bytes": 1641.0,
+          "chunk": "assets/measure.js"
+        }
+      ],
+      "js_transfer_kb": 521.8,
+      "loaded_js_chunks": [
+        "assets/index.js",
+        "assets/layout-fetched.js",
+        "assets/measure.js"
+      ],
+      "max_chunk_kb": 508.6,
+      "modal_open": false,
+      "request_count": 14,
+      "route_id": "workspace",
+      "search_collapsible": true,
+      "search_width": 32,
+      "theme": "light",
+      "toolbar_controls_count": 0,
+      "tour_anchors": [],
+      "viewport": "1440x900"
+    },
+    {
+      "api_endpoints": [],
+      "axe_checks": {},
+      "axe_errors": 0,
+      "axe_warnings": 0,
+      "css_layers": [
+        "theme",
+        "base",
+        "platform-ui",
+        "components",
+        "utilities"
+      ],
+      "css_transfer_kb": 63.0,
+      "dom_nodes": 250,
+      "drawer_widths": [],
+      "final_url": "http://127.0.0.1:4199/",
+      "header_actions_delta_y": null,
+      "js_chunk_transfer_bytes": [
+        {
+          "bytes": 520784.0,
+          "chunk": "assets/index.js"
+        },
+        {
+          "bytes": 11861.0,
+          "chunk": "assets/layout-fetched.js"
+        },
+        {
+          "bytes": 1641.0,
+          "chunk": "assets/measure.js"
+        }
+      ],
+      "js_transfer_kb": 521.8,
+      "loaded_js_chunks": [
+        "assets/index.js",
+        "assets/layout-fetched.js",
+        "assets/measure.js"
+      ],
+      "max_chunk_kb": 508.6,
+      "modal_open": false,
+      "request_count": 14,
+      "route_id": "workspace",
+      "search_collapsible": true,
+      "search_width": 32,
+      "theme": "dark",
+      "toolbar_controls_count": 0,
+      "tour_anchors": [],
+      "viewport": "360x800"
+    },
+    {
+      "api_endpoints": [],
+      "axe_checks": {},
+      "axe_errors": 0,
+      "axe_warnings": 0,
+      "css_layers": [
+        "theme",
+        "base",
+        "platform-ui",
+        "components",
+        "utilities"
+      ],
+      "css_transfer_kb": 63.0,
+      "dom_nodes": 250,
+      "drawer_widths": [],
+      "final_url": "http://127.0.0.1:4199/",
+      "header_actions_delta_y": null,
+      "js_chunk_transfer_bytes": [
+        {
+          "bytes": 520784.0,
+          "chunk": "assets/index.js"
+        },
+        {
+          "bytes": 11861.0,
+          "chunk": "assets/layout-fetched.js"
+        },
+        {
+          "bytes": 1641.0,
+          "chunk": "assets/measure.js"
+        }
+      ],
+      "js_transfer_kb": 521.8,
+      "loaded_js_chunks": [
+        "assets/index.js",
+        "assets/layout-fetched.js",
+        "assets/measure.js"
+      ],
+      "max_chunk_kb": 508.6,
+      "modal_open": false,
+      "request_count": 14,
+      "route_id": "workspace",
+      "search_collapsible": true,
+      "search_width": 32,
+      "theme": "light",
+      "toolbar_controls_count": 0,
+      "tour_anchors": [],
+      "viewport": "360x800"
+    }
+  ],
+  "schema_version": 1,
+  "target": "Platform UI"
+}

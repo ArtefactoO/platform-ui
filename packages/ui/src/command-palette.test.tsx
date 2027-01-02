@@ -1,5 +1,5 @@
 import { createRef } from 'react'
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Slot } from 'radix-ui'
 import { expect, it, vi } from 'vitest'
@@ -18,7 +18,7 @@ it('opens and returns focus to the sidebar trigger while keeping the default dia
   const palette = screen.getByRole('dialog', { name: 'Команды' })
   expect(within(palette).getByRole('combobox')).toHaveFocus()
   await user.keyboard('{Escape}')
-  expect(trigger).toHaveFocus()
+  await waitFor(() => expect(trigger).toHaveFocus())
 })
 
 it('allows a trigger label and supports a disabled shortcut', () => {

@@ -2,8 +2,15 @@ import { useId, useState, type ReactNode } from 'react'
 import { useUIStrings } from '@sintezza/platform-ui-core/i18n'
 import { Button } from './button'
 import { cn } from './cn'
-import type { StatusTone } from './status-badge'
-import { statusFill } from './status-strip'
+const statusFill = {
+  neutral: 'bg-unmg',
+  success: 'bg-ok',
+  warning: 'bg-warn',
+  danger: 'bg-danger',
+  info: 'bg-info',
+} as const
+
+export type StatusTone = keyof typeof statusFill
 
 export interface ProgressBarProps {
   value?: number

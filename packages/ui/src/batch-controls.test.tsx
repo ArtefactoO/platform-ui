@@ -2,8 +2,6 @@ import { useState } from 'react'
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, it, vi } from 'vitest'
-import { BulkActionBar } from './bulk-action-bar'
-import { DropdownMenuItem, SplitButton } from './dropdown-menu'
 import { HotkeyRegistryProvider } from './hotkey-registry'
 import { ShortcutHelpDialog } from './shortcut-help-dialog'
 import { TagInput } from './tag-input'
@@ -56,37 +54,6 @@ it('chooses a filtered suggestion by keyboard and can disable blur commit', asyn
   expect(screen.queryByRole('button')).not.toBeInTheDocument()
 })
 
-it('offers a split primary action and menu alternatives with loading and disabled states', async () => {
-  const primary = vi.fn()
-  const secondary = vi.fn()
-  const items = [{ id: 'alternate', label: 'Alternate', onSelect: secondary }]
-  const user = userEvent.setup()
-  const { rerender } = render(<SplitButton label="Start" onClick={primary} items={items} variant="secondary" />)
-  await user.click(screen.getByRole('button', { name: 'Start' }))
-  expect(primary).toHaveBeenCalledOnce()
-  await user.click(screen.getByRole('button', { name: 'Другие действия' }))
-  await user.click(screen.getByRole('menuitem', { name: 'Alternate' }))
-  expect(secondary).toHaveBeenCalledOnce()
-  rerender(<SplitButton label="Start" onClick={primary} items={items} loading />)
-  expect(screen.getByRole('button', { name: 'Start' })).toBeDisabled()
-  expect(screen.getByRole('button', { name: 'Другие действия' })).toBeEnabled()
-  rerender(<SplitButton label="Start" onClick={primary} items={items} disabled />)
-  expect(screen.getByRole('button', { name: 'Другие действия' })).toBeDisabled()
-})
-
-it('exposes bulk actions only when selected and makes the exit state inert', async () => {
-  const clear = vi.fn()
-  const bar = (count: number) => <BulkActionBar selectedCount={count} actions={<button>Export</button>} onClear={clear} />
-  const { rerender } = render(bar(3))
-  const region = screen.getByRole('region', { name: 'Массовые действия' })
-  expect(within(region).getByRole('status')).toHaveTextContent('3')
-  await userEvent.click(within(region).getByRole('button', { name: 'Сбросить выбор' }))
-  expect(clear).toHaveBeenCalledOnce()
-  rerender(bar(0))
-  expect(screen.queryByRole('region')).not.toBeInTheDocument()
-  expect(region).toHaveAttribute('inert')
-})
-
 it('registers grouped shortcuts, removes them on unmount and ignores editable targets', () => {
   function Page() {
     useHotkeys({ '$mod+k': () => {} }, { description: 'Find item', group: 'Navigation' })
@@ -116,22 +83,6 @@ it('registers grouped shortcuts, removes them on unmount and ignores editable ta
   expect(within(help).getByText('k', { selector: 'kbd' })).toBeVisible()
   rerender(fixture(false))
   expect(within(help).queryByText('Find item')).not.toBeInTheDocument()
-})
-
-it.each(['items', 'legacy'])('closes the %s menu when an open split button becomes disabled', async api => {
-  const activate = vi.fn()
-  const changed = vi.fn()
-  const menu = api === 'items' ? { items: [{ id: 'alternate', label: 'Alternate', onSelect: activate }] }
-    : { menu: <DropdownMenuItem onSelect={activate}>Alternate</DropdownMenuItem> }
-  const { rerender } = render(<SplitButton label="Start" {...menu} open onOpenChange={changed} />)
-  const trigger = screen.getByRole('button', { name: 'Другие действия' })
-  const item = await screen.findByRole('menuitem', { name: 'Alternate' })
-  rerender(<SplitButton label="Start" {...menu} open disabled onOpenChange={changed} />)
-  expect(trigger).toHaveAttribute('aria-expanded', 'false')
-  expect(changed).toHaveBeenCalledExactlyOnceWith(false)
-  fireEvent.keyDown(item, { key: 'Enter', code: 'Enter' })
-  fireEvent.click(item)
-  expect(activate).not.toHaveBeenCalled()
 })
 
 it.each([',', '/', '?'])('recognizes physical Shift+Slash with %s once outside editable controls', key => {

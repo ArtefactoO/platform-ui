@@ -48,7 +48,7 @@ export interface RelativeTimeProps extends Omit<ComponentPropsWithoutRef<'time'>
 }
 
 export function RelativeTime({
-  value, fallback = '—', refreshIntervalMs = 15_000, tooltip = true, style, className, ...props
+  value, fallback = '-', refreshIntervalMs = 15_000, tooltip = true, style, className, ...props
 }: RelativeTimeProps) {
   const { formatRelative, formatDateTime } = useTimeFormat()
   const relativeStyle = typeof style === 'string' ? style : 'compact'

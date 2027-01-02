@@ -1,0 +1,25 @@
+name = "Platform UI"
+base_url = "http://127.0.0.1:4199"
+viewports = ["1440x900", "360x800"]
+themes = ["dark", "light"]
+
+[thresholds]
+max_js_transfer_kb = 560
+max_css_transfer_kb = 75
+max_chunk_kb = 540
+
+[[routes]]
+id = "workspace"
+path = "/"
+ready_selector = "#jobs-title"
+search_trigger = "[data-slot='search-toggle']"
+savebar_trigger = "[data-poke='dirty-toggle']"
+savebar_revert_trigger = "[data-poke='dirty-toggle']"
+
+[[routes]]
+id = "bottom-navigation"
+path = "/?nav"
+ready_selector = "#jobs-title"
+search_trigger = "[data-slot='search-toggle']"
+savebar_trigger = "[data-poke='dirty-toggle']"
+savebar_revert_trigger = "[data-poke='dirty-toggle']"

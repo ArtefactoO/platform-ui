@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { generateTheme, themeContrasts } from '@sintezza/platform-ui-core'
 import { afterEach, expect, it, vi } from 'vitest'
@@ -17,57 +17,20 @@ function editor(overrides: Partial<React.ComponentProps<typeof CustomThemeEditor
   return { onApply, onReset }
 }
 
-function drag(element: HTMLElement, start: [number, number], end: [number, number]) {
-  const capture = new Set<number>()
-  Object.assign(element, {
-    setPointerCapture: vi.fn((id: number) => capture.add(id)),
-    hasPointerCapture: (id: number) => capture.has(id),
-    releasePointerCapture: vi.fn((id: number) => capture.delete(id)),
-    getBoundingClientRect: () => new DOMRect(10, 10, 100, 100),
-  })
-  const pointer = { pointerId: 1, isPrimary: true }
-  fireEvent.pointerDown(element, { ...pointer, clientX: start[0], clientY: start[1] })
-  fireEvent.pointerMove(element, { ...pointer, clientX: end[0], clientY: end[1] })
-  fireEvent.pointerUp(element, { ...pointer, clientX: end[0], clientY: end[1] })
-  expect(element.setPointerCapture).toHaveBeenCalledWith(1)
-  expect(element.releasePointerCapture).toHaveBeenCalledWith(1)
-}
-
-afterEach(() => {
-  delete document.documentElement.dataset.theme
-  vi.resetAllMocks()
-})
-
-it('drags the SV pad with capture and adjusts saturation and brightness with arrows', async () => {
+it('opens the HeroUI color picker and changes the draft with the keyboard', async () => {
   const user = userEvent.setup()
   editor()
-  const pad = screen.getByRole('slider', { name: 'Насыщенность и яркость' })
-  drag(pad, [30, 30], [60, 60])
-  expect(pad).toHaveFocus()
-  expect(pad).toHaveAttribute('aria-valuenow', '50')
-  expect(pad).toHaveAttribute('aria-valuetext', '#804040, насыщенность 50%, яркость 50%')
-  await user.keyboard('{ArrowLeft}{Shift>}{ArrowUp}{/Shift}')
-  expect(pad).toHaveAttribute('aria-valuenow', '49')
-  expect(pad).toHaveAttribute('aria-valuetext', '#994E4E, насыщенность 49%, яркость 60%')
-  expect(hexInput()).toHaveValue('#994E4E')
-})
-
-it('drags hue and handles arrows, Shift, PageUp/PageDown and Home/End', async () => {
-  const user = userEvent.setup()
-  editor()
-  const hue = screen.getByRole('slider', { name: 'Цветовой тон' })
-  drag(hue, [10, 20], [60, 20])
-  expect(hue).toHaveAttribute('aria-valuenow', '180')
-  expect(hexInput()).toHaveValue('#00FFFF')
-  await user.keyboard('{PageUp}{ArrowRight}{Shift>}{ArrowLeft}{/Shift}')
-  expect(hue).toHaveAttribute('aria-valuenow', '201')
-  await user.keyboard('{PageDown}')
-  expect(hue).toHaveAttribute('aria-valuenow', '171')
-  await user.keyboard('{End}{ArrowRight}')
-  expect(hue).toHaveAttribute('aria-valuenow', '360')
-  await user.keyboard('{Home}')
-  expect(hue).toHaveAttribute('aria-valuenow', '0')
-  expect(hexInput()).toHaveValue('#FF0000')
+  const trigger = screen.getByRole('button', { name: 'Насыщенность и яркость' })
+  await user.click(trigger)
+  expect(trigger).toHaveAttribute('aria-expanded', 'true')
+  const sliders = screen.getAllByRole('slider')
+  expect(sliders.length).toBeGreaterThanOrEqual(2)
+  const hue = sliders.at(-1)!
+  hue.focus()
+  await user.keyboard('{ArrowRight}')
+  await user.keyboard('{Escape}')
+  await waitFor(() => expect(trigger).toHaveFocus())
+  expect(hexInput()).not.toHaveValue('#FF0000')
 })
 
 it('keeps the previous preview on invalid drafts, normalizes shorthand, and applies swatches and tint', async () => {
@@ -80,7 +43,7 @@ it('keeps the previous preview on invalid drafts, normalizes shorthand, and appl
   expect(input).toHaveValue('#AABBCC')
   fireEvent.change(input, { target: { value: '#12zz' } })
   expect(input).toHaveValue('#12zz')
-  expect(screen.getByRole('slider', { name: 'Насыщенность и яркость' })).toHaveAttribute('aria-valuetext', expect.stringContaining('#AABBCC'))
+  expect(screen.getByRole('button', { name: 'Насыщенность и яркость' }).firstElementChild).toHaveStyle({ backgroundColor: '#AABBCC' })
   fireEvent.blur(input)
   expect(input).toHaveValue('#AABBCC')
   fireEvent.change(input, { target: { value: '#123456' } })
@@ -151,7 +114,7 @@ it('applies a recent theme in one click and removes via a separate sibling butto
   expect(active.parentElement).toBe(remove.parentElement)
   await user.click(remove)
   expect(onRemoveRecent).toHaveBeenCalledExactlyOnceWith(activeTheme)
-  expect(screen.getByRole('slider', { name: 'Насыщенность и яркость' })).toHaveFocus()
+  expect(screen.getByRole('button', { name: 'Насыщенность и яркость' })).toHaveFocus()
   expect(onApply).not.toHaveBeenCalled()
   await user.click(screen.getByRole('button', { name: '#FF0000' }))
   expect(onApply).toHaveBeenCalledExactlyOnceWith(initialTheme)

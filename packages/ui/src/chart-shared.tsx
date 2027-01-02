@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { useUIStrings } from '@sintezza/platform-ui-core/i18n'
-import { LoadingSkeleton, Skeleton } from './skeleton'
+import { Skeleton } from '@heroui/react/skeleton'
 import { SegmentedControl } from './tabs'
 
 export type ChartSeriesTone = '1' | '2' | '3' | '4' | '5' | 'positive' | 'negative' | 'warning'
@@ -119,8 +119,8 @@ export function ChartFrame({ height, children }: { height: number; children: Rea
 
 export function ChartSkeleton({ height }: { height: number }) {
   return (
-    <LoadingSkeleton>
-      <ChartFrame height={height}><Skeleton className="size-full" /></ChartFrame>
-    </LoadingSkeleton>
+    <div role="status" aria-busy="true">
+      <ChartFrame height={height}><Skeleton aria-hidden="true" className="size-full" /></ChartFrame>
+    </div>
   )
 }

@@ -1,7 +1,9 @@
+import { Dialog } from './dialog'
+import { Drawer } from './drawer'
 import { useState } from 'react'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { Dialog, Drawer, TimeRangePicker, resolveTimeRange, type TimeRangePickerProps, type TimeRangeValue } from './index'
+import { TimeRangePicker, resolveTimeRange, type TimeRangePickerProps, type TimeRangeValue } from './index'
 import { createI18n } from './i18n'
 
 const now = new Date(2026, 11, 11, 18, 0, 45)

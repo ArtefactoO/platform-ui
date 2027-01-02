@@ -1,32 +1,11 @@
-// Поля форм: Input, Textarea и обертка Field (подпись + контрол + hint).
 import { useUIStrings } from '@sintezza/platform-ui-core/i18n'
-import { cloneElement, forwardRef, Fragment, isValidElement, useId, type AriaAttributes } from 'react'
-import type { InputHTMLAttributes, ReactNode, TextareaHTMLAttributes } from 'react'
+import { cloneElement, Fragment, isValidElement, useId, type AriaAttributes } from 'react'
+import type { ReactNode } from 'react'
 import { Info } from './icons'
 import { cn } from './cn'
 import { Tooltip } from './tooltip'
 
-const CONTROL_CLASSES =
-  'ui-touch-target w-full rounded-md border border-control bg-panel2 hover:border-control-hover px-3 text-sm text-text placeholder:text-faint focus:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:opacity-50'
-
-export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(
-  function Input({ className, ...rest }, ref) {
-    return <input ref={ref} className={cn('h-8', CONTROL_CLASSES, className)} {...rest} />
-  },
-)
-
-export const Textarea = forwardRef<
-  HTMLTextAreaElement,
-  TextareaHTMLAttributes<HTMLTextAreaElement>
->(function Textarea({ className, ...rest }, ref) {
-  return (
-    <textarea
-      ref={ref}
-      className={cn('min-h-20 py-2 leading-relaxed', CONTROL_CLASSES, className)}
-      {...rest}
-    />
-  )
-})
+export { Input } from '@heroui/react/input'
 
 export interface FieldProps {
   label: string

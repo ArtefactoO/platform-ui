@@ -18,7 +18,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        node-version: ['22', '24']
+        node-version: ['24', '26']
     steps:
       - uses: actions/checkout@v7
         with:
@@ -57,43 +57,43 @@ jobs:
         run: pnpm pack:check --out-dir .artifacts/npm
 
       - name: Build Storybook
-        if: matrix.node-version == '22'
+        if: matrix.node-version == '24'
         run: pnpm build:storybook
 
-      - name: Repokit check
-        if: matrix.node-version == '22'
-        run: ./scripts/repokit check --format github
+      - name: Peek check
+        if: matrix.node-version == '24'
+        run: ./scripts/peek check --format github
 
       - name: Compute PR impact summary
-        if: matrix.node-version == '22' && github.event_name == 'pull_request'
+        if: matrix.node-version == '24' && github.event_name == 'pull_request'
         id: impact
         env:
           BASE_REF: ${{ github.base_ref }}
         run: |
           git fetch --no-tags origin "$BASE_REF"
-          SUMMARY="$(./scripts/repokit impact --base "origin/${BASE_REF}" --brief)"
+          SUMMARY="$(./scripts/peek impact --base "origin/${BASE_REF}" --brief)"
           {
-            echo "## Repokit Impact"
+            echo "## Peek Impact"
             echo ""
             echo "$SUMMARY"
           } >> "$GITHUB_STEP_SUMMARY"
           {
             echo "body<<EOF"
-            echo "<!-- repokit-impact -->"
-            echo "### Repokit Impact"
+            echo "<!-- peek-impact -->"
+            echo "### Peek Impact"
             echo ""
             echo "$SUMMARY"
             echo "EOF"
           } >> "$GITHUB_OUTPUT"
 
       - name: Post or update PR comment
-        if: matrix.node-version == '22' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        if: matrix.node-version == '24' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
         uses: actions/github-script@v7
         env:
           IMPACT_BODY: ${{ steps.impact.outputs.body }}
         with:
           script: |
-            const marker = '<!-- repokit-impact -->';
+            const marker = '<!-- peek-impact -->';
             const body = process.env.IMPACT_BODY;
             const { owner, repo } = context.repo;
             const issue_number = context.issue.number;

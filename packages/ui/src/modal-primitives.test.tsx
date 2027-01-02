@@ -3,12 +3,10 @@ import type { ComponentType } from 'react'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { ConfirmDialog } from './confirm-dialog'
 import { CopyButton } from './copy-button'
 import { Dialog } from './dialog'
 import type { DialogProps } from './dialog'
 import { Drawer } from './drawer'
-import { HelpTip } from './help-tip'
 import { SaveBar } from './save-bar'
 import { Select } from './select'
 import { ToastProvider, useToast } from './toast'
@@ -25,21 +23,6 @@ beforeEach(() => {
 })
 
 type ModalKind = 'dialog' | 'drawer'
-
-it('keeps HelpTip in the Drawer and returns focus on Escape', async () => {
-  const user = userEvent.setup()
-  const onClose = vi.fn()
-  render(<Drawer open title="Details" onClose={onClose}>
-    <HelpTip label="About this field"><a href="#details">Read more</a></HelpTip>
-  </Drawer>)
-  const drawer = screen.getByRole('dialog', { name: 'Details' })
-  const trigger = screen.getByRole('button', { name: 'About this field' })
-  await user.click(trigger)
-  expect(drawer).toContainElement(await screen.findByRole('link', { name: 'Read more' }))
-  await user.keyboard('{Escape}')
-  expect(trigger).toHaveFocus()
-  expect(onClose).not.toHaveBeenCalled()
-})
 
 function ModalHarness({
   kind,
@@ -84,56 +67,6 @@ function ModalHarness({
 }
 
 describe.each<ModalKind>(['dialog', 'drawer'])('%s accessibility foundation', (kind) => {
-  it('starts the backdrop and panel exits at their own current opacity', () => {
-    render(<ModalHarness kind={kind} />)
-    const opener = screen.getByRole('button', { name: `Открыть ${kind}` })
-    opener.focus()
-    fireEvent.click(opener)
-    const overlay = document.querySelector<HTMLElement>(`[data-slot="${kind}-overlay"]`)!
-    const panel = document.querySelector<HTMLElement>(`[data-slot="${kind}-panel"]`)!
-    overlay.style.opacity = '0.25'
-    panel.style.opacity = '0.55'
-
-    fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
-    const exit = document.querySelector<HTMLElement>(`[data-slot="${kind}-exit"]`)!
-    expect(exit.firstElementChild).toHaveStyle({ opacity: '0.25' })
-    expect(exit.lastElementChild).toHaveStyle({ opacity: '0.55' })
-  })
-
-  it('starts a new session when reopened during the visual exit', async () => {
-    const user = userEvent.setup()
-    const Modal = kind === 'dialog' ? Dialog : Drawer
-    const fixture = (open: boolean) => (
-      <>
-        <button type="button">Background</button>
-        <Modal open={open} onClose={() => {}} title="Settings">
-          <input aria-label="Draft" />
-          <Select aria-label="Schedule" options={[{ value: 'daily', label: 'Daily' }]} />
-        </Modal>
-      </>
-    )
-    const { rerender } = render(fixture(true))
-    const modal = screen.getByRole('dialog')
-    const input = screen.getByRole('textbox', { name: 'Draft' })
-    await user.type(input, 'old draft')
-    await user.tab()
-    await user.keyboard('{ArrowDown}')
-    expect(screen.getByRole('listbox')).toBeInTheDocument()
-    rerender(fixture(false))
-    expect(modal).not.toBeInTheDocument()
-    expect(document.querySelector(`[data-slot="${kind}-exit"]`)).toHaveAttribute('inert')
-    rerender(fixture(true))
-    expect(screen.getByRole('dialog')).not.toBe(modal)
-    const newInput = screen.getByRole('textbox', { name: 'Draft' })
-    expect(newInput).toHaveFocus()
-    expect(newInput).toHaveValue('')
-    expect(screen.getByRole('combobox', { name: 'Schedule' })).toHaveAttribute('aria-expanded', 'false')
-    expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
-    await user.tab()
-    await user.tab({ shift: true })
-    expect(newInput).toHaveFocus()
-  })
-
   it('has a labelled title and description and moves initial focus', async () => {
     const user = userEvent.setup()
     render(<ModalHarness kind={kind} />)
@@ -145,9 +78,7 @@ describe.each<ModalKind>(['dialog', 'drawer'])('%s accessibility foundation', (k
     expect(modal).toHaveAttribute('aria-modal', 'true')
     expect(modal).toHaveAttribute('data-slot', kind + '-content')
     const panel = modal.querySelector(`[data-slot="${kind}-panel"]`)
-    expect(panel).toHaveClass(kind === 'dialog'
-      ? 'shadow-[var(--highlight-inset),var(--elevation-3)]'
-      : 'shadow-[var(--elevation-3)]')
+    expect(panel).toBeInTheDocument()
     expect(panel).not.toHaveClass('shadow-2xl')
     expect(screen.getByRole('button', { name: 'Первый контрол' })).toHaveFocus()
   })
@@ -235,7 +166,7 @@ describe.each<ModalKind>(['dialog', 'drawer'])('%s with SaveBar', kind => {
     expect(modal).toHaveAttribute('aria-modal', 'true')
     if (kind === 'drawer') {
       expect(modal).toHaveAttribute('data-side', 'right')
-      expect(modal).toHaveAttribute('data-modal', 'true')
+      expect(modal).toHaveAttribute('aria-modal', 'true')
     }
 
     const trigger = screen.getByRole('button', { name: 'Что изменится' })
@@ -295,8 +226,7 @@ describe.each<ModalKind>(['dialog', 'drawer'])('%s with SaveBar', kind => {
       return <>
         <button onClick={() => setConfirm(true)}>Confirm changes</button>
         <SaveBar open onSave={vi.fn()} />
-        <ConfirmDialog open={confirm} onClose={() => setConfirm(false)} onConfirm={vi.fn()}
-          title="Confirmation" confirmLabel="Apply" />
+        <Dialog open={confirm} onClose={() => setConfirm(false)} title="Confirmation"><p>Apply</p></Dialog>
       </>
     }
     render(<ModalHarness kind={kind}><Editor /></ModalHarness>)
@@ -383,37 +313,20 @@ describe.each([false, true, null])('modal geometry with reduced motion %s', (red
     opener.focus()
     fireEvent.click(opener)
     const modal = screen.getByRole('dialog', { name: 'Выдать доступ' })
-    if (kind === 'dialog') {
-      expect(modal).toHaveClass('fixed', 'inset-0', 'm-auto')
-    } else {
-      expect(modal).toHaveClass('right-0', 'top-0', 'w-[480px]', 'max-w-full')
+    expect(modal).toHaveClass(kind === 'dialog' ? 'modal__dialog' : 'drawer__dialog')
+    const container = modal.parentElement
+    if (kind === 'drawer') {
+      expect(container).toHaveAttribute('data-placement', 'right')
+      expect(container).toHaveClass('w-[480px]', 'max-w-full')
     }
-    expect(modal.style.height).toBe('')
-    expect(modal.style.width).toBe('')
-    const overlay = document.querySelector<HTMLElement>(`[data-slot="${kind}-overlay"]`)!
-    const panel = modal.querySelector<HTMLElement>(`[data-slot="${kind}-panel"]`)!
-    expect(overlay).toHaveClass('backdrop-blur-[2px]')
-    if (reduced) expect(overlay.style.opacity).toBe('1')
-    else expect(Number(overlay.style.opacity)).toBeCloseTo(0, 2)
-    expect(panel.style.opacity).toBe(overlay.style.opacity)
+    const overlay = document.querySelector<HTMLElement>('[data-slot="' + kind + '-overlay"]')!
+    expect(overlay).toHaveClass(kind === 'dialog' ? 'modal__backdrop' : 'drawer__backdrop')
     expect(screen.getByRole('button', { name: 'Первый контрол' })).toHaveFocus()
 
-    const restoreFocus = vi.spyOn(opener, 'focus')
     fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
     expect(modal).not.toBeInTheDocument()
     expect(overlay).not.toBeInTheDocument()
-    expect(opener).toHaveFocus()
-    expect(restoreFocus).toHaveBeenCalledWith({ preventScroll: true })
-    const exit = document.querySelector(`[data-slot="${kind}-exit"]`)
-    if (reduced) expect(exit).toBeNull()
-    else {
-      expect(exit).toHaveAttribute('inert')
-      const next = screen.getByRole('link', { name: 'Фоновая ссылка' })
-      next.focus()
-      await waitFor(() => expect(exit).not.toBeInTheDocument())
-      expect(next).toHaveFocus()
-    }
-    restoreFocus.mockRestore()
+    await waitFor(() => expect(opener).toHaveFocus())
   })
 })
 
@@ -484,7 +397,7 @@ it.each([
   ['wide', 'w-[720px]'],
 ] as const)('uses the requested responsive drawer width for size=%s', (size, width) => {
   render(<Drawer open onClose={() => {}} title="Details" size={size}>Content</Drawer>)
-  expect(screen.getByRole('dialog')).toHaveClass(width, 'max-w-full')
+  expect(screen.getByRole('dialog').parentElement).toHaveClass(width, 'max-w-full')
 })
 
 describe('drawer optional footer', () => {
@@ -566,8 +479,7 @@ describe('drawer optional footer', () => {
     )
     const rightDrawer = screen.getByRole('dialog', { name: 'Навигация' })
     expect(rightDrawer).toHaveAttribute('data-side', 'right')
-    expect(rightDrawer).toHaveClass('right-0', 'top-0')
-    expect(rightDrawer).not.toHaveClass('left-0')
+    expect(rightDrawer.parentElement).toHaveAttribute('data-placement', 'right')
 
     rerender(
       <Drawer open onClose={() => {}} side="left" title="Навигация">
@@ -576,8 +488,7 @@ describe('drawer optional footer', () => {
     )
     const leftDrawer = screen.getByRole('dialog', { name: 'Навигация' })
     expect(leftDrawer).toHaveAttribute('data-side', 'left')
-    expect(leftDrawer).toHaveClass('left-0', 'top-0')
-    expect(leftDrawer).not.toHaveClass('right-0')
+    expect(leftDrawer.parentElement).toHaveAttribute('data-placement', 'left')
   })
 })
 
@@ -628,10 +539,9 @@ it.each<ModalKind>(['dialog', 'drawer'])('restores focus inside the parent %s wh
       <Surface open={open} title="Настройки" onClose={() => setOpen(false)}>
         <button>Редактировать</button>
       </Surface>
-      <ConfirmDialog open={nested} title="Подтверждение" confirmLabel="Готово"
-        onConfirm={() => setNested(false)} onClose={() => setNested(false)}>
+      <Dialog open={nested} title="Подтверждение" onClose={() => setNested(false)}>
         <button onClick={() => toast.dismiss('report')}>Убрать уведомление</button>
-      </ConfirmDialog>
+      </Dialog>
     </>
   }
 

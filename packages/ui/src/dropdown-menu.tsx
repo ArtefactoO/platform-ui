@@ -1,10 +1,8 @@
+import { Check } from './icons'
 import { useLayoutEffect, useRef, useState, type ComponentPropsWithoutRef, type ReactElement, type ReactNode, type SyntheticEvent } from 'react'
 import { DropdownMenu as Primitive } from 'radix-ui'
 import { useUIStrings } from '@sintezza/platform-ui-core/i18n'
-import { Button, type ButtonProps } from './button'
 import { cn } from './cn'
-import { Spinner } from './spinner'
-import { Check, ChevronDown } from './icons'
 import { useOverlayLandmark, useModalPopoverPortal } from './modal-popover-portal'
 import { usePopoverSurfaceExit } from './popover-motion'
 import { usePointerFocusVisibility } from './pointer-focus-visibility'
@@ -100,99 +98,5 @@ export function DropdownMenuRadioItem({
         <Check aria-hidden="true" className="size-4" />
       </Primitive.ItemIndicator>
     </Primitive.RadioItem>
-  )
-}
-
-export interface SplitButtonItem {
-  id: string
-  label: ReactNode
-  onSelect: () => void
-  disabled?: boolean
-}
-
-export interface SplitButtonProps extends Omit<ButtonProps, 'children' | 'variant'>,
-  Pick<DropdownMenuProps, 'open' | 'defaultOpen' | 'onOpenChange'> {
-  children?: ReactNode
-  label?: ReactNode
-  menu?: ReactNode
-  items?: readonly SplitButtonItem[]
-  variant?: ButtonProps['variant'] | 'secondary'
-  menuLabel?: string
-  icon?: ReactNode
-  loading?: boolean
-}
-
-export function SplitButton({
-  children, label, menuLabel, menu, items, className, variant = 'outline', size = 'md', disabled, icon, loading,
-  open, defaultOpen = false, onOpenChange, ...props
-}: SplitButtonProps) {
-  const { t } = useUIStrings()
-  const buttonVariant = variant === 'secondary' ? 'outline' : variant
-  const actionLabel = menuLabel ?? t('splitButtonMenu')
-  const [localOpen, setLocalOpen] = useState(defaultOpen)
-  const requestedOpen = open ?? localOpen
-  const menuOpen = requestedOpen && !disabled
-  const closeRequested = useRef(false)
-
-  useLayoutEffect(() => {
-    if (disabled && requestedOpen) {
-      if (!closeRequested.current) {
-        closeRequested.current = true
-        setLocalOpen(false)
-        onOpenChange?.(false)
-      }
-    } else {
-      closeRequested.current = false
-    }
-  }, [disabled, requestedOpen, onOpenChange])
-
-  function blockClosedAction(event: SyntheticEvent) {
-    if (menuOpen) return
-    event.preventDefault()
-    event.stopPropagation()
-  }
-
-  return (
-    <div role="group" aria-label={actionLabel} className={cn('inline-flex max-w-full', className)}>
-      <Button
-        {...props}
-        variant={buttonVariant}
-        size={size}
-        disabled={disabled || loading}
-        aria-busy={loading || undefined}
-        className="min-h-[24px] min-w-[24px] rounded-e-none whitespace-normal [overflow-wrap:anywhere] focus-visible:z-10"
-      >
-        {loading ? <Spinner className="size-4" /> : icon}
-        {label ?? children}
-      </Button>
-      <DropdownMenu
-        align="end"
-        open={menuOpen}
-        onOpenChange={next => {
-          if (disabled) return
-          if (open === undefined) setLocalOpen(next)
-          onOpenChange?.(next)
-        }}
-        onClickCapture={blockClosedAction}
-        onKeyDownCapture={blockClosedAction}
-        onPointerDownCapture={blockClosedAction}
-        onPointerUpCapture={blockClosedAction}
-        trigger={
-          <Button
-            aria-label={actionLabel}
-            variant={buttonVariant}
-            size={size}
-            disabled={disabled}
-            className="min-h-[24px] min-w-[24px] shrink-0 rounded-s-none border-s border-s-line-strong px-2 focus-visible:z-10"
-          >
-            <ChevronDown aria-hidden="true" className="size-4" />
-          </Button>
-        }
-      >
-        {menu ?? items?.map(item => (
-          <DropdownMenuItem key={item.id} disabled={disabled || item.disabled} onSelect={item.onSelect}>{item.label}</DropdownMenuItem>
-        ))}
-      </DropdownMenu>
-    </div>
   )
 }

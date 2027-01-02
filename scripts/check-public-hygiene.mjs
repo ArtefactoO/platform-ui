@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process'
+import { existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { extname } from 'node:path'
 
@@ -29,7 +30,7 @@ const files = execFileSync('git', ['ls-files', '-co', '--exclude-standard'], { e
 const violations = []
 
 for (const file of files) {
-  if (SKIP_FILES.has(file) || BINARY_EXTS.has(extname(file).toLowerCase()) || file === 'scripts/repokit') {
+  if (!existsSync(file) || SKIP_FILES.has(file) || BINARY_EXTS.has(extname(file).toLowerCase()) || file === 'scripts/peek' || file === 'scripts/poke') {
     continue
   }
   const content = await readFile(file, 'utf8')

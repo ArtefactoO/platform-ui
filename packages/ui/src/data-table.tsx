@@ -32,7 +32,7 @@ import { cn } from './cn'
 import { useTablePreferences, type ColumnWidthLimits } from './data-table-preferences'
 import { ErrorState } from './empty-state'
 import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, ChevronsUpDown } from './icons'
-import { Skeleton } from './skeleton'
+import { Skeleton } from '@heroui/react/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './table'
 import { useListHotkeys } from './use-list-hotkeys'
 
@@ -349,7 +349,7 @@ export const DataTable = forwardRef(function DataTable<T extends RowData>({
     >
       <Table
         className={enableColumnResizing ? 'min-w-0 table-fixed' : undefined}
-        style={enableColumnResizing ? { width: dataWidth + spareWidth + trailingWidth, minWidth: '100%' } : undefined}
+        style={enableColumnResizing ? { width: dataWidth + spareWidth + trailingWidth, minWidth: '100%' } : { minWidth: '100%' }}
         aria-label={label}
         aria-busy={state.kind === 'loading'}
         aria-rowcount={virtualEnabled ? visibleRows.length + headers.length : undefined}

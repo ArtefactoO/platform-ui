@@ -1,9 +1,11 @@
 {
   "name": "@sintezza/platform-ui-core",
-  "version": "0.24.1",
+  "version": "1.0.0",
   "type": "module",
   "files": [
-    "dist"
+    "dist",
+    "ui-policy.json",
+    "UI_STACK.md"
   ],
   "sideEffects": [
     "**/*.css",
@@ -36,11 +38,13 @@
     },
     "./theme-init.js": "./dist/theme-init.js",
     "./tokens.css": "./dist/tokens.css",
-    "./fonts.css": "./dist/fonts.css"
+    "./fonts.css": "./dist/fonts.css",
+    "./ui-policy.json": "./ui-policy.json",
+    "./UI_STACK.md": "./UI_STACK.md"
   },
   "peerDependencies": {
-    "react": ">=18.3 <20",
-    "react-dom": ">=18.3 <20"
+    "react": ">=19.0.0 <20",
+    "react-dom": ">=19.0.0 <20"
   },
   "dependencies": {
     "lucide-react": "^1.96.0"
@@ -52,7 +56,7 @@
   "scripts": {
     "build": "tsdown && node --experimental-strip-types scripts/build-tokens.mjs && vite build --config ../../vite.css.config.ts"
   },
-  "description": "Design tokens, semantic palettes, icons, i18n and timezone contracts for Platform UI.",
+  "description": "Design tokens, semantic palettes, icons, i18n, timezone contracts, and UI policy for Platform UI.",
   "license": "MIT",
   "homepage": "https://artefactoo.github.io/platform-ui/",
   "repository": {
