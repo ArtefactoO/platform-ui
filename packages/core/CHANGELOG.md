@@ -1,5 +1,9 @@
 # @sintezza/platform-ui-core
 
+## 1.0.1
+
+- Document the Tailwind source directive and recipes for compact tabs, controls, confirmation overlays, and operation progress in `UI_STACK.md`.
+
 ## 1.0.0
 
 - Require React 19 (`>=19.0.0 <20`) and align the core token layer with HeroUI v3 (`@heroui/react`).

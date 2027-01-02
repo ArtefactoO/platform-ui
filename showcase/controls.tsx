@@ -1,13 +1,13 @@
 import {
   Button, Calendar, Checkbox, ComboBox, DateField, DatePicker, Drawer, Input,
-  Label, ListBox, Select, Switch, Tabs, TextField,
+  Label, ListBox, Select, Switch, Tabs, TextField, ToggleButton,
 } from '@heroui/react'
 
 export function NativeControls() {
   return (
     <Tabs aria-label="Примеры контролов">
-      <Tabs.ListContainer>
-        <Tabs.List aria-label="Разделы контролов">
+      <Tabs.ListContainer className="w-fit max-w-full">
+        <Tabs.List aria-label="Разделы контролов" className="w-fit max-w-full">
           <Tabs.Tab id="fields">Поля<Tabs.Indicator /></Tabs.Tab>
           <Tabs.Tab id="toggles">Переключатели<Tabs.Indicator /></Tabs.Tab>
         </Tabs.List>
@@ -57,6 +57,7 @@ export function NativeControls() {
             </Calendar>
           </DatePicker.Popover>
         </DatePicker>
+        <ToggleButton size="sm">Повторять запуск</ToggleButton>
       </Tabs.Panel>
       <Tabs.Panel id="toggles" className="fixture-fields">
         <Switch defaultSelected>
@@ -69,7 +70,7 @@ export function NativeControls() {
           <Button size="sm" variant="outline">Открыть панель</Button>
           <Drawer.Backdrop>
             <Drawer.Content placement="right">
-              <Drawer.Dialog>
+              <Drawer.Dialog className="w-[min(44rem,100vw)] max-w-full">
                 <Drawer.Header><Drawer.Heading>Очередь заданий</Drawer.Heading></Drawer.Header>
                 <Drawer.Body><p>Здесь появятся запланированные запуски.</p></Drawer.Body>
                 <Drawer.Footer><Button slot="close" size="sm" variant="outline">Закрыть панель</Button></Drawer.Footer>

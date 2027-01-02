@@ -1,5 +1,9 @@
 @layer theme, base, platform-ui, components, utilities;
+@import 'tailwindcss' source('./');
 @import '@sintezza/platform-ui-react/styles.css' layer(platform-ui);
+@import '@sintezza/platform-ui-react/tailwind-theme.css';
+@source '../node_modules/@sintezza/platform-ui-react/dist';
+@source inline('hidden');
 
 .fixture-workspace { max-width: 70rem; margin-inline: auto; }
 .fixture-sections { display: grid; gap: 2rem; min-width: 0; }

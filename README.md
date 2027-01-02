@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="https://github.com/ArtefactoO/platform-ui/actions/workflows/ci.yml"><img src="https://github.com/ArtefactoO/platform-ui/actions/workflows/ci.yml/badge.svg?branch=main" alt="GitHub Actions CI status"></a>
-  <a href="https://www.npmjs.com/package/@sintezza/platform-ui-react"><img src="./assets/readme/badge-npm.svg" alt="npm v1.0.0"></a>
+  <a href="https://www.npmjs.com/package/@sintezza/platform-ui-react"><img src="./assets/readme/badge-npm.svg" alt="npm v1.0.1"></a>
   <a href="https://artefactoo.github.io/platform-ui/"><img src="./assets/readme/badge-storybook.svg" alt="Storybook"></a>
   <a href="LICENSE"><img src="./assets/readme/badge-license.svg" alt="MIT License"></a>
 </p>
@@ -18,7 +18,7 @@ Choose from five built-in palettes in light and dark mode, with soft, balanced, 
 ## Quick start
 
 ```sh
-npm install @sintezza/platform-ui-core@1.0.0 @sintezza/platform-ui-react@1.0.0 @heroui/react@^3.2.9 react-aria@^3.54.0 react-aria-components@^1.23.0 @internationalized/date@^3.12.4
+npm install @sintezza/platform-ui-core@1.0.1 @sintezza/platform-ui-react@1.0.1 @heroui/react@^3.2.9 react-aria@^3.54.0 react-aria-components@^1.23.0 @internationalized/date@^3.12.4
 ```
 
 For a Vite app, copy the packaged theme script into `public` before starting the dev server or building the app. Save the script below in your app and run it with Node.js.
@@ -47,6 +47,8 @@ Declare CSS cascade layers and import `@sintezza/platform-ui-react/styles.css` i
 @layer theme, base, platform-ui, components, utilities;
 @import "tailwindcss";
 @import "@sintezza/platform-ui-react/styles.css" layer(platform-ui);
+@import "@sintezza/platform-ui-react/tailwind-theme.css";
+@source "../node_modules/@sintezza/platform-ui-react/dist";
 ```
 
 Initialize the theme before mounting React and wrap your app in `PlatformProvider` using the same defaults and storage keys:
@@ -81,8 +83,8 @@ The same helper and its `PluralForms` type are also available from the React pac
 
 | Package | What it provides | Documentation |
 | --- | --- | --- |
-| `@sintezza/platform-ui-core` | Theme tokens, fonts, early theme bootstrap, localization, `ui-policy.json`, and `UI_STACK.md` | [Core guide](packages/core/README.md) · [1.0.0 changelog](packages/core/CHANGELOG.md#100) |
-| `@sintezza/platform-ui-react` | React 19 platform components, hooks, charts, and HeroUI theme integration | [React component guide](packages/ui/README.md) · [1.0.0 changelog](packages/ui/CHANGELOG.md#100) |
+| `@sintezza/platform-ui-core` | Theme tokens, fonts, early theme bootstrap, localization, `ui-policy.json`, and `UI_STACK.md` | [Core guide](packages/core/README.md) · [1.0.1 changelog](packages/core/CHANGELOG.md#101) |
+| `@sintezza/platform-ui-react` | React 19 platform components, hooks, charts, and HeroUI theme integration | [React component guide](packages/ui/README.md) · [1.0.1 changelog](packages/ui/CHANGELOG.md#101) |
 
 Browse the [code map](docs/CODEMAP.md) for source entry points, [UI stack guide](packages/core/UI_STACK.md) for consumer setup with `peek`, and [Storybook](https://artefactoo.github.io/platform-ui/) for interactive component examples.
 
